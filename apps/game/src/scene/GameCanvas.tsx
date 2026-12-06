@@ -30,7 +30,7 @@ import {
 import { useMotion } from "../game/motion";
 import { selectableCards } from "../game/selection";
 import { useSettings } from "../game/settings";
-import { ME, useGame } from "../game/store";
+import { useGame, useHard } from "../game/store";
 import { Card3D } from "./Card3D";
 import { roundedFace, roundedSlab } from "./cardGeometry";
 import { MAT_RADIUS, matTexture, woodTexture } from "./cardTextures";
@@ -44,9 +44,11 @@ const CAMERA_RATE = 2.6;
 
 /**
  * Room kept free at the bottom of the screen for the turn message and its buttons (px): one row
- * on a wide screen, the message above the buttons on a phone.
+ * on a wide screen; on a phone the sort switch, the message and the buttons under each other.
  */
-const FOOTER_BAND = { wide: 64, narrow: 124 };
+const FOOTER_BAND = { wide: 64, narrow: 172 };
+/** Room kept free at the top of a phone for the score board, the menu and the beer mat (px). */
+const HEADER_BAND = { wide: 0, narrow: 96 };
 
 interface CameraSpot {
   position: Vector3;
@@ -79,18 +81,20 @@ function cameraSpot(width: number, height: number, home: boolean): CameraSpot {
     };
   }
   // Keep the whole table in view, from wide screens down to a phone held upright, in the space
-  // above the band: frame it as if the screen ended there, then push the picture up into it.
-  const band = narrow ? FOOTER_BAND.narrow : FOOTER_BAND.wide;
-  const free = Math.max(height / 2, height - band);
+  // between the bands: frame it as if the screen were only that high, then move the picture
+  // into the gap.
+  const bottom = narrow ? FOOTER_BAND.narrow : FOOTER_BAND.wide;
+  const top = narrow ? HEADER_BAND.narrow : HEADER_BAND.wide;
+  const free = Math.max(height / 2, height - bottom - top);
   const fit = width / free;
   const d =
-    (narrow ? Math.max(1, 0.7 / fit) : Math.max(1, 1.45 / fit)) *
+    (narrow ? Math.max(1, 0.78 / fit) : Math.max(1, 1.45 / fit)) *
     (height / free);
   return {
-    // On a tall screen, aim a little further back so the table sits lower and fills it.
-    look: new Vector3(0, 0, narrow ? -0.6 : 0.45),
+    // On a phone your hand lies below the mat, so aim between the two.
+    look: new Vector3(0, 0, narrow ? -0.2 : 0.45),
     position: new Vector3(0, 7.6 * d, 5.6 * d),
-    shift: (height - free) / 2,
+    shift: (bottom - top) / 2,
   };
 }
 
@@ -248,7 +252,7 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
   const selected = useGame((s) => s.selected);
   const toggleCard = useGame((s) => s.toggleCard);
   const playSelection = useGame((s) => s.playSelection);
-  const hard = useSettings((s) => s.level === "hard");
+  const hard = useHard();
   const handSort = useSettings((s) => s.handSort);
   const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
   const reducedMotion = useReducedMotion();
@@ -365,7 +369,7 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
     !hard &&
     playing &&
     (view.options.kind === "play" || view.options.kind === "jump");
-  const myHand = new Set(view.players[ME]?.hand.map((c) => c.id));
+  const myHand = new Set(view.players[view.me]?.hand.map((c) => c.id));
   const topOfDiscardPile = view.discardPile.at(-1)?.id;
 
   return (

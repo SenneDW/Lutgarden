@@ -2,7 +2,8 @@
 
 A card game in the browser, with simple 3D cards. You play against one, two or three of the
 café's grandmothers (Lutgarde, Annie, Lilianne and Janine, played by the computer); beat all
-four to win. Playing against other people comes later.
+four to win. Or play together at one table, each on your own device: open a table under
+**Samen spelen** and send the others its code or link (see [docs/multiplayer.md](docs/multiplayer.md)).
 
 There are two levels, chosen under the gear icon. **Standaard** (the default) plays like a real
 table: no help, and a mistake costs you. **Makkelijk** lifts the cards that fit, greys out the
@@ -19,11 +20,23 @@ bun run dev        # http://localhost:5180
 
 `bun run lint`, `bun run typecheck` and `bun run test` check the whole repo.
 
+To play together locally, also start the table server in a second terminal:
+
+```sh
+bun run --filter '@lutgarden/tables' dev   # http://127.0.0.1:8787, no Cloudflare account needed
+```
+
+In development the game uses that local table server; a build uses the deployed one at
+`lutgarden-tafels.sennedewever.be` (`bun run deploy` in `apps/tables`, with `wrangler login`
+first). `VITE_TABLES_URL` overrides the address.
+
 ## How it's built
 
 ```
 packages/engine/   the rules: pure TypeScript, no React, tested with Vitest
+packages/table/    a table for playing together: seats, hourglass, votes (pure, tested)
 apps/game/         Vite + React + React Three Fiber; deployed on Vercel (Root Directory apps/game)
+apps/tables/       the table server: a Cloudflare Worker with one Durable Object per table
 ```
 
 - **The engine owns the truth.** `createGame`, `applyAction(state, player, action)`,

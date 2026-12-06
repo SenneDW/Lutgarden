@@ -87,3 +87,35 @@ export function GearIcon() {
     </Icon>
   );
 }
+
+/** Three lines: the menu on a phone. */
+export function MenuIcon() {
+  return (
+    <Icon>
+      <path d="M4 7h16" />
+      <path d="M4 12h16" />
+      <path d="M4 17h16" />
+    </Icon>
+  );
+}
+
+/** Two bars: ask for a pause. */
+export function PauseIcon() {
+  return (
+    <Icon>
+      <path d="M9 5.5v13" />
+      <path d="M15 5.5v13" />
+    </Icon>
+  );
+}
+
+/** An open door with an arrow out: leave the table. */
+export function DoorIcon() {
+  return (
+    <Icon>
+      <path d="M13.5 20.5H5.5v-17h8" />
+      <path d="M10 12h10" />
+      <path d="m16.5 8.5 3.5 3.5-3.5 3.5" />
+    </Icon>
+  );
+}

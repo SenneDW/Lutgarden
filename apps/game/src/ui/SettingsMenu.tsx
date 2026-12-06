@@ -31,7 +31,7 @@ function Chevron({ open }: { open: boolean }) {
   );
 }
 
-const ROW =
+export const ROW =
   "flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-chalk/10 focus-visible:outline-2 focus-visible:outline-chalk";
 
 function RowText({ label, hint }: { label: string; hint: string }) {
@@ -89,7 +89,20 @@ const LEVELS: { level: Level; label: string; hint: string }[] = [
   },
 ];
 
-/** Makkelijk or Standaard: two radio buttons side by side, drawn as one switch with two halves. */
+/** At a table its own level counts, chosen when it was opened. */
+function TableLevel({ level }: { level: Level }) {
+  const choice = LEVELS.find((l) => l.level === level) ?? LEVELS[0];
+  return (
+    <div className="px-2 py-1.5">
+      <RowText
+        label={`Niveau aan deze tafel: ${choice?.label ?? ""}`}
+        hint="Gekozen toen de tafel geopend werd"
+      />
+    </div>
+  );
+}
+
+/** Standard or hard: two radio buttons side by side, drawn as one switch with two halves. */
 function LevelChoice() {
   const level = useSettings((s) => s.level);
   const setLevel = useSettings((s) => s.setLevel);
@@ -175,14 +188,41 @@ function SoundSettings() {
   );
 }
 
-/**
- * A gear button that opens a small chalkboard with the settings: thinking time for the
- * grandmothers, and the sounds one level further down. It uses the browser's popover, which
- * closes with Esc or a click elsewhere.
- */
-export function SettingsMenu({ className = "" }: { className?: string }) {
+/** The settings themselves: the level, thinking time for the grandmothers, and the sounds. */
+export function SettingsPanel() {
   const thinking = useSettings((s) => s.thinking);
   const toggleThinking = useSettings((s) => s.toggleThinking);
+  const tableLevel = useGame((s) => s.tableLevel);
+
+  return (
+    <>
+      {tableLevel ? (
+        <TableLevel level={tableLevel} />
+      ) : (
+        <>
+          <LevelChoice />
+          <Switch
+            label="Bedenktijd"
+            hint={
+              thinking
+                ? "De oma's denken even na voor ze spelen"
+                : "De oma's spelen meteen"
+            }
+            on={thinking}
+            onToggle={toggleThinking}
+          />
+        </>
+      )}
+      <SoundSettings />
+    </>
+  );
+}
+
+/**
+ * A gear button that opens a small chalkboard with the settings. It uses the browser's
+ * popover, which closes with Esc or a click elsewhere.
+ */
+export function SettingsMenu({ className = "" }: { className?: string }) {
   const id = useId();
 
   return (
@@ -202,18 +242,7 @@ export function SettingsMenu({ className = "" }: { className?: string }) {
         className={`${chalkboard} pointer-events-auto fixed inset-auto top-16 right-3 m-0 w-72 max-w-[calc(100vw-1.5rem)] border-[5px] p-3 text-chalk sm:top-20 sm:right-6`}
       >
         <p className="px-2 pb-1 font-chalk text-xl">Instellingen</p>
-        <LevelChoice />
-        <Switch
-          label="Bedenktijd"
-          hint={
-            thinking
-              ? "De oma's denken even na voor ze spelen"
-              : "De oma's spelen meteen"
-          }
-          on={thinking}
-          onToggle={toggleThinking}
-        />
-        <SoundSettings />
+        <SettingsPanel />
       </div>
     </>
   );

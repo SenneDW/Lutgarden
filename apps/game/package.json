@@ -17,6 +17,7 @@
     "@fontsource/fredericka-the-great": "^5.3.1",
     "@fontsource/reenie-beanie": "^5.3.1",
     "@lutgarden/engine": "workspace:*",
+    "@lutgarden/table": "workspace:*",
     "@react-three/fiber": "^9.8.2",
     "@strudel/web": "1.4.0",
     "react": "^19.3.1",

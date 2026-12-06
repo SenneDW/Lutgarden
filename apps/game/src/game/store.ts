@@ -15,7 +15,7 @@ import { create } from "zustand";
 import { beatenIn, useProgress } from "./opponents";
 import { loadGame, saveGame } from "./save";
 import { isJump, toggleSelection } from "./selection";
-import { useSettings } from "./settings";
+import { type Level, useSettings } from "./settings";
 
 /** The player at this device. */
 export const ME = 0;
@@ -44,13 +44,30 @@ export interface RecentMove {
 }
 
 /** What a game shows of the moves before it: the last one, if there was one. */
-function recentOf(state: GameState): RecentMove[] {
-  return state.lastMove ? [{ turn: state.turn, move: state.lastMove }] : [];
+function recentOf(game: GameState | GameView): RecentMove[] {
+  return game.lastMove ? [{ turn: game.turn, move: game.lastMove }] : [];
+}
+
+/** After a move: everything since your own turn, one move per other player. */
+function withMove(
+  recent: RecentMove[],
+  game: GameState | GameView,
+): RecentMove[] {
+  if (!game.lastMove) return [];
+  const keep = Math.max(1, game.players.length - 1);
+  const before = game.lastMove.kind === "redeal" ? [] : recent;
+  return [...before, { turn: game.turn, move: game.lastMove }].slice(-keep);
 }
 
 interface GameStore {
+  /** Your game against the grandmothers here; it stays as it was while you play at a table. */
   state: GameState;
+  /** What the table shows: your game here, or your view of the game at a table. */
   view: GameView;
+  /** Playing here against the grandmothers, or at a table with other people. */
+  mode: "local" | "table";
+  /** At a table, its level, which counts instead of your own setting. */
+  tableLevel: Level | null;
   /** The home screen with the menu, or the table. */
   screen: "home" | "game";
   /** There is a game to go back to from the home screen. */
@@ -83,7 +100,21 @@ interface GameStore {
   /** Leaves the home screen: with the game you were playing (null), or a new one. */
   startGame: (opponents: readonly string[] | null) => void;
   goHome: () => void;
+  /**
+   * Shows what the table sent: your view of its game, or null while it waits for players (or
+   * while a grandmother plays for you). `send` passes your moves to the table.
+   */
+  showTable: (
+    view: GameView | null,
+    level: Level,
+    send: (action: Action) => void,
+  ) => void;
+  /** Back to your own game, after leaving a table. */
+  leaveTable: () => void;
 }
+
+/** Where your moves go at a table. */
+let sendToTable: ((action: Action) => void) | null = null;
 
 const saved = loadGame();
 const initial = saved ?? freshGame(["Lutgarde"]);
@@ -98,12 +129,25 @@ function withState(state: GameState) {
 }
 
 /** Hard mode plays like a real table: your moves aren't checked before you make them. */
-const myMoveOptions = (): ApplyOptions =>
-  useSettings.getState().level === "hard" ? { unchecked: true } : {};
-const isHard = () => myMoveOptions().unchecked === true;
+const isHard = (): boolean =>
+  (useGame.getState().tableLevel ?? useSettings.getState().level) === "hard";
+const myMoveOptions = (): ApplyOptions => (isHard() ? { unchecked: true } : {});
+
+/** Hard mode, from the table you are at or else from your settings. */
+export function useHard(): boolean {
+  const table = useGame((s) => s.tableLevel);
+  const own = useSettings((s) => s.level);
+  return (table ?? own) === "hard";
+}
+
+/** Two views that show exactly the same, so the table needn't move. */
+const sameView = (a: GameView, b: GameView) =>
+  JSON.stringify(a) === JSON.stringify(b);
 
 export const useGame = create<GameStore>((set, get) => ({
   ...withState(initial),
+  mode: "local",
+  tableLevel: null,
   screen: "home",
   resumable: saved !== null && saved.phase !== "match-over",
   dealId: 0,
@@ -112,17 +156,9 @@ export const useGame = create<GameStore>((set, get) => ({
     if (!result.ok) return result.error;
     const next = result.state;
     const redealt = next.lastMove?.kind === "redeal";
-    // Keep one move per other player: everything that happened since your own turn.
-    const keep = Math.max(1, next.players.length - 1);
-    const recent = next.lastMove
-      ? [
-          ...(redealt ? [] : get().recent),
-          { turn: next.turn, move: next.lastMove },
-        ].slice(-keep)
-      : [];
     set({
       ...withState(next),
-      recent,
+      recent: withMove(get().recent, next),
       dealId: get().dealId + (redealt ? 1 : 0),
     });
     return null;
@@ -133,15 +169,16 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   clearSelection: () => set({ selected: [] }),
   playSelection: (jump) => {
-    const { view, selected, dispatch } = get();
+    const { view, selected } = get();
     if (selected.length === 0) return "illegal-move";
-    const options = myMoveOptions();
-    const jumping = options.unchecked ? jump === true : isJump(view, selected);
-    return jumping
-      ? dispatch(ME, { type: "jump", cardId: selected[0] as CardId }, options)
-      : dispatch(ME, { type: "play", cardIds: selected }, options);
+    const jumping = isHard() ? jump === true : isJump(view, selected);
+    return move(
+      jumping
+        ? { type: "jump", cardId: selected[0] as CardId }
+        : { type: "play", cardIds: selected },
+    );
   },
-  pass: () => get().dispatch(ME, { type: "pass" }, myMoveOptions()),
+  pass: () => move({ type: "pass" }),
   nextRound: () =>
     set({
       ...withState(startNextRound(get().state)),
@@ -160,10 +197,58 @@ export const useGame = create<GameStore>((set, get) => ({
       dealId: get().dealId + 1,
     }),
   goHome: () => set({ screen: "home", selected: [] }),
+  showTable: (game, level, send) => {
+    sendToTable = send;
+    const before = get();
+    if (!game) {
+      set({ mode: "table", tableLevel: level, screen: "home", selected: [] });
+      return;
+    }
+    const shown = before.mode === "table" && before.screen === "game";
+    const prev = shown ? before.view : null;
+    if (prev && sameView(prev, game)) return;
+    // A new round, or the first view of this table's game: the cards are dealt.
+    const newRound = !prev || game.round !== prev.round;
+    const moved = prev !== null && game.turn !== prev.turn;
+    const redealt = moved && game.lastMove?.kind === "redeal";
+    let recent = before.recent;
+    if (newRound) recent = recentOf(game);
+    else if (moved) recent = withMove(before.recent, game);
+    set({
+      mode: "table",
+      tableLevel: level,
+      screen: "game",
+      view: game,
+      recent,
+      selected: moved || newRound ? [] : before.selected,
+      dealId: before.dealId + (newRound || redealt ? 1 : 0),
+    });
+  },
+  leaveTable: () => {
+    sendToTable = null;
+    set({
+      ...withState(get().state),
+      mode: "local",
+      tableLevel: null,
+      screen: "home",
+      dealId: get().dealId + 1,
+    });
+  },
 }));
 
+/** Makes your move: here in your own game, or by sending it to the table. */
+function move(action: Action): ApplyError | null {
+  const { mode, dispatch } = useGame.getState();
+  if (mode === "local") return dispatch(ME, action, myMoveOptions());
+  if (!sendToTable) return "not-your-turn";
+  sendToTable(action);
+  useGame.setState({ selected: [] });
+  return null;
+}
+
 useGame.subscribe((store, before) => {
-  saveGame(store.state);
+  // Only your own game is saved, and only when it changed (not for a table's views).
+  if (store.state !== before.state) saveGame(store.state);
   // A match just ended: every grandmother with more penalty points than you is beaten.
   if (
     store.state.phase === "match-over" &&

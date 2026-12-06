@@ -15,11 +15,12 @@ import {
   topCard,
 } from "../game/selection";
 import { useSettings } from "../game/settings";
-import { ME, useGame } from "../game/store";
+import { useGame, useHard } from "../game/store";
+import { useTables } from "../game/tables";
 import { useSeatSpots } from "../scene/seatSpots";
 import { CardChip, CardChips } from "./CardChip";
-import { BookIcon, HomeIcon, SortIcon } from "./icons";
-import { SettingsMenu } from "./SettingsMenu";
+import { BookIcon, HomeIcon, MenuIcon } from "./icons";
+import { ROW, SettingsMenu, SettingsPanel } from "./SettingsMenu";
 import {
   chalkboard,
   outlineButton,
@@ -27,13 +28,23 @@ import {
   paperOutlineButton,
   primaryButton,
 } from "./styles";
+import {
+  clock,
+  LeaveTableButton,
+  PauseButton,
+  PauseCard,
+  TableVote,
+  TurnClock,
+  useServerNow,
+} from "./TableBits";
 import { useCountUp } from "./useCountUp";
 
-/** The current game's players by number; set on every render of the HUD. */
+/** The current game's players by number, and which one is you; set on every render of the HUD. */
 let names: readonly string[] = [];
+let me = 0;
 
 function nameOf(player: number): string {
-  return player === ME ? "jij" : (names[player] ?? `Speler ${player + 1}`);
+  return player === me ? "jij" : (names[player] ?? `Speler ${player + 1}`);
 }
 
 function capital(text: string): string {
@@ -63,11 +74,16 @@ function Dots() {
 
 /** One line about the previous turn, so you can follow what the grandmothers did. */
 function lastMoveText(move: LastMove): ReactNode {
-  const mine = move.player === ME;
+  const mine = move.player === me;
   const who = mine ? "Je" : nameOf(move.player);
   let text: ReactNode;
   if (move.kind === "redeal") {
     text = "Niemand kon openen, dus de kaarten zijn opnieuw gedeeld.";
+  } else if (move.kind === "timeout") {
+    text =
+      move.drew > 0
+        ? `${who} was te laat en nam een kaart.`
+        : `${who} was te laat; er waren geen kaarten meer om te nemen.`;
   } else if (move.kind === "pass") {
     text = `${who} kon niet openen.`;
   } else if (move.kind === "play") {
@@ -138,8 +154,8 @@ function statusText(
   if (dealing) {
     return (
       <>
-        {view.dealer === ME ? "Je deelt" : `${nameOf(view.dealer)} deelt`} de
-        kaarten
+        {view.dealer === view.me ? "Je deelt" : `${nameOf(view.dealer)} deelt`}{" "}
+        de kaarten
         <Dots />
       </>
     );
@@ -200,21 +216,49 @@ function statusText(
   );
 }
 
-/** Sorts your hand the other way: by suit for straights, by rank for doubles. */
-function SortButton() {
+const SORTS = [
+  { sort: "suit", label: "Kleur" },
+  { sort: "rank", label: "Waarde" },
+] as const;
+
+/**
+ * How your hand is sorted: by suit for straights, by rank for doubles. Two radio buttons drawn
+ * as one switch, at the right just above the turn message, so it says what it does.
+ */
+function SortChoice() {
   const handSort = useSettings((s) => s.handSort);
   const toggleHandSort = useSettings((s) => s.toggleHandSort);
-  const label = handSort === "suit" ? "Sorteer op waarde" : "Sorteer op kleur";
+  const name = useId();
   return (
-    <button
-      type="button"
-      onClick={toggleHandSort}
-      aria-label={label}
-      title={label}
-      className={`${outlineButton} shrink-0 px-2.5`}
-    >
-      <SortIcon />
-    </button>
+    <fieldset className="pointer-events-auto absolute right-0 bottom-full mb-2 flex animate-drop-in items-center gap-2 font-body text-sm text-cream">
+      <legend className="sr-only">Sorteer je kaarten op</legend>
+      <span
+        aria-hidden="true"
+        className="font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.7)]"
+      >
+        Sorteer op
+      </span>
+      <span className="flex rounded-full border-2 border-cream/80 bg-wood-dark/70 p-0.5">
+        {SORTS.map((s) => (
+          <label
+            key={s.sort}
+            className={`flex min-h-8 cursor-pointer items-center rounded-full px-3 font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cream ${handSort === s.sort ? "bg-cream text-wood-dark" : "hover:bg-cream/10"}`}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={s.sort}
+              checked={handSort === s.sort}
+              onChange={() => {
+                if (handSort !== s.sort) toggleHandSort();
+              }}
+              className="sr-only"
+            />
+            {s.label}
+          </label>
+        ))}
+      </span>
+    </fieldset>
   );
 }
 
@@ -224,7 +268,7 @@ function TurnControls() {
   const playSelection = useGame((s) => s.playSelection);
   const clearSelection = useGame((s) => s.clearSelection);
   const pass = useGame((s) => s.pass);
-  const hard = useSettings((s) => s.level === "hard");
+  const hard = useHard();
   const dealing = useMotion((s) => s.dealing);
   const kind = dealing ? "wait" : view.options.kind;
   const jumping = isJump(view, selected);
@@ -240,7 +284,6 @@ function TurnControls() {
   return (
     <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-3">
       <div className="flex items-center gap-2 sm:gap-3">
-        <SortButton />
         <p
           aria-live="polite"
           className={`${chalkboard} max-w-xl border-[5px] px-4 py-1.5 text-center font-chalk text-[15px] leading-snug text-chalk text-balance sm:text-[17px]`}
@@ -300,8 +343,15 @@ function Total({ score, points }: { score: number; points: number }) {
   return <>{useCountUp(score, score - points)}</>;
 }
 
-/** The end of a match: who won, which grandmothers you beat and who is left. */
-function verdictOf(view: GameView, beatenBefore: readonly string[]): string[] {
+/**
+ * The end of a match: who won and, against the grandmothers here, which of them you beat and
+ * who is left.
+ */
+function verdictOf(
+  view: GameView,
+  beatenBefore: readonly string[],
+  together: boolean,
+): string[] {
   const totals = view.players.map((p) => p.score);
   const best = Math.min(...totals);
   const leaders = totals.flatMap((t, i) => (t === best ? [i] : []));
@@ -310,13 +360,14 @@ function verdictOf(view: GameView, beatenBefore: readonly string[]): string[] {
     lines.push(
       `Gelijkspel: ${joinNames(leaders.map(nameOf))} hebben elk ${best} strafpunten.`,
     );
-  } else if (leaders[0] === ME) {
+  } else if (leaders[0] === view.me) {
     lines.push(`Jij wint met ${best} strafpunten.`);
   } else {
     lines.push(
       `${capital(nameOf(leaders[0] ?? 0))} wint met ${best} strafpunten.`,
     );
   }
+  if (together) return lines;
   const beaten = beatenIn(view);
   if (beaten.length > 0) lines.push(`Je hebt ${joinNames(beaten)} verslagen.`);
   const all = new Set([...beatenBefore, ...beaten]);
@@ -329,9 +380,64 @@ function verdictOf(view: GameView, beatenBefore: readonly string[]): string[] {
   return lines;
 }
 
+/**
+ * At a table, after a round: you say you're ready, and the next round starts when everyone is
+ * (or when the time is up). After the last round you can only leave.
+ */
+function TableRoundButtons({ matchOver }: { matchOver: boolean }) {
+  const table = useTables((s) => s.table);
+  const send = useTables((s) => s.send);
+  const leave = useTables((s) => s.leave);
+  const nextRoundAt = table?.nextRoundAt ?? null;
+  const now = useServerNow(nextRoundAt !== null && !matchOver);
+  if (!table) return null;
+  if (matchOver) {
+    return (
+      <button
+        type="button"
+        onClick={leave}
+        className={`${paperButton} mt-4 w-full`}
+      >
+        Verlaat de tafel
+      </button>
+    );
+  }
+  const ready = table.me !== null && table.ready.includes(table.me);
+  const waiting = table.chairs.flatMap((c, i) =>
+    c.kind === "person" && c.connected && !table.ready.includes(i)
+      ? [nameOf(i)]
+      : [],
+  );
+  const left = nextRoundAt === null ? null : clock(nextRoundAt - now);
+  return (
+    <div className="mt-4">
+      {ready ? (
+        <p className="font-bold text-pretty">
+          Je bent klaar.{" "}
+          {waiting.length > 0 && `Wachten op ${joinNames(waiting)}.`}
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={() => send({ type: "ready" })}
+          className={`${paperButton} w-full`}
+        >
+          Klaar voor de volgende ronde
+        </button>
+      )}
+      {left && (
+        <p className="mt-2 text-sm text-ink/75 tabular-nums">
+          De volgende ronde begint over {left}, of zodra iedereen klaar is.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The score after a round, on a paper card, with the button for the next one. */
 function RoundSummary() {
   const view = useGame((s) => s.view);
+  const together = useGame((s) => s.mode === "table");
   const nextRound = useGame((s) => s.nextRound);
   const rematch = useGame((s) => s.rematch);
   const goHome = useGame((s) => s.goHome);
@@ -346,13 +452,15 @@ function RoundSummary() {
     ? verdictOf(
         view,
         beaten.filter((g) => !thisMatch.includes(g)),
+        together,
       )
     : [];
   const limit = view.scoreLimit;
   const over = view.players.flatMap((p, i) => (p.score >= limit ? [i] : []));
   let limitLine = `Het spel gaat door tot iemand ${limit} strafpunten heeft.`;
   if (over.length > 0) {
-    const verb = over.length > 1 ? "hebben" : over[0] === ME ? "hebt" : "heeft";
+    const verb =
+      over.length > 1 ? "hebben" : over[0] === view.me ? "hebt" : "heeft";
     limitLine = `${capital(joinNames(over.map(nameOf)))} ${verb} ${limit} strafpunten of meer, dus het spel stopt.`;
   }
 
@@ -365,7 +473,9 @@ function RoundSummary() {
         {matchOver ? "Het spel is voorbij" : `Ronde ${view.round} is voorbij`}
       </h2>
       <p className="mt-1 text-[15px] leading-snug text-pretty">
-        {result.winner === ME ? "Jij hebt" : `${nameOf(result.winner)} heeft`}{" "}
+        {result.winner === view.me
+          ? "Jij hebt"
+          : `${nameOf(result.winner)} heeft`}{" "}
         als eerste geen kaarten meer. De kaarten die nog in je hand zitten,
         tellen als strafpunten. {limitLine}
       </p>
@@ -400,7 +510,9 @@ function RoundSummary() {
           ))}
         </div>
       )}
-      {matchOver ? (
+      {together ? (
+        <TableRoundButtons matchOver={matchOver} />
+      ) : matchOver ? (
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button type="button" onClick={rematch} className={paperButton}>
             Nog een spel
@@ -562,9 +674,13 @@ function BeerMat({ className = "" }: { className?: string }) {
   );
 }
 
-/** A name tag on the table at every grandmother's seat, with how many cards she holds. */
+/**
+ * A name tag on the table at every other player's seat, with how many cards they hold. At a
+ * table it also says when someone is away, or when a grandmother plays for them.
+ */
 function SeatTags() {
   const view = useGame((s) => s.view);
+  const chairs = useTables((s) => s.table?.chairs);
   const spots = useSeatSpots((s) => s.spots);
   const dealing = useMotion((s) => s.dealing);
   const inPlay = view.phase === "opening" || view.phase === "playing";
@@ -572,8 +688,17 @@ function SeatTags() {
     <ul aria-label="Aan tafel" className="absolute inset-0">
       {view.players.map((p, i) => {
         const spot = spots[i];
-        if (i === ME || !spot) return null;
+        if (i === view.me || !spot) return null;
         const turn = inPlay && !dealing && view.current === i;
+        const chair = chairs?.[i];
+        let note: string | null = null;
+        if (chair?.kind === "person" && !chair.connected) note = "even weg";
+        if (
+          chair?.kind === "grandmother" &&
+          !(GRANDMOTHERS as readonly string[]).includes(chair.name)
+        ) {
+          note = "een oma speelt";
+        }
         return (
           <li
             key={p.name}
@@ -593,10 +718,86 @@ function SeatTags() {
                 {cardsWord(p.hand.length)}
               </span>
             )}
+            {note && (
+              <span className="block text-[11px] leading-tight italic opacity-85 sm:text-xs">
+                {note}
+              </span>
+            )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+const MENU_ROW = `${ROW} justify-start font-body text-[15px] font-bold`;
+
+/**
+ * On a phone the home, rules and settings buttons fold into one menu button, so the score
+ * board and the table keep their room. The settings sit in the menu itself.
+ */
+function PhoneMenu({
+  together,
+  onHome,
+  onOpenRules,
+}: {
+  together: boolean;
+  onHome: () => void;
+  onOpenRules: () => void;
+}) {
+  const id = useId();
+  const close = () => document.getElementById(id)?.hidePopover();
+
+  return (
+    <>
+      <button
+        type="button"
+        popoverTarget={id}
+        aria-label="Menu"
+        title="Menu"
+        className={`${outlineButton} px-3`}
+      >
+        <MenuIcon />
+      </button>
+      <div
+        id={id}
+        popover="auto"
+        className={`${chalkboard} pointer-events-auto fixed inset-auto top-16 right-3 m-0 max-h-[calc(100dvh-5rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto border-[5px] p-3 text-chalk`}
+      >
+        <nav aria-label="Spel">
+          {together ? (
+            <LeaveTableButton rowClassName={MENU_ROW} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                onHome();
+              }}
+              className={MENU_ROW}
+            >
+              <HomeIcon />
+              Hoofdmenu
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              onOpenRules();
+            }}
+            className={MENU_ROW}
+          >
+            <BookIcon />
+            Spelregels
+          </button>
+        </nav>
+        <div className="mt-2 border-t-2 border-chalk/25 pt-2">
+          <p className="px-2 pb-1 font-chalk text-xl">Instellingen</p>
+          <SettingsPanel />
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -605,8 +806,11 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
   const view = useGame((s) => s.view);
   const recent = useGame((s) => s.recent);
   const goHome = useGame((s) => s.goHome);
+  const together = useGame((s) => s.mode === "table");
+  const paused = useTables((s) => s.table?.phase === "paused");
   const roundDone = view.phase === "round-over" || view.phase === "match-over";
   names = view.players.map((p) => p.name);
+  me = view.me;
 
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 sm:p-6">
@@ -614,29 +818,42 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
       <header className="relative flex flex-col gap-2">
         <div className="flex items-start justify-between gap-2 sm:gap-3">
           <div
-            className={`${chalkboard} animate-drop-in border-[5px] px-3 py-1 sm:border-8 sm:px-5 sm:py-2`}
+            className={`${chalkboard} animate-drop-in border-4 px-2.5 py-1 sm:border-8 sm:px-5 sm:py-2`}
           >
-            <h1 className="font-chalk text-2xl leading-tight text-chalk sm:text-3xl">
+            {/* On a phone the board only says the round and the limit, to leave room for the table. */}
+            <h1 className="sr-only font-chalk text-3xl leading-tight text-chalk sm:not-sr-only sm:block">
               Lutgarden
             </h1>
-            <p className="font-chalk text-xs text-chalk/80 sm:text-sm">
-              Ronde {view.round} · tot {view.scoreLimit} strafpunten
+            <p className="font-chalk text-base leading-tight text-chalk sm:text-sm sm:text-chalk/80">
+              Ronde {view.round} · tot {view.scoreLimit}
+              <span className="hidden sm:inline"> strafpunten</span>
             </p>
           </div>
           <div className="flex min-w-0 flex-col items-end gap-4">
+            <div className="animate-drop-in [animation-delay:80ms] sm:hidden">
+              <PhoneMenu
+                together={together}
+                onHome={goHome}
+                onOpenRules={onOpenRules}
+              />
+            </div>
             <nav
               aria-label="Spel"
-              className="flex animate-drop-in gap-2 [animation-delay:80ms]"
+              className="hidden animate-drop-in gap-2 [animation-delay:80ms] sm:flex"
             >
-              <button
-                type="button"
-                onClick={goHome}
-                aria-label="Menu"
-                title="Menu"
-                className={`${outlineButton} px-3`}
-              >
-                <HomeIcon />
-              </button>
+              {together ? (
+                <LeaveTableButton />
+              ) : (
+                <button
+                  type="button"
+                  onClick={goHome}
+                  aria-label="Menu"
+                  title="Menu"
+                  className={`${outlineButton} px-3`}
+                >
+                  <HomeIcon />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenRules}
@@ -675,7 +892,23 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
       </header>
 
       <footer className="relative flex flex-col items-center gap-2.5 pb-[env(safe-area-inset-bottom)]">
-        {roundDone ? <RoundSummary /> : <TurnControls />}
+        {roundDone ? (
+          <RoundSummary />
+        ) : paused ? (
+          <PauseCard />
+        ) : (
+          <>
+            <SortChoice />
+            {together && <TableVote />}
+            {together && (
+              <div className="flex items-center gap-2">
+                <PauseButton />
+                <TurnClock />
+              </div>
+            )}
+            <TurnControls />
+          </>
+        )}
       </footer>
     </div>
   );

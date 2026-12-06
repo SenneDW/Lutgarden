@@ -7,9 +7,12 @@ import {
   useProgress,
 } from "../game/opponents";
 import { opponentsOf, useGame } from "../game/store";
+import { codeFromUrl, TABLES_URL } from "../game/tables";
 import { useReducedMotion } from "../scene/useReducedMotion";
+import { boardLayer, ChalkRule, chalkLink, HangingBoard } from "./HangingBoard";
 import { SettingsMenu } from "./SettingsMenu";
-import { chalkboard, outlineButton, primaryButton } from "./styles";
+import { outlineButton, primaryButton } from "./styles";
+import { TogetherPanel } from "./TogetherPanel";
 
 /** How long the chalkboard takes to come off its nail before the game starts. */
 const LEAVE_MS = 280;
@@ -101,11 +104,7 @@ function ChooseOpponents({
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        onClick={onBack}
-        className="pointer-events-auto mt-4 rounded-sm font-body text-[15px] text-chalk/80 underline underline-offset-4 hover:text-chalk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-chalk"
-      >
+      <button type="button" onClick={onBack} className={`${chalkLink} mt-4`}>
         Terug
       </button>
     </div>
@@ -116,9 +115,11 @@ function ChooseOpponents({
 export function HomeScreen({
   onOpenRules,
   onOpenCards,
+  onOpenPrivacy,
 }: {
   onOpenRules: () => void;
   onOpenCards: () => void;
+  onOpenPrivacy: () => void;
 }) {
   const view = useGame((s) => s.view);
   const state = useGame((s) => s.state);
@@ -127,8 +128,13 @@ export function HomeScreen({
   const beaten = useProgress((s) => s.beaten);
   const reducedMotion = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
-  const [choosing, setChoosing] = useState(false);
+  // A link to a table (/t/KLAVR) opens "Samen spelen" with its code filled in.
+  const [urlCode] = useState(() => (TABLES_URL ? codeFromUrl() : null));
+  const [panel, setPanel] = useState<"menu" | "choose" | "together">(
+    urlCode ? "together" : "menu",
+  );
   const newGameButton = useRef<HTMLButtonElement>(null);
+  const togetherButton = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -146,109 +152,101 @@ export function HomeScreen({
     timer.current = setTimeout(() => startGame(opponents), LEAVE_MS);
   };
   const back = () => {
-    setChoosing(false);
-    requestAnimationFrame(() => newGameButton.current?.focus());
+    const from = panel;
+    setPanel("menu");
+    requestAnimationFrame(() =>
+      (from === "together" ? togetherButton : newGameButton).current?.focus(),
+    );
   };
 
   return (
-    <div className="pointer-events-none absolute inset-0 flex justify-center overflow-y-auto p-4 pt-14 sm:items-center sm:justify-start sm:p-10 lg:pl-20">
-      <section
-        aria-labelledby="home-title"
-        className={`relative w-full max-w-[25rem] origin-top ${leaving ? "animate-unhang" : "animate-hang"}`}
-      >
-        {/* The string and the nail the board hangs from. */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 24"
-          preserveAspectRatio="none"
-          className="mx-auto block h-7 w-1/2"
+    <div className={boardLayer}>
+      <HangingBoard labelledBy="home-title" leaving={leaving}>
+        <p className="font-pencil text-2xl text-chalk/75">
+          Een kaartspel van vroeger
+        </p>
+        <h1
+          id="home-title"
+          className="font-chalk text-5xl leading-tight text-chalk sm:text-6xl"
         >
-          <polyline
-            points="2,24 50,3 98,24"
-            fill="none"
-            stroke="#c9b48a"
-            strokeWidth="1.5"
-            vectorEffect="non-scaling-stroke"
+          Lutgarden
+        </h1>
+        <ChalkRule />
+        {panel === "choose" && (
+          <ChooseOpponents
+            beaten={beaten}
+            onChoose={(opponents) => start(opponents)}
+            onBack={back}
           />
-        </svg>
-        <span
-          aria-hidden="true"
-          className="absolute top-0 left-1/2 size-3 -translate-x-1/2 rounded-full bg-[#a08c68] shadow-[0_1px_2px_rgb(0_0_0/0.6)]"
-        />
-        <div
-          className={`${chalkboard} pointer-events-auto border-8 px-6 pt-4 pb-6 text-center sm:px-8 sm:border-[10px]`}
-        >
-          <p className="font-pencil text-2xl text-chalk/75">
-            Een kaartspel van vroeger
-          </p>
-          <h1
-            id="home-title"
-            className="font-chalk text-5xl leading-tight text-chalk sm:text-6xl"
-          >
-            Lutgarden
-          </h1>
-          <div
-            aria-hidden="true"
-            className="mx-auto my-3 h-0.5 w-2/3 rounded-full bg-chalk/25"
+        )}
+        {panel === "together" && (
+          <TogetherPanel
+            urlCode={urlCode}
+            onBack={back}
+            onOpenPrivacy={onOpenPrivacy}
           />
-          {choosing ? (
-            <ChooseOpponents
-              beaten={beaten}
-              onChoose={(opponents) => start(opponents)}
-              onBack={back}
-            />
-          ) : (
-            <>
-              <p className="font-body text-[17px] leading-snug text-chalk/85 text-pretty">
-                Jij tegen de oma's van het café, met een gewoon kaartspel van 52
-                kaarten. Raak als eerste je kaarten kwijt en hou je strafpunten
-                laag.
-              </p>
-              <Progress beaten={beaten} />
-              <div className="mt-5 flex flex-col gap-3">
-                {canResume && (
-                  <button
-                    type="button"
-                    onClick={() => start(null)}
-                    className={`${primaryButton} flex-col gap-0 py-1.5 text-base`}
-                  >
-                    Verder spelen
-                    <span className="font-pencil text-[22px] leading-none font-normal text-pencil">
-                      Ronde {view.round} · tegen {against}
-                    </span>
-                  </button>
-                )}
+        )}
+        {panel === "menu" && (
+          <>
+            <p className="font-body text-[17px] leading-snug text-chalk/85 text-pretty">
+              Jij tegen de oma's van het café, met een gewoon kaartspel van 52
+              kaarten. Raak als eerste je kaarten kwijt en hou je strafpunten
+              laag.
+            </p>
+            <Progress beaten={beaten} />
+            <div className="mt-5 flex flex-col gap-3">
+              {canResume && (
                 <button
-                  ref={newGameButton}
                   type="button"
-                  onClick={() => setChoosing(true)}
-                  className={
-                    canResume ? outlineButton : `${primaryButton} text-base`
-                  }
+                  onClick={() => start(null)}
+                  className={`${primaryButton} flex-col gap-0 py-1.5 text-base`}
                 >
-                  Nieuw spel
+                  Verder spelen
+                  <span className="font-pencil text-[22px] leading-none font-normal text-pencil">
+                    Ronde {view.round} · tegen {against}
+                  </span>
                 </button>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={onOpenRules}
-                    className={outlineButton}
-                  >
-                    Spelregels
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenCards}
-                    className={outlineButton}
-                  >
-                    Alle kaarten
-                  </button>
-                </div>
+              )}
+              <button
+                ref={newGameButton}
+                type="button"
+                onClick={() => setPanel("choose")}
+                className={
+                  canResume ? outlineButton : `${primaryButton} text-base`
+                }
+              >
+                Nieuw spel
+              </button>
+              {TABLES_URL && (
+                <button
+                  ref={togetherButton}
+                  type="button"
+                  onClick={() => setPanel("together")}
+                  className={outlineButton}
+                >
+                  Samen spelen
+                </button>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={onOpenRules}
+                  className={outlineButton}
+                >
+                  Spelregels
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenCards}
+                  className={outlineButton}
+                >
+                  Alle kaarten
+                </button>
               </div>
-            </>
-          )}
-        </div>
-      </section>
+            </div>
+          </>
+        )}
+      </HangingBoard>
       <p className="absolute right-0 bottom-3 left-0 animate-fade-in text-center text-xs text-cream/60 [animation-delay:600ms]">
         Je spel wordt bewaard in deze browser.
       </p>
