@@ -33,7 +33,7 @@ function viewWith(kind: "play" | "jump" | "queen"): GameView {
     turn: 1,
     options:
       kind === "play"
-        ? { kind: "play", startCards: ["b", "c"], canJump: false }
+        ? { kind: "play", startCards: ["a", "b", "c"], canJump: false }
         : kind === "queen"
           ? // Pretend only "b" fits and is a black queen.
             { kind: "play", startCards: ["b"], canJump: true }
@@ -44,7 +44,7 @@ function viewWith(kind: "play" | "jump" | "queen"): GameView {
 describe("selection", () => {
   it("offers only the cards that can come next", () => {
     const view = viewWith("play");
-    expect([...selectableCards(view, [])]).toEqual(["b", "c"]);
+    expect([...selectableCards(view, [])]).toEqual(["a", "b", "c"]);
     expect([...selectableCards(view, ["b"])]).toEqual(["a", "c"]);
   });
 

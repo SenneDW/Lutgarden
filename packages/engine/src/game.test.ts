@@ -210,7 +210,7 @@ describe("jumping to keep a black queen", () => {
 
   it("is what a grandmother does when the jump costs one card", () => {
     const state = rigged({
-      hands: ["2h", "Qc 9c 2d 3d"],
+      hands: ["2h", "Qc 9c 2d 7d"],
       discard: "4c",
       draw: "8d",
     });
@@ -221,7 +221,7 @@ describe("jumping to keep a black queen", () => {
 
   it("is not what she does when the jump would cost more: she lays the queen", () => {
     const state = rigged({
-      hands: ["2h", "Qc 9s 2d 3d"],
+      hands: ["2h", "Qc 9s 2d 7d"],
       discard: "4c",
       draw: "8d",
     });

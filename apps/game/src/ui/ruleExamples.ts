@@ -67,8 +67,8 @@ function move(
 }
 
 export const RULE_EXAMPLES = {
-  /** The first card of a turn: same suit, one rank on. */
-  open: move("4♥", "5♥ 9♣ 2♦ H♠", "5♥"),
+  /** The first card of a turn: one rank on, in any suit. */
+  open: move("4♥", "9♥ 5♣ 2♦ H♠", "5♣"),
   /** In the table card's suit the first card may also be two ranks on. */
   twoOn: move("7♣", "4♥ 9♣ 2♦ 10♠", "9♣"),
   /** A double on the table card changes the suit. */
@@ -77,8 +77,8 @@ export const RULE_EXAMPLES = {
   straight: move("4♥", "5♥ 6♥ 7♥ 10♣ 2♦", "5♥ 6♥ 7♥"),
   /** In the table card's suit a straight may also take steps of two. */
   stepOfTwo: move("6♣", "8♣ 9♣ B♣ 3♦", "8♣ 9♣ B♣"),
-  /** A straight in the table card's suit, ending in a double that changes the suit. */
-  combine: move("4♣", "5♣ 6♣ 7♣ 7♦ H♠", "5♣ 6♣ 7♣ 7♦"),
+  /** A straight in the table card's suit: the seven of diamonds can't follow it as a double. */
+  combine: move("4♣", "5♣ 6♣ 7♣ 7♦ H♠", "5♣ 6♣ 7♣"),
   /** Nothing fits: jump, here with another suit two ranks away. */
   jump: move("9♠", "3♥ 5♣ B♦", "B♦", { jump: true }),
   /** A red queen makes the next player draw. */

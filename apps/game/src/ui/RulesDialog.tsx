@@ -51,11 +51,11 @@ function RulesContent() {
 
       <Section title="Als niemand kan starten">
         <p>
-          De startspeler moet een kaart leggen die op de startkaart past: met
-          hetzelfde symbool één of twee hoger of lager, of met dezelfde waarde
-          (zie <em>Jouw beurt</em>). Lukt dat niet, dan krijgt de volgende
-          speler de kans, en zo verder tot iemand kan openen. Wie kan openen,
-          moet openen, ook met een dame.
+          De startspeler moet een kaart leggen die op de startkaart past: één
+          hoger of lager in elk symbool, twee hoger of lager in hetzelfde
+          symbool, of met dezelfde waarde (zie <em>Jouw beurt</em>). Lukt dat
+          niet, dan krijgt de volgende speler de kans, en zo verder tot iemand
+          kan openen. Wie kan openen, moet openen, ook met een dame.
         </p>
         <p>
           Kan niemand een geldige kaart leggen, dan deelt dezelfde deler
@@ -73,25 +73,32 @@ function RulesContent() {
 
         <h4 className="pt-1 font-semibold">1. Opeenvolgende kaarten</h4>
         <p>
-          Je eerste kaart heeft <strong>hetzelfde symbool</strong> als de
-          bovenste kaart van de aflegstapel en is één waarde hoger of lager.
+          Je eerste kaart is één waarde hoger of lager dan de bovenste kaart van
+          de aflegstapel, <strong>in elk symbool</strong>. Opeenvolgend is
+          opeenvolgend: het symbool maakt hier niet uit.
+        </p>
+        <p>
+          Je mag ook gewoon een kaart met <strong>dezelfde waarde</strong>{" "}
+          leggen: een vier op een vier mag altijd (zie <em>Dubbelleggen</em>).
         </p>
         <RuleExample move={RULE_EXAMPLES.open}>
-          Op <Chip rank="4" suit="♥" /> leg je <Chip rank="5" suit="♥" />:
-          hetzelfde symbool, één hoger.
+          Op <Chip rank="4" suit="♥" /> leg je <Chip rank="5" suit="♣" />: één
+          hoger, het symbool maakt niet uit.
         </RuleExample>
         <Example>
-          op <Chip rank="4" suit="♥" /> mag <Chip rank="3" suit="♥" /> of{" "}
-          <Chip rank="5" suit="♥" />; op <Chip rank="10" suit="♣" /> mag{" "}
-          <Chip rank="9" suit="♣" /> of <Chip rank="B" suit="♣" />. Op{" "}
-          <Chip rank="D" suit="♦" /> mag <Chip rank="H" suit="♥" /> dus niet.
+          op <Chip rank="4" suit="♥" /> mag <Chip rank="3" suit="♥" />,{" "}
+          <Chip rank="5" suit="♥" />, <Chip rank="3" suit="♠" /> of{" "}
+          <Chip rank="5" suit="♦" />, en ook <Chip rank="4" suit="♣" />. Op{" "}
+          <Chip rank="D" suit="♦" /> mag <Chip rank="H" suit="♥" /> of{" "}
+          <Chip rank="B" suit="♣" />.
         </Example>
 
         <h4 className="pt-1 font-semibold">2. Twee verder</h4>
         <p>
-          Je kaart mag ook twee waarden hoger of lager zijn, maar alleen in het
-          symbool van de kaart die bij het begin van je beurt bovenaan lag. Dat
-          mag altijd, ook als je maar één kaart legt.
+          Je kaart mag ook twee waarden hoger of lager zijn, maar{" "}
+          <strong>alleen in hetzelfde symbool</strong> als de kaart die bij het
+          begin van je beurt bovenaan lag. Dat mag altijd, ook als je maar één
+          kaart legt.
         </p>
         <RuleExample move={RULE_EXAMPLES.twoOn}>
           Op <Chip rank="7" suit="♣" /> leg je <Chip rank="9" suit="♣" />:
@@ -100,7 +107,8 @@ function RulesContent() {
         <Example>
           op <Chip rank="7" suit="♣" /> mag <Chip rank="5" suit="♣" /> of{" "}
           <Chip rank="9" suit="♣" />, en natuurlijk <Chip rank="6" suit="♣" />{" "}
-          of <Chip rank="8" suit="♣" />.
+          of <Chip rank="8" suit="♣" />. Maar <Chip rank="9" suit="♥" /> mag
+          niet: twee verder in een ander symbool.
         </Example>
 
         <h4 className="pt-1 font-semibold">Rondspelen</h4>
@@ -125,7 +133,8 @@ function RulesContent() {
           eerste kaart <strong>dezelfde waarde</strong>, dan leg je er dubbel
           op. Daarna mag je alleen nog meer kaarten met die waarde leggen. Een
           straat leg je alleen als je beurt begint in het symbool van de kaart
-          die bovenaan lag.
+          die bovenaan lag. Leg je één hoger of lager in een ander symbool, dan
+          mag je daarna ook alleen nog dubbels leggen.
         </p>
         <RuleExample move={RULE_EXAMPLES.double}>
           <Chip rank="7" suit="♣" /> en <Chip rank="7" suit="♦" /> op{" "}
@@ -144,14 +153,16 @@ function RulesContent() {
           <Chip rank="5" suit="♣" />
           <Chip rank="5" suit="♦" />. Dan ligt <Chip rank="5" suit="♦" />{" "}
           bovenaan en speelt de volgende speler verder op ruiten. Op{" "}
-          <Chip rank="4" suit="♥" /> mag dat niet: je eerste kaart moet een
-          harten zijn, of een vier.
+          <Chip rank="4" suit="♥" /> mag dat ook: een vijf is één hoger, in elk
+          symbool. Maar <Chip rank="5" suit="♣" />
+          <Chip rank="6" suit="♣" /> mag daar niet: een straat moet in harten.
         </Example>
 
         <h4 className="pt-1 font-semibold">4. Een straat leggen</h4>
         <p>
           Je mag een opeenvolgende reeks leggen in het symbool van de kaart die
-          bovenaan lag, zo lang als je zelf kunt. Een straat blijft{" "}
+          bovenaan lag, zo lang als je zelf kunt. Ook je eerste kaart heeft dan
+          dat symbool. Een straat blijft{" "}
           <strong>altijd in hetzelfde symbool</strong> en gaat{" "}
           <strong>altijd omhoog</strong>, nooit omlaag.
         </p>
@@ -204,29 +215,27 @@ function RulesContent() {
 
         <h4 className="pt-1 font-semibold">5. Combineren</h4>
         <p>
-          Je mag een straat en dubbelleggen combineren in één beurt: eerst de
-          straat, in het symbool van de kaart die bovenaan lag, en daarna een of
-          meer dubbels. Een straat blijft altijd in hetzelfde symbool: heb je
-          met een dubbel van symbool gewisseld, dan leg je alleen nog dubbels.
+          Een straat combineer je <strong>alleen met hetzelfde symbool</strong>:
+          stappen van één en twee door elkaar mag, maar een kaart in een ander
+          symbool of een andere kleur niet. Na een straat leg je dus geen dubbel
+          meer, en na een dubbel geen straat.
         </p>
         <RuleExample move={RULE_EXAMPLES.combine}>
           Op <Chip rank="4" suit="♣" /> leg je de straat{" "}
           <Chip rank="5" suit="♣" />
           <Chip rank="6" suit="♣" />
-          <Chip rank="7" suit="♣" /> en daarna een dubbel:{" "}
-          <Chip rank="7" suit="♦" />.
+          <Chip rank="7" suit="♣" />. <Chip rank="7" suit="♦" /> mag er niet
+          meer bij: ander symbool.
         </RuleExample>
         <Example>
           op <Chip rank="4" suit="♣" /> mag <Chip rank="5" suit="♣" />
           <Chip rank="6" suit="♣" />
+          <Chip rank="8" suit="♣" />. Maar <Chip rank="5" suit="♣" />
+          <Chip rank="6" suit="♣" />
           <Chip rank="7" suit="♣" />
-          <Chip rank="7" suit="♦" />. Dan ligt <Chip rank="7" suit="♦" />{" "}
-          bovenaan en speelt de volgende speler verder op ruiten. Maar{" "}
-          <Chip rank="5" suit="♣" />
+          <Chip rank="7" suit="♦" /> mag niet, en <Chip rank="5" suit="♣" />
           <Chip rank="5" suit="♦" />
-          <Chip rank="6" suit="♦" />
-          <Chip rank="7" suit="♦" /> mag niet: na de dubbel lig je in ruiten, en
-          de straat moet in klaveren blijven.
+          <Chip rank="6" suit="♦" /> ook niet: een straat blijft in klaveren.
         </Example>
       </Section>
 
