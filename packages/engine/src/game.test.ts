@@ -1,0 +1,410 @@
+import { describe, expect, it } from "vitest";
+import { chooseAction } from "./bot";
+import {
+  applyAction,
+  createGame,
+  HAND_SIZE,
+  standardDeck,
+  startNextRound,
+  turnOptions,
+  viewFor,
+} from "./game";
+import { shuffle } from "./random";
+import { penaltyPoints } from "./score";
+import { cards, handOf, idsOf, rigged, topOf } from "./test-helpers";
+import type { Action, GameState } from "./types";
+
+const names = ["You", "Lutgarde"];
+
+function act(state: GameState, player: number, action: Action): GameState {
+  const result = applyAction(state, player, action);
+  if (!result.ok) throw new Error(result.error);
+  return result.state;
+}
+
+function allCardIds(state: GameState): string[] {
+  return [
+    ...state.players.flatMap((p) => p.hand),
+    ...state.drawPile,
+    ...state.discardPile,
+  ];
+}
+
+describe("standardDeck", () => {
+  it("has 52 different cards, 13 per suit", () => {
+    const deck = standardDeck();
+    expect(deck).toHaveLength(52);
+    expect(new Set(deck.map((c) => `${c.suit}-${c.rank}`)).size).toBe(52);
+    for (const suit of ["hearts", "diamonds", "clubs", "spades"]) {
+      expect(deck.filter((c) => c.suit === suit)).toHaveLength(13);
+    }
+  });
+});
+
+describe("createGame", () => {
+  it("deals 7 cards each, every card exactly once, and turns one card up", () => {
+    const state = createGame({ seed: 1, playerNames: names });
+    const all = allCardIds(state);
+    expect(all).toHaveLength(52);
+    expect(new Set(all).size).toBe(52);
+    expect(state.players.every((p) => p.hand.length === HAND_SIZE)).toBe(true);
+    expect(HAND_SIZE).toBe(7);
+    expect(state.discardPile).toHaveLength(1);
+  });
+
+  it("deals 2, then 3, then 2 cards, starting left of the dealer", () => {
+    const state = createGame({ seed: 7, playerNames: names });
+    const [order] = shuffle(standardDeck(), 7);
+    // Cards come off the end of the shuffled deck, which got ids c0 to c51.
+    const id = (i: number) => `c${i}`;
+    expect(state.dealer).toBe(1);
+    expect(state.players[0]?.hand).toEqual(
+      [51, 50, 47, 46, 45, 41, 40].map(id),
+    );
+    expect(state.players[1]?.hand).toEqual(
+      [49, 48, 44, 43, 42, 39, 38].map(id),
+    );
+    expect(state.discardPile).toEqual([id(37)]);
+    expect(state.cards[id(37)]).toEqual(order[37]);
+  });
+
+  it("starts in the opening, with the player left of the dealer", () => {
+    const state = createGame({ seed: 1, playerNames: names });
+    expect(state.phase).toBe("opening");
+    expect(state.starter).toBe(0);
+    expect(state.current).toBe(0);
+    expect(state.round).toBe(1);
+    expect(state.scores).toEqual([0, 0]);
+  });
+
+  it("deals the same game from the same seed", () => {
+    expect(createGame({ seed: 5, playerNames: names })).toEqual(
+      createGame({ seed: 5, playerNames: names }),
+    );
+  });
+
+  it("refuses a game for one player", () => {
+    expect(() => createGame({ seed: 1, playerNames: ["Solo"] })).toThrow();
+  });
+});
+
+describe("playing cards", () => {
+  it("puts the cards on the discard pile in order and passes the turn", () => {
+    const state = rigged({ hands: ["5c 5d 9s", "2h"], discard: "4h" });
+    const next = act(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "5c 5d"),
+    });
+    expect(handOf(next, 0)).toEqual(cards("9s"));
+    expect(topOf(next)).toEqual(cards("5d")[0]);
+    expect(next.current).toBe(1);
+    expect(next.lastMove).toEqual({
+      player: 0,
+      kind: "play",
+      cards: cards("5c 5d"),
+      drew: 0,
+      forced: null,
+    });
+  });
+
+  it("refuses a card that doesn't fit", () => {
+    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4h" });
+    const result = applyAction(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "9s"),
+    });
+    expect(result).toEqual({ ok: false, error: "illegal-move" });
+  });
+
+  it("refuses cards the player doesn't hold, or the same card twice", () => {
+    const state = rigged({ hands: ["5c", "5d"], discard: "4h" });
+    const theirs = idsOf(state, 1, "5d");
+    const mine = idsOf(state, 0, "5c");
+    expect(applyAction(state, 0, { type: "play", cardIds: theirs }).ok).toBe(
+      false,
+    );
+    expect(
+      applyAction(state, 0, { type: "play", cardIds: [...mine, ...mine] }).ok,
+    ).toBe(false);
+  });
+
+  it("refuses a move out of turn", () => {
+    const state = rigged({ hands: ["5c", "5d"], discard: "4h" });
+    const result = applyAction(state, 1, {
+      type: "play",
+      cardIds: idsOf(state, 1, "5d"),
+    });
+    expect(result).toEqual({ ok: false, error: "not-your-turn" });
+  });
+
+  it("refuses a jump or a pass while a card fits", () => {
+    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4h" });
+    expect(turnOptions(state, 0)).toEqual({
+      kind: "play",
+      startCards: idsOf(state, 0, "5c"),
+    });
+    const [nine] = idsOf(state, 0, "9s");
+    expect(
+      applyAction(state, 0, { type: "jump", cardId: nine as string }).ok,
+    ).toBe(false);
+    expect(applyAction(state, 0, { type: "pass" }).ok).toBe(false);
+  });
+});
+
+describe("opening", () => {
+  it("lets a player who can't open pass instead of jumping", () => {
+    const state = rigged({
+      hands: ["9s Kd", "5c"],
+      discard: "4h",
+      phase: "opening",
+    });
+    expect(turnOptions(state, 0)).toEqual({ kind: "pass" });
+    const next = act(state, 0, { type: "pass" });
+    expect(next.current).toBe(1);
+    expect(next.phase).toBe("opening");
+    expect(handOf(next, 0)).toEqual(cards("9s Kd"));
+  });
+
+  it("makes the starter jump when nobody could open", () => {
+    const state = rigged({
+      hands: ["9s Kd", "10c Jc"],
+      discard: "4h",
+      draw: "2c 3c 4c",
+      phase: "opening",
+    });
+    let next = act(state, 0, { type: "pass" });
+    next = act(next, 1, { type: "pass" });
+    expect(next.phase).toBe("playing");
+    expect(next.current).toBe(0);
+    expect(turnOptions(next, 0)).toEqual({ kind: "jump" });
+  });
+
+  it("refuses a pass once the opening is over", () => {
+    const state = rigged({ hands: ["9s", "5c"], discard: "4h" });
+    expect(applyAction(state, 0, { type: "pass" }).ok).toBe(false);
+  });
+});
+
+describe("jumping", () => {
+  const jump = (top: string, hand: string) => {
+    const state = rigged({
+      hands: [hand, "2c"],
+      discard: top,
+      draw: "3c 4c 5c 6c",
+    });
+    const [id] = idsOf(state, 0, hand.split(" ")[0] as string);
+    return act(state, 0, { type: "jump", cardId: id as string });
+  };
+
+  it("costs 1 card with the same suit", () => {
+    const next = jump("4h", "10h Ks");
+    expect(next.lastMove?.drew).toBe(1);
+    expect(handOf(next, 0)).toHaveLength(2);
+    expect(topOf(next)).toEqual(cards("10h")[0]);
+  });
+
+  it("costs 2 cards for a jump of up to 5 ranks", () => {
+    // Q to 2 is 3 ranks the short way round.
+    expect(jump("Qd", "2s 9s").lastMove?.drew).toBe(2);
+    expect(jump("4h", "9s Ks").lastMove?.drew).toBe(2);
+  });
+
+  it("costs 3 cards for a jump of more than 5 ranks", () => {
+    expect(jump("4h", "10s Ks").lastMove?.drew).toBe(3);
+  });
+
+  it("is only allowed when nothing fits", () => {
+    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4h" });
+    const [id] = idsOf(state, 0, "9s");
+    expect(
+      applyAction(state, 0, { type: "jump", cardId: id as string }).ok,
+    ).toBe(false);
+  });
+
+  it("reshuffles the discard pile when the draw pile runs out", () => {
+    const state = rigged({
+      hands: ["10s Ks", "2c"],
+      discard: "7d 8d 9d 4h",
+      draw: "",
+    });
+    const [id] = idsOf(state, 0, "10s");
+    const next = act(state, 0, { type: "jump", cardId: id as string });
+    expect(next.lastMove?.drew).toBe(3);
+    expect(handOf(next, 0)).toHaveLength(4);
+    expect(topOf(next)).toEqual(cards("10s")[0]);
+    expect(next.discardPile).toHaveLength(1);
+    expect(next.drawPile).toHaveLength(1);
+    expect(allCardIds(next)).toHaveLength(7);
+    // The reshuffled cards got new ids.
+    for (const old of state.discardPile) {
+      expect(next.drawPile.includes(old)).toBe(false);
+    }
+  });
+});
+
+describe("red queens", () => {
+  it("make the next player draw 2 cards", () => {
+    const state = rigged({
+      hands: ["Qh 3c", "2c"],
+      discard: "Jh",
+      draw: "4c 5c 6c",
+    });
+    const next = act(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "Qh"),
+    });
+    expect(handOf(next, 1)).toHaveLength(3);
+    expect(next.lastMove?.forced).toEqual({ player: 1, count: 2 });
+  });
+
+  it("make the next player draw 2 cards each", () => {
+    const state = rigged({
+      hands: ["Qh Qd 3c", "2c"],
+      discard: "Jh",
+      draw: "4c 5c 6c 7c 8c",
+    });
+    const next = act(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "Qh Qd"),
+    });
+    expect(next.lastMove?.forced).toEqual({ player: 1, count: 4 });
+  });
+
+  it("count as a jump card too", () => {
+    const state = rigged({
+      hands: ["Qd 9s", "2c"],
+      discard: "4h",
+      draw: "3c 4c 5c 6c 7c",
+    });
+    const [id] = idsOf(state, 0, "Qd");
+    const next = act(state, 0, { type: "jump", cardId: id as string });
+    expect(next.lastMove?.forced).toEqual({ player: 1, count: 2 });
+  });
+});
+
+describe("end of a round", () => {
+  it("scores the cards left in hand when a player goes out", () => {
+    const state = rigged({
+      hands: ["5c 5d", "7h 3s 2s As"],
+      discard: "4h",
+    });
+    const next = act(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "5c 5d"),
+    });
+    expect(next.phase).toBe("round-over");
+    expect(next.lastRound).toEqual({ winner: 0, points: [0, 28] });
+    expect(next.scores).toEqual([0, 28]);
+    expect(applyAction(next, 1, { type: "pass" })).toEqual({
+      ok: false,
+      error: "game-over",
+    });
+  });
+
+  it("makes the next player draw for a red queen before scoring", () => {
+    const state = rigged({
+      hands: ["Qh", "2c"],
+      discard: "Jh",
+      draw: "4c 5c",
+    });
+    const next = act(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "Qh"),
+    });
+    expect(next.lastRound?.points).toEqual([
+      0,
+      penaltyPoints(cards("2c 5c 4c")),
+    ]);
+  });
+
+  it("deals the next round with the next dealer and keeps the totals", () => {
+    const state = createGame({ seed: 3, playerNames: names });
+    const over: GameState = {
+      ...state,
+      phase: "round-over",
+      scores: [4, 9],
+    };
+    const next = startNextRound(over);
+    expect(next.round).toBe(2);
+    expect(next.dealer).toBe(0);
+    expect(next.starter).toBe(1);
+    expect(next.current).toBe(1);
+    expect(next.phase).toBe("opening");
+    expect(next.scores).toEqual([4, 9]);
+    expect(next.players.every((p) => p.hand.length === HAND_SIZE)).toBe(true);
+    expect(allCardIds(next)).toHaveLength(52);
+  });
+
+  it("doesn't deal a new round while one is being played", () => {
+    const state = createGame({ seed: 3, playerNames: names });
+    expect(startNextRound(state)).toBe(state);
+  });
+
+  it("ends the match after the last round", () => {
+    const state = rigged({
+      hands: ["5c", "2c"],
+      discard: "4h",
+      round: 5,
+      roundsToPlay: 5,
+    });
+    const next = act(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "5c"),
+    });
+    expect(next.phase).toBe("match-over");
+    expect(startNextRound(next)).toBe(next);
+  });
+});
+
+describe("viewFor", () => {
+  it("hides the other hands and the draw pile", () => {
+    const state = createGame({ seed: 2, playerNames: names });
+    const view = viewFor(state, 0);
+    expect(view.players[0]?.hand.every((c) => c.face !== null)).toBe(true);
+    expect(view.players[1]?.hand.every((c) => c.face === null)).toBe(true);
+    expect(view.drawPile.every((c) => c.face === null)).toBe(true);
+    expect(view.discardPile.every((c) => c.face !== null)).toBe(true);
+  });
+
+  it("shows every hand once the round is scored", () => {
+    const state = rigged({ hands: ["5c", "2c 3c"], discard: "4h" });
+    const next = act(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "5c"),
+    });
+    const view = viewFor(next, 0);
+    expect(view.players[1]?.hand.every((c) => c.face !== null)).toBe(true);
+  });
+
+  it("tells only the current player what they can do", () => {
+    const state = createGame({ seed: 2, playerNames: names });
+    expect(viewFor(state, 1).options).toEqual({ kind: "wait" });
+    expect(viewFor(state, 0).options.kind).not.toBe("wait");
+  });
+});
+
+describe("full matches between two computer players", () => {
+  it("always ends, with only legal moves and all 52 cards kept", () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      let state = createGame({ seed, playerNames: names, roundsToPlay: 3 });
+      let steps = 0;
+      while (state.phase !== "match-over") {
+        if (state.phase === "round-over") {
+          state = startNextRound(state);
+          continue;
+        }
+        const player = state.current;
+        const action = chooseAction(viewFor(state, player));
+        expect(action).not.toBeNull();
+        state = act(state, player, action as Action);
+        const all = allCardIds(state);
+        expect(all).toHaveLength(52);
+        expect(new Set(all).size).toBe(52);
+        steps++;
+        expect(steps).toBeLessThan(3000);
+      }
+      expect(state.round).toBe(3);
+      expect(state.scores.some((s) => s > 0)).toBe(true);
+    }
+  });
+});

@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { penaltyPoints } from "./score";
+import type { Card } from "./types";
+
+const spade = (rank: Card["rank"]): Card => ({ suit: "spades", rank });
+const heart = (rank: Card["rank"]): Card => ({ suit: "hearts", rank });
+
+describe("penaltyPoints", () => {
+  it("is 0 for an empty hand", () => {
+    expect(penaltyPoints([])).toBe(0);
+  });
+
+  it("counts every non-spade card as 1, whatever its rank", () => {
+    expect(penaltyPoints([heart(13), { suit: "clubs", rank: 7 }])).toBe(2);
+  });
+
+  it("counts a single spade at its rank, without doubling", () => {
+    expect(penaltyPoints([heart(7), spade(5)])).toBe(6);
+  });
+
+  it("values the jack, queen and king of spades at 11, 12 and 13", () => {
+    expect(penaltyPoints([spade(11)])).toBe(11);
+    expect(penaltyPoints([spade(12)])).toBe(12);
+    expect(penaltyPoints([spade(13)])).toBe(13);
+  });
+
+  it("doubles the total for every spade after the first", () => {
+    // The example from the rules: 1 + 3 + 2 + 1 = 7, three spades → × 4.
+    expect(penaltyPoints([heart(7), spade(3), spade(2), spade(1)])).toBe(28);
+    expect(penaltyPoints([spade(2), spade(3)])).toBe(10);
+    expect(penaltyPoints([spade(1), spade(2), spade(3), spade(4)])).toBe(80);
+  });
+});

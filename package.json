@@ -1,0 +1,20 @@
+{
+  "name": "lutgarden",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter '@lutgarden/game' dev",
+    "build": "bun run --filter '@lutgarden/game' build",
+    "lint": "biome check",
+    "format": "biome format --write",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.2"
+  },
+  "packageManager": "bun@1.3.12"
+}

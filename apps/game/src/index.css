@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --color-table: #13241d;
+  --color-felt: #1d4a3a;
+  --color-cream: #f6f1e7;
+  --color-gold: #d8b66a;
+  --color-wine: #6e2433;
+  --color-paper: #fbf7ee;
+  --color-ink: #1f2a24;
+  --color-card-red: #c4122f;
+  --color-card-black: #17171b;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--color-table);
+  color: var(--color-cream);
+  overscroll-behavior: none;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
