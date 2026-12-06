@@ -18,8 +18,9 @@ const LEVELS: { value: Level; label: string }[] = [
   { value: "hard", label: "Standaard" },
 ];
 
+/** A text field, as tall as the buttons (no margin of its own, so it lines up beside one). */
 const field =
-  "pointer-events-auto mt-1 block min-h-11 w-full rounded-md border-2 border-chalk/50 bg-wood-dark/30 px-3 py-1.5 font-body text-[17px] text-chalk placeholder:text-chalk/45 focus-visible:border-chalk focus-visible:outline-none";
+  "pointer-events-auto block min-h-11 w-full rounded-md border-2 border-chalk/50 bg-wood-dark/30 px-3 py-1.5 font-body text-[17px] text-chalk placeholder:text-chalk/45 focus-visible:border-chalk focus-visible:outline-none";
 const label = "block text-left font-body text-sm font-bold text-chalk";
 
 /** A choice of a few options, drawn as one switch with a part per option. */
@@ -142,7 +143,7 @@ export function TogetherPanel({
           spellCheck={false}
           maxLength={CODE_LENGTH + 2}
           aria-describedby={hint ? ids.hint : undefined}
-          className={`${field} mt-0 font-chalk tracking-[0.25em] uppercase`}
+          className={`${field} font-chalk tracking-[0.25em] uppercase`}
         />
         <button
           type="submit"
@@ -208,7 +209,7 @@ export function TogetherPanel({
           autoComplete="nickname"
           maxLength={NAME_MAX + 4}
           aria-describedby={hint ? ids.hint : undefined}
-          className={field}
+          className={`${field} mt-1`}
         />
       </div>
       {hint && (
@@ -231,7 +232,7 @@ export function TogetherPanel({
           {joinForm}
         </>
       )}
-      <div className="mt-4 flex justify-center gap-5">
+      <div className="mt-2 flex justify-center gap-1">
         <button type="button" onClick={onBack} className={chalkLink}>
           Terug
         </button>

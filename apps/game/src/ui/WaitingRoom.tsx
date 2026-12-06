@@ -188,7 +188,7 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
         <button
           type="button"
           onClick={onOpenPrivacy}
-          className={`${chalkLink} mt-4`}
+          className={`${chalkLink} mt-2`}
         >
           Privacy
         </button>

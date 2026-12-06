@@ -104,7 +104,7 @@ function ChooseOpponents({
           </button>
         ))}
       </div>
-      <button type="button" onClick={onBack} className={`${chalkLink} mt-4`}>
+      <button type="button" onClick={onBack} className={`${chalkLink} mt-2`}>
         Terug
       </button>
     </div>
