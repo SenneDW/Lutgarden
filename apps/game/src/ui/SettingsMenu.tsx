@@ -8,11 +8,6 @@ import { chalkboard, outlineButton } from "./styles";
 const SOUNDS: { kind: SoundKind; label: string; hint: string }[] = [
   { kind: "music", label: "Muziek", hint: "Stille jazz van een pianotrio" },
   {
-    kind: "ambience",
-    label: "Café",
-    hint: "Een paar stemmen in een rustig café",
-  },
-  {
     kind: "effects",
     label: "Kaarten en tafel",
     hint: "Schudden, delen, leggen en kloppen",

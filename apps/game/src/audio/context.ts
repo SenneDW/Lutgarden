@@ -1,17 +1,15 @@
 /**
- * The Web Audio graph that every sound goes through: recordings (cards, café), Strudel's
- * music and a few synthesised sounds (a knock, glasses). Browsers only allow sound after the player clicks or presses a key, so the graph is made on
- * the first such gesture (see `unlockAudio`).
+ * The Web Audio graph that every sound goes through: the card recordings, Strudel's music and
+ * a few synthesised sounds (a knock, glasses). Browsers only allow sound after the player
+ * clicks or presses a key, so the graph is made on the first such gesture (see `unlockAudio`).
  *
- *   music ──────────────┐
- *   ambience ───────────┼─→ master → limiter → speakers
+ *   music ──────────────┬─→ master → limiter → speakers
  *   effects → warmth ───┘       ↑
  *   room (send) → reverb
  */
 export interface AudioGraph {
   ctx: AudioContext;
   music: GainNode;
-  ambience: GainNode;
   effects: GainNode;
   /** Send to a small room's reverb, so the sounds share one café. */
   room: GainNode;
@@ -104,7 +102,6 @@ function create(): AudioGraph | null {
   return {
     ctx,
     music: bus(),
-    ambience: bus(),
     effects: bus(warmth),
     room,
     soft: makeSoftNoise(ctx),

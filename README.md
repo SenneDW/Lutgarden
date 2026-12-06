@@ -40,13 +40,7 @@ apps/game/         Vite + React + React Three Fiber; deployed on Vercel (Root Di
 - **Card sounds** are real recordings from Kenney's
   [54 Casino sound effects](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips)
   (CC0, [kenney.nl](https://www.kenney.nl)).
-- **The café** is a nearly empty bar, one loop mixed from two recordings: a few people talking,
-  from three quiet stretches of
-  [Drunk German neighbors party](https://commons.wikimedia.org/wiki/File:Drunk_german_neighbors_party_01.ogg)
-  by stephan (public domain, from PDSounds), without their music, and under them the hum of the
-  room: [a large crowd](https://commons.wikimedia.org/wiki/File:360703_eguobyte_large-crowd-medium-distance-stereo.wav)
-  by eguobyte (CC0, from Freesound), muffled and turned down until it is no longer a crowd.
-- `apps/game/scripts/convert-sounds.ts` turns those downloads into the small MP3s in
+- `apps/game/scripts/convert-sounds.ts` turns that download into the small MP3s in
   `apps/game/src/audio/sounds/` (it needs ffmpeg). The knock on the table and the glasses are
   made in the browser with the Web Audio API.
 - **The music** is a slow jazz ballad for a quiet piano trio, written with
