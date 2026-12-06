@@ -47,8 +47,8 @@ const CAMERA_RATE = 2.6;
  * on a wide screen; on a phone the sort switch, the message and the buttons under each other.
  */
 const FOOTER_BAND = { wide: 64, narrow: 172 };
-/** Room kept free at the top of a phone for the score board, the menu and the beer mat (px). */
-const HEADER_BAND = { wide: 0, narrow: 96 };
+/** Room kept free at the top of a phone (px): the table may reach up beside the beer mat. */
+const HEADER_BAND = { wide: 0, narrow: 30 };
 
 interface CameraSpot {
   position: Vector3;

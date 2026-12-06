@@ -101,7 +101,8 @@ const NARROW: TableShape = {
   drawX: -0.72,
   discardX: 0.68,
   pileZ: 0.1,
-  myHandZ: 1.95,
+  // Just past the mat's near edge, so your hand doesn't cover the draw pile.
+  myHandZ: 2.45,
   myHandWidth: 2.3,
   myHandStep: 0.62,
   seats: [

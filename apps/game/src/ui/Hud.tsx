@@ -583,9 +583,9 @@ function ScoreLine({ name, score }: { name: string; score: number }) {
 
 /** The size of the pencilled scores by number of players, so four still fit inside the print. */
 const SCORE_TEXT: Record<number, string> = {
-  2: "text-xl sm:text-[30px]",
-  3: "text-lg sm:text-[25px]",
-  4: "text-[15px] sm:text-xl",
+  2: "text-[17px] sm:text-[30px]",
+  3: "text-[15px] sm:text-[25px]",
+  4: "text-[13px] sm:text-xl",
 };
 
 /**
@@ -655,7 +655,7 @@ function BeerMat({ className = "" }: { className?: string }) {
     <div
       role="img"
       aria-label={label}
-      className={`relative size-28 shrink-0 animate-mat-in motion-reduce:-rotate-8 rounded-full bg-beermat bg-[radial-gradient(circle_at_38%_30%,rgb(255_255_255/0.45),transparent_62%)] text-pencil shadow-[0_3px_8px_rgb(0_0_0/0.5),inset_0_0_0_1.5px_rgb(110_80_40/0.28),inset_0_-3px_6px_rgb(110_80_40/0.12)] [animation-delay:200ms] sm:size-44 ${className}`}
+      className={`relative size-24 shrink-0 animate-mat-in motion-reduce:-rotate-8 rounded-full bg-beermat bg-[radial-gradient(circle_at_38%_30%,rgb(255_255_255/0.45),transparent_62%)] text-pencil shadow-[0_3px_8px_rgb(0_0_0/0.5),inset_0_0_0_1.5px_rgb(110_80_40/0.28),inset_0_-3px_6px_rgb(110_80_40/0.12)] [animation-delay:200ms] sm:size-44 ${className}`}
     >
       <MatPrint limit={view.scoreLimit} />
       <div className="absolute inset-x-[19%] top-[28%] bottom-[21%] flex flex-col items-center justify-center">
@@ -830,12 +830,16 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
             </p>
           </div>
           <div className="flex min-w-0 flex-col items-end gap-4">
-            <div className="animate-drop-in [animation-delay:80ms] sm:hidden">
-              <PhoneMenu
-                together={together}
-                onHome={goHome}
-                onOpenRules={onOpenRules}
-              />
+            {/* On a phone the beer mat sits next to the menu button, so the table can move up. */}
+            <div className="flex items-start gap-2 sm:hidden">
+              <BeerMat className="flex" />
+              <div className="animate-drop-in [animation-delay:80ms]">
+                <PhoneMenu
+                  together={together}
+                  onHome={goHome}
+                  onOpenRules={onOpenRules}
+                />
+              </div>
             </div>
             <nav
               aria-label="Spel"
@@ -887,7 +891,6 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
           ) : (
             <span />
           )}
-          <BeerMat className="flex sm:hidden" />
         </div>
       </header>
 
