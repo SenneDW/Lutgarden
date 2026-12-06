@@ -23,6 +23,11 @@ export interface RuleMove {
   jump: boolean;
   /** The card a black queen in `play` stands in for, shown next to her. */
   standIn: Card | null;
+  /**
+   * A move that is not allowed: from this card in `play` on, the cards don't fit and get a
+   * cross. Null for a legal move.
+   */
+  wrong: number | null;
 }
 
 const SUIT_OF: Record<string, Suit> = {
@@ -55,7 +60,11 @@ function move(
   top: string,
   hand: string,
   play: string,
-  { jump = false, standIn }: { jump?: boolean; standIn?: string } = {},
+  {
+    jump = false,
+    standIn,
+    wrong,
+  }: { jump?: boolean; standIn?: string; wrong?: number } = {},
 ): RuleMove {
   return {
     top: card(top),
@@ -63,6 +72,7 @@ function move(
     play: cards(play),
     jump,
     standIn: standIn ? card(standIn) : null,
+    wrong: wrong ?? null,
   };
 }
 
@@ -83,6 +93,18 @@ export const RULE_EXAMPLES = {
   redQueen: move("B♥", "D♥ 4♣ 9♠", "D♥"),
   /** A black queen stands in for a card of her own suit. */
   blackQueen: move("7♠", "4♥ 9♠ 10♠ D♠", "D♠ 9♠ 10♠", { standIn: "8♠" }),
+
+  // Moves that are not allowed: the card where it goes wrong gets a cross.
+  /** Two ranks on in another suit. */
+  twoOnOtherSuit: move("7♣", "9♥ 2♦ 10♠", "9♥", { wrong: 0 }),
+  /** A double after a straight. */
+  doubleAfterStraight: move("4♣", "5♣ 6♣ 7♣ 7♦", "5♣ 6♣ 7♣ 7♦", {
+    wrong: 3,
+  }),
+  /** A straight after a first card in another suit. */
+  straightOtherSuit: move("4♥", "5♣ 6♣ 2♦", "5♣ 6♣", { wrong: 1 }),
+  /** A straight going down. */
+  straightDown: move("D♣", "9♣ 10♣ B♣ 3♦", "B♣ 10♣ 9♣", { wrong: 1 }),
 } satisfies Record<string, RuleMove>;
 
 /** Penalty cards the player draws after the move: only after a jump. */

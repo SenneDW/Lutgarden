@@ -76,6 +76,17 @@ describe("the examples in the rules", () => {
         expect(m.hand).toEqual(sorted);
       });
 
+      if (m.wrong !== null) {
+        const wrong = m.wrong;
+        it("is refused by the engine from the crossed card on", () => {
+          expect(isValidSequence(m.top, m.play)).toBe(false);
+          for (let n = 1; n <= m.play.length; n++) {
+            expect(isValidSequence(m.top, m.play.slice(0, n))).toBe(n <= wrong);
+          }
+        });
+        return;
+      }
+
       it("is a legal move for the engine", () => {
         const state = tableFor(m);
         const options = turnOptions(state, 0);

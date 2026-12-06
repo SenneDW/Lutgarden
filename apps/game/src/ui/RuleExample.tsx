@@ -258,6 +258,8 @@ interface SceneCard {
   badge: number | null;
   /** Just drawn: a chalk line around the card. */
   ring: boolean;
+  /** A card that may not be played here: a red cross over it. */
+  cross: boolean;
 }
 
 interface Scene {
@@ -303,6 +305,7 @@ function sceneAt(m: RuleMove, frame: number, still: boolean): Scene {
       delay: 0,
       badge: onPile && showBadges ? step + 1 : null,
       ring: false,
+      cross: onPile && m.wrong !== null && step >= m.wrong,
     };
   };
 
@@ -317,6 +320,7 @@ function sceneAt(m: RuleMove, frame: number, still: boolean): Scene {
       delay: 0,
       badge: null,
       ring: false,
+      cross: false,
     });
   }
 
@@ -345,6 +349,7 @@ function sceneAt(m: RuleMove, frame: number, still: boolean): Scene {
         delay: drawn ? k * STAGGER_MS : 0,
         badge: null,
         ring: drawn && ring,
+        cross: false,
       });
     }
   };
@@ -509,6 +514,23 @@ export function RuleScene({
               strokeWidth={1.8}
               style={appear(c.ring, instant, c.delay)}
             />
+            {/* Not allowed: a red cross with a cream edge, so it shows on red cards too. */}
+            <g
+              fill="none"
+              strokeLinecap="round"
+              style={appear(c.cross, instant)}
+            >
+              <path
+                d="M-8-4 16 20M16-4-8 20"
+                className="stroke-cream"
+                strokeWidth={8}
+              />
+              <path
+                d="M-8-4 16 20M16-4-8 20"
+                className="stroke-card-red"
+                strokeWidth={4.5}
+              />
+            </g>
             <g
               transform={`translate(${-CARD_W / 2 + 8} ${CARD_H / 2 - 8})`}
               style={appear(c.badge !== null, instant)}
@@ -583,6 +605,10 @@ function describe(m: RuleMove): string {
     const n = penaltyCards(m);
     const jumped = m.play[0] ? cardName(m.play[0]) : "";
     return `${start} Geen kaart past, dus je springt met ${jumped} en trekt ${n} ${n === 1 ? "strafkaart" : "strafkaarten"}.`;
+  }
+  if (m.wrong !== null) {
+    const bad = m.play[m.wrong];
+    return `${start} Dit mag niet: je legt na elkaar ${listOf(m.play.map(cardName))}, en bij ${bad ? cardName(bad) : ""} gaat het mis.`;
   }
   const names = m.play.map((c) =>
     isJoker(c) && m.standIn

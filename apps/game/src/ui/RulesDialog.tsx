@@ -22,6 +22,11 @@ function Example({ children }: { children: ReactNode }) {
   );
 }
 
+/** Opens the caption of an example that is not allowed. */
+function Wrong() {
+  return <strong className="text-card-red">Mag niet:</strong>;
+}
+
 function RulesContent() {
   return (
     <div className="space-y-6 text-[15px] leading-relaxed">
@@ -107,9 +112,12 @@ function RulesContent() {
         <Example>
           op <Chip rank="7" suit="♣" /> mag <Chip rank="5" suit="♣" /> of{" "}
           <Chip rank="9" suit="♣" />, en natuurlijk <Chip rank="6" suit="♣" />{" "}
-          of <Chip rank="8" suit="♣" />. Maar <Chip rank="9" suit="♥" /> mag
-          niet: twee verder in een ander symbool.
+          of <Chip rank="8" suit="♣" />.
         </Example>
+        <RuleExample move={RULE_EXAMPLES.twoOnOtherSuit}>
+          <Wrong /> <Chip rank="9" suit="♥" /> op <Chip rank="7" suit="♣" />:
+          twee verder in een ander symbool.
+        </RuleExample>
 
         <h4 className="pt-1 font-semibold">Rondspelen</h4>
         <p>
@@ -154,9 +162,13 @@ function RulesContent() {
           <Chip rank="5" suit="♦" />. Dan ligt <Chip rank="5" suit="♦" />{" "}
           bovenaan en speelt de volgende speler verder op ruiten. Op{" "}
           <Chip rank="4" suit="♥" /> mag dat ook: een vijf is één hoger, in elk
-          symbool. Maar <Chip rank="5" suit="♣" />
-          <Chip rank="6" suit="♣" /> mag daar niet: een straat moet in harten.
+          symbool.
         </Example>
+        <RuleExample move={RULE_EXAMPLES.straightOtherSuit}>
+          <Wrong /> <Chip rank="5" suit="♣" />
+          <Chip rank="6" suit="♣" /> op <Chip rank="4" suit="♥" />. Na een kaart
+          in een ander symbool leg je alleen nog dubbels, geen straat.
+        </RuleExample>
 
         <h4 className="pt-1 font-semibold">4. Een straat leggen</h4>
         <p>
@@ -177,10 +189,14 @@ function RulesContent() {
           <Chip rank="6" suit="♥" />
           <Chip rank="7" suit="♥" /> in één beurt afleggen. Ligt er{" "}
           <Chip rank="D" suit="♣" />, dan mag <Chip rank="B" suit="♣" /> wel
-          (één lager), maar <Chip rank="B" suit="♣" />
-          <Chip rank="10" suit="♣" />
-          <Chip rank="9" suit="♣" /> niet: die straat gaat omlaag.
+          (één lager).
         </Example>
+        <RuleExample move={RULE_EXAMPLES.straightDown}>
+          <Wrong /> <Chip rank="B" suit="♣" />
+          <Chip rank="10" suit="♣" />
+          <Chip rank="9" suit="♣" /> op <Chip rank="D" suit="♣" />: een straat
+          gaat nooit omlaag.
+        </RuleExample>
         <p>
           In een straat mag je ook telkens twee verder gaan, en stappen van één
           en twee door elkaar gebruiken.
@@ -215,14 +231,12 @@ function RulesContent() {
         <p>
           Na een straat leg je geen dubbel meer: dat zou van symbool wisselen.
         </p>
-        <Example>
-          op <Chip rank="4" suit="♣" /> mag <Chip rank="5" suit="♣" />
+        <RuleExample move={RULE_EXAMPLES.doubleAfterStraight}>
+          <Wrong /> <Chip rank="5" suit="♣" />
           <Chip rank="6" suit="♣" />
-          <Chip rank="7" suit="♣" />, maar <Chip rank="5" suit="♣" />
-          <Chip rank="6" suit="♣" />
-          <Chip rank="7" suit="♣" />
-          <Chip rank="7" suit="♦" /> niet.
-        </Example>
+          <Chip rank="7" suit="♣" /> en dan <Chip rank="7" suit="♦" />. De
+          straat mag wel, de dubbel erna niet.
+        </RuleExample>
       </Section>
 
       <Section title="Standaard of makkelijk">
