@@ -75,8 +75,8 @@ export const RULE_EXAMPLES = {
   straight: move("4♥", "5♥ 6♥ 7♥ 10♣ 2♦", "5♥ 6♥ 7♥"),
   /** In the table card's suit a straight may also take steps of two. */
   stepOfTwo: move("6♣", "8♣ 9♣ B♣ 3♦", "8♣ 9♣ B♣"),
-  /** A double in the middle, then on in the new suit. */
-  combine: move("4♣", "5♣ 5♦ 6♦ 7♦ H♠", "5♣ 5♦ 6♦ 7♦"),
+  /** A straight in the table card's suit, ending in a double that changes the suit. */
+  combine: move("4♣", "5♣ 6♣ 7♣ 7♦ H♠", "5♣ 6♣ 7♣ 7♦"),
   /** Nothing fits: jump, here with another suit two ranks away. */
   jump: move("9♠", "3♥ 5♣ B♦", "B♦", { jump: true }),
   /** A red queen makes the next player draw. */

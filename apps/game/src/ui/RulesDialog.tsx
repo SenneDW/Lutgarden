@@ -146,9 +146,10 @@ function RulesContent() {
 
         <h4 className="pt-1 font-semibold">4. Een straat leggen</h4>
         <p>
-          Je mag een opeenvolgende reeks van hetzelfde symbool leggen, zo lang
-          als je zelf kunt. Een straat gaat <strong>altijd omhoog</strong>,
-          nooit omlaag.
+          Je mag een opeenvolgende reeks leggen in het symbool van de kaart die
+          bovenaan lag, zo lang als je zelf kunt. Een straat blijft{" "}
+          <strong>altijd in hetzelfde symbool</strong> en gaat{" "}
+          <strong>altijd omhoog</strong>, nooit omlaag.
         </p>
         <RuleExample move={RULE_EXAMPLES.straight}>
           Op <Chip rank="4" suit="♥" /> leg je <Chip rank="5" suit="♥" />
@@ -166,14 +167,13 @@ function RulesContent() {
           <Chip rank="9" suit="♣" /> niet: die straat gaat omlaag.
         </Example>
         <p>
-          Is de straat in het symbool van de kaart die bovenaan lag, dan mag je
-          ook daarin telkens twee verder gaan, en stappen van één en twee door
-          elkaar gebruiken.
+          In een straat mag je ook telkens twee verder gaan, en stappen van één
+          en twee door elkaar gebruiken.
         </p>
         <RuleExample move={RULE_EXAMPLES.stepOfTwo}>
           Op <Chip rank="6" suit="♣" /> leg je <Chip rank="8" suit="♣" />
           <Chip rank="9" suit="♣" />
-          <Chip rank="B" suit="♣" />: in klaveren mag je ook twee verder.
+          <Chip rank="B" suit="♣" />: je mag ook twee verder.
         </RuleExample>
         <Example>
           <Chip rank="7" suit="♣" />
@@ -200,26 +200,29 @@ function RulesContent() {
 
         <h4 className="pt-1 font-semibold">5. Combineren</h4>
         <p>
-          Je mag dubbelleggen en een straat combineren in één beurt. Elke kaart
-          moet passen op de kaart die je net legde. Een straat gaat wel altijd
-          omhoog. Wissel je met een dubbel van symbool, dan ga je in dat nieuwe
-          symbool alleen per één verder.
+          Je mag een straat en dubbelleggen combineren in één beurt: eerst de
+          straat, in het symbool van de kaart die bovenaan lag, en daarna een of
+          meer dubbels. Een straat blijft altijd in hetzelfde symbool: heb je
+          met een dubbel van symbool gewisseld, dan leg je alleen nog dubbels.
         </p>
         <RuleExample move={RULE_EXAMPLES.combine}>
-          Op <Chip rank="4" suit="♣" /> leg je <Chip rank="5" suit="♣" />
-          <Chip rank="5" suit="♦" /> en ga je in ruiten verder met{" "}
-          <Chip rank="6" suit="♦" />
+          Op <Chip rank="4" suit="♣" /> leg je de straat{" "}
+          <Chip rank="5" suit="♣" />
+          <Chip rank="6" suit="♣" />
+          <Chip rank="7" suit="♣" /> en daarna een dubbel:{" "}
           <Chip rank="7" suit="♦" />.
         </RuleExample>
         <Example>
           op <Chip rank="4" suit="♣" /> mag <Chip rank="5" suit="♣" />
+          <Chip rank="6" suit="♣" />
+          <Chip rank="7" suit="♣" />
+          <Chip rank="7" suit="♦" />. Dan ligt <Chip rank="7" suit="♦" />{" "}
+          bovenaan en speelt de volgende speler verder op ruiten. Maar{" "}
+          <Chip rank="5" suit="♣" />
           <Chip rank="5" suit="♦" />
           <Chip rank="6" suit="♦" />
-          <Chip rank="7" suit="♦" />. Dan ligt <Chip rank="7" suit="♦" />{" "}
-          bovenaan. <Chip rank="5" suit="♣" />
-          <Chip rank="5" suit="♦" />
-          <Chip rank="7" suit="♦" /> mag niet: twee verder kan alleen in
-          klaveren.
+          <Chip rank="7" suit="♦" /> mag niet: na de dubbel lig je in ruiten, en
+          de straat moet in klaveren blijven.
         </Example>
       </Section>
 

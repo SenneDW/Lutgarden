@@ -94,9 +94,12 @@ describe("isValidSequence", () => {
     expect(valid("4h", "5c 5d")).toBe(false);
   });
 
-  it("continues from the card that ended on top", () => {
-    expect(valid("4c", "5c 5d 6d")).toBe(true);
+  it("keeps a straight in the table card's suit: after a double, only doubles", () => {
+    expect(valid("4c", "5c 6c 7c 7d")).toBe(true);
+    expect(valid("4c", "5c 6c 7c 7d 7h")).toBe(true);
+    expect(valid("4c", "5c 5d 6d")).toBe(false);
     expect(valid("4c", "5c 5d 6c")).toBe(false);
+    expect(valid("4c", "5c 5d 6d 7d")).toBe(false);
   });
 
   it("allows a straight in the table suit, skipping a rank at a time", () => {
@@ -113,7 +116,8 @@ describe("isValidSequence", () => {
 
   it("still allows one lower card, and a double after it", () => {
     expect(valid("Qc", "Jc")).toBe(true);
-    expect(valid("5c", "4c 4d 5d 6d")).toBe(true);
+    expect(valid("5c", "4c 4d")).toBe(true);
+    expect(valid("5c", "4c 4d 5d")).toBe(false);
     expect(valid("5c", "4c 4d 3d")).toBe(false);
     // A lower first card can't turn into a straight going up either.
     expect(valid("7c", "6c 8c")).toBe(false);
@@ -133,18 +137,16 @@ describe("isValidSequence", () => {
     expect(valid("6c", "7c 10c")).toBe(false);
   });
 
-  it("skips a rank only in the table suit, also after a double", () => {
-    // After switching to diamonds with a double, diamonds go one rank at a time.
-    expect(valid("4c", "5c 5d 6d 7d")).toBe(true);
+  it("lets a straight skip a rank anywhere, ending in a double", () => {
+    expect(valid("4c", "5c 7c 8c 8d")).toBe(true);
     expect(valid("4c", "5c 5d 7d")).toBe(false);
-    // Back in the table suit, skipping is allowed again.
-    expect(valid("4c", "5c 5d 6d 6c 8c")).toBe(true);
+    expect(valid("4c", "5c 5d 6d 6c 8c")).toBe(false);
   });
 
   it("refuses a heart opening and a spade skip on the queen of diamonds", () => {
     expect(valid("Qd", "Kh 2h 2s 4s")).toBe(false);
     expect(valid("Qd", "Kd Kh")).toBe(true);
-    expect(valid("Qd", "Kd Kh Ah")).toBe(true);
+    expect(valid("Qd", "Kd Kh Ah")).toBe(false);
     expect(valid("Qd", "Kd Kh 2h")).toBe(false);
   });
 
@@ -174,10 +176,10 @@ describe("isValidSequence", () => {
     expect(valid("6c", "7c Qs 9c")).toBe(false);
   });
 
-  it("doesn't let a joker skip a rank outside the table suit", () => {
-    // The queen of spades can be 6♠ after 5♠, but 8♠ would then be a skip in spades.
-    expect(valid("4c", "5c 5s Qs 7s")).toBe(true);
-    expect(valid("4c", "5c 5s Qs 8s")).toBe(false);
+  it("doesn't let a joker go on in another suit after a double", () => {
+    // After 5♣ 5♠ the suit is spades: the queen of spades can't be 6♠ there.
+    expect(valid("4c", "5c 5s Qs")).toBe(false);
+    expect(valid("4c", "5c Qc 7c 7s")).toBe(true);
   });
 
   it("never lets a joker into a red straight", () => {
@@ -216,13 +218,13 @@ describe("nextCards", () => {
 
 describe("bestSequence", () => {
   it("finds the longest move when the score counts cards", () => {
-    const hand = cards("5c 5d 6d 8d Kh 2s").map((c, i) => ({
+    const hand = cards("5c 5d 6c 7c 7d Kh").map((c, i) => ({
       id: `h${i}`,
       card: c,
     }));
-    // On 4♣ the 8♦ can't follow: skipping a rank is for clubs only.
+    // On 4♣ the straight stays in clubs: playing 5♦ early would end it after the five.
     const best = bestSequence(card("4c"), hand, (s) => s.length);
-    expect(best.map((h) => h.card)).toEqual(cards("5c 5d 6d"));
+    expect(best.map((h) => h.card)).toEqual(cards("5c 6c 7c 7d"));
   });
 
   it("returns nothing when no card fits", () => {
