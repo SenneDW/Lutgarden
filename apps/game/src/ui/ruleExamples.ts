@@ -69,6 +69,8 @@ function move(
 export const RULE_EXAMPLES = {
   /** The first card of a turn: same suit, one rank on. */
   open: move("4♥", "5♥ 9♣ 2♦ H♠", "5♥"),
+  /** In the table card's suit the first card may also be two ranks on. */
+  twoOn: move("7♣", "4♥ 9♣ 2♦ 10♠", "9♣"),
   /** A double on the table card changes the suit. */
   double: move("7♥", "7♣ 8♣ 7♦ 2♠", "7♣ 7♦"),
   /** A straight, always going up. */

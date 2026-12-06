@@ -93,6 +93,10 @@ function RulesContent() {
           symbool van de kaart die bij het begin van je beurt bovenaan lag. Dat
           mag altijd, ook als je maar één kaart legt.
         </p>
+        <RuleExample move={RULE_EXAMPLES.twoOn}>
+          Op <Chip rank="7" suit="♣" /> leg je <Chip rank="9" suit="♣" />:
+          hetzelfde symbool, twee hoger.
+        </RuleExample>
         <Example>
           op <Chip rank="7" suit="♣" /> mag <Chip rank="5" suit="♣" /> of{" "}
           <Chip rank="9" suit="♣" />, en natuurlijk <Chip rank="6" suit="♣" />{" "}
