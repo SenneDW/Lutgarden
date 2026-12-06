@@ -1,0 +1,21 @@
+{
+  "name": "@lutgarden/tables",
+  "version": "0.1.0",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --ip 127.0.0.1 --port 8787 --var JURISDICTION:none",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lutgarden/engine": "workspace:*",
+    "@lutgarden/table": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.171.0"
+  }
+}

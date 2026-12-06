@@ -1,0 +1,190 @@
+# Multiplayer: plan
+
+Playing Lutgarde with other people at numbered café tables, with invite codes, a 120-second
+hourglass per turn, and the grandmothers filling in where people are missing. This is the plan;
+nothing of it is built yet.
+
+## What players see
+
+- **Tafels.** A café floor with numbered tables (Tafel 1, Tafel 2, …). Each table shows its
+  chairs (taken or free) and how far it is: *wacht op spelers*, *bezig, ronde 3*, *gepauzeerd*.
+  No names in this list: only numbers and chairs.
+- **Sitting down.** Who opens a table chooses how others get in:
+  - *Open*: click the table and sit down.
+  - *Op aankloppen*: click to knock; whoever opened the table lets you in or not.
+  - *Privé*: not in the list at all; only with the invite code or link.
+- **Invite code.** Every table has a short code (five letters, such as `KLAVR`) and a link,
+  `lutgarden.sennedewever.be/t/KLAVR`. The code always lets you straight in, whatever the access.
+- **Waiting.** The table waits for people. Whoever opened it (the host) starts when they want,
+  and can fill the empty chairs with grandmothers. A table has 2, 3 or 4 chairs and plays
+  *Makkelijk* or *Standaard*, both chosen when it is opened. It can't start with fewer than two
+  at it (a grandmother counts).
+- **The hourglass.** Every turn of a person lasts at most 120 seconds. The sand runs at the
+  player whose turn it is, for everyone to see; the last 15 seconds stand out.
+- **Too late.** When the sand runs out, the player automatically takes one card from the draw
+  pile and the turn goes to the next player. While opening, that also counts as passing.
+- **Not responding.** After a player has been too late twice in a row, the others are asked:
+  *"Annie reageert niet. Laat je een oma overnemen?"* **Ja** / **Nee, wacht nog**.
+  - Everyone else at the table says yes: a grandmother takes the chair. When the player comes
+    back, they get their chair back at the start of their next turn.
+  - Someone says no: the player gets another 120 seconds next time. After every turn they miss,
+    the question comes back.
+- **Pausing.** Any player can ask for a pause; the others vote. The game pauses when everyone
+  agrees, and the hourglass stops. It goes on when everyone has pressed *Verder*.
+- **Next round.** After a round, the next one starts when everyone has pressed *Volgende ronde*,
+  or after 30 seconds.
+- **Leaving.** *Tafel verlaten* gives the chair to a grandmother. If the host leaves, the next
+  person at the table becomes host. The table closes when no people are left.
+- **No account.** You type a name (2 to 16 characters). Only the players at your table see it,
+  and the host when you knock. A random key in your browser gives you your chair back after a
+  refresh or a lost connection.
+
+Assumptions in the above, to check: votes (pause, resume, replacing someone) need every other
+person at the table, not a majority; and a player who missed two turns gets their chair back
+from the grandmother automatically.
+
+## How it's built
+
+```
+apps/game/       the game, still on Vercel; gets a "Tafels" screen and a remote game source
+apps/tables/     new: a Cloudflare Worker with Durable Objects (the table server)
+packages/engine/ the rules, unchanged apart from a timeout action; runs in both
+packages/table/  new: the table logic as pure functions, tested with Vitest
+```
+
+### Why Cloudflare, not Vercel alone
+
+Vercel Functions can hold WebSockets now, but a connection closes when the function reaches its
+maximum duration, and players at one table can land on different instances that share nothing.
+That needs a database and pub/sub in between, and still has no timer for the hourglass.
+
+A Cloudflare Durable Object is one small server per table that keeps the game, every player's
+connection and an alarm together. The game site stays on Vercel; only the tables run on
+Cloudflare. It fits the free plan, and with the WebSocket Hibernation API an idle table costs
+nothing. The tables run in Cloudflare's EU jurisdiction, so the data stays in the EU.
+
+### Durable Objects
+
+- **`Table`**, one per table. Holds the engine's `GameState`, the chairs (person or
+  grandmother, name, player key, connected or not), the host, the settings (chairs, access,
+  level), the invite code, the phase (*waiting*, *playing*, *paused*, *round-over*, *closed*),
+  the turn deadline, missed turns per chair and open votes. It stores itself in its SQLite
+  storage, so it survives being evicted, and uses one alarm for whatever comes first: the
+  hourglass, a grandmother's turn (with the same thinking time as now) or closing an idle table.
+- **`Lobby`**, one in total. Keeps the public list (number, chairs taken and free, phase,
+  access), hands out the lowest free table number, and maps invite codes to tables. Tables tell
+  the lobby when something in that list changes; the lobby sends the list to everyone looking
+  at the *Tafels* screen.
+
+### The server is the boss
+
+Only the table sees the full `GameState`. Each person gets `viewFor(state, chair)`, which hides
+the other hands, the draw pile and the random generator, as it does now. A person sends an
+action; the table checks it with `applyAction` (with `{ unchecked: true }` at a table on hard)
+and sends everyone their new view. Grandmothers' turns are played on the server with
+`chooseAction`. The hourglass is the server's alarm; the client only draws the deadline it gets,
+so a changed clock in a browser changes nothing.
+
+### Messages (JSON over one WebSocket per player)
+
+| From the player | Meaning |
+|---|---|
+| `hello { key, name }` | Sit down, or take your chair back |
+| `knock` / `answer { knockId, yes }` | Knock on a table; the host lets someone in or not |
+| `start { fillWithGrandmothers }` | Host starts the game |
+| `action { Action }` | play, jump or pass |
+| `vote { kind: "pause" \| "resume" \| "replace", yes }` | Votes |
+| `ready` | *Volgende ronde* |
+| `leave` | Leave the table |
+
+| From the table | Meaning |
+|---|---|
+| `table { chairs, host, phase, settings, code }` | Who sits where, and what the table is doing |
+| `view { view, deadline, paused }` | Your own view of the game, with the hourglass |
+| `knocked { knockId, name }` | To the host only |
+| `vote { kind, about, votes }` | An open vote and who has answered |
+| `error { code }` | A code, as the engine does; the client says it in Dutch |
+
+Every message from the table is a full snapshot, so a client that reconnects just takes the
+latest one. The client animates from one view to the next, as it does now.
+
+### Changes in the engine
+
+- A **timeout** action, only for the server: the player takes one card from the draw pile and
+  the turn passes (while opening, it counts as a pass). `LastMove.kind` gets `"timeout"`, so the
+  game can say *"Annie was te laat en nam een kaart."*
+
+### Changes in the game
+
+- A **Tafels** screen next to *Nieuw spel*: the café floor with the numbered tables, *Nieuwe
+  tafel*, and *Code invullen*.
+- A **waiting room**: the chairs, the code with a copy button and the link, knock requests and
+  *Start* for the host.
+- The store gets two sources: the local game as now, or a remote table. With a remote table it
+  draws the views it receives and sends the moves; choosing cards stays local.
+- The **hourglass** at the player whose turn it is, a **pause** button, the vote questions, and
+  *Verbinding kwijt, opnieuw verbinden…* while it reconnects.
+- A **Privacy** page (see below), linked from the *Tafels* screen.
+
+### Limits
+
+- A name of 2 to 16 characters; one knock per table per minute; a cap on messages per second
+  per connection.
+- At most 50 public tables at once.
+- A table with no person connected closes after 10 minutes, and any table 6 hours after its
+  last move.
+
+## Privacy
+
+What the tables keep, and the text for the in-game Privacy page.
+
+### The rules
+
+- **No accounts, no e-mail, no cookies, no tracking.** Nothing is measured or analysed.
+- **Only what a table needs:** the name you type, the game at your table (cards, turns,
+  penalty points), and per chair a random key that your browser also keeps.
+- **Only for as long as the table exists.** When a table closes, its storage is deleted
+  entirely. There is no history of who played where or with whom.
+- **In the EU.** The tables run in Cloudflare's EU jurisdiction.
+- **No IP addresses kept by us.** Cloudflare uses them to make the connection; the table code
+  never stores or logs them, and Worker logs stay off.
+- **Names stay at the table.** The public list shows table numbers and chairs, never names.
+- **The key in your browser** is strictly needed to get your chair back, so it needs no
+  consent banner. Clearing this site's data in your browser removes it.
+
+### Text for the Privacy page (in the game)
+
+> **Privacy**
+>
+> Lutgarden heeft geen accounts. Om samen aan een tafel te spelen, bewaart de tafel alleen wat
+> daarvoor nodig is:
+>
+> - de naam die je kiest. Die zien alleen de spelers aan je tafel, en wie de tafel opende als je
+>   aanklopt;
+> - het spel aan je tafel: de kaarten, de beurten en de strafpunten;
+> - een willekeurige sleutel, die ook in je browser staat, zodat je na het herladen je plaats
+>   terugkrijgt.
+>
+> Dat staat op servers van Cloudflare in de EU. Sluit de tafel, dan wordt alles gewist, en een
+> tafel sluit ten laatste zes uur na de laatste zet. We houden niet bij wie waar of met wie
+> speelde, zetten geen cookies en volgen je niet. Cloudflare gebruikt je IP-adres om de
+> verbinding te maken; wij bewaren het niet.
+>
+> Wil je je sleutel kwijt? Wis de gegevens van deze site in je browser.
+
+## Steps
+
+1. **Tables with an invite code.** *Live since December 2026, at
+   `lutgarden-tafels.sennedewever.be`.* The engine's timeout action; `packages/table` with the
+   table logic and its tests; the `Table` object; opening a table, joining with the code or
+   link, the waiting room, starting with grandmothers, the game over the network, the
+   hourglass, too late, pausing, replacing someone who doesn't respond, reconnecting, leaving,
+   and the Privacy page. Built and tested locally with `wrangler dev` and two browsers.
+2. **The Tafels screen.** The `Lobby` object, numbered tables, open / op aankloppen / privé,
+   knocking and letting in.
+3. **Extras.** Playing again at the same table, and watching a table.
+
+The Worker runs on the free Cloudflare plan, only at `lutgarden-tafels.sennedewever.be` (a
+custom domain on the `sennedewever.be` zone; no `workers.dev` address). Deploy it with
+`bun run deploy` in `apps/tables` after `wrangler login`. The game has that address built in
+(`apps/game/src/game/tables.ts`); local development uses `wrangler dev` instead.
