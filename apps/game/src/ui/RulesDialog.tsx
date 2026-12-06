@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Chip } from "./CardChip";
 import { PaperDialog } from "./PaperDialog";
+import { RuleExample } from "./RuleExample";
+import { RULE_EXAMPLES } from "./ruleExamples";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -74,6 +76,10 @@ function RulesContent() {
           Je eerste kaart heeft <strong>hetzelfde symbool</strong> als de
           bovenste kaart van de aflegstapel en is één waarde hoger of lager.
         </p>
+        <RuleExample move={RULE_EXAMPLES.open}>
+          Op <Chip rank="4" suit="♥" /> leg je <Chip rank="5" suit="♥" />:
+          hetzelfde symbool, één hoger.
+        </RuleExample>
         <Example>
           op <Chip rank="4" suit="♥" /> mag <Chip rank="3" suit="♥" /> of{" "}
           <Chip rank="5" suit="♥" />; op <Chip rank="10" suit="♣" /> mag{" "}
@@ -117,6 +123,11 @@ function RulesContent() {
           straat leg je alleen als je beurt begint in het symbool van de kaart
           die bovenaan lag.
         </p>
+        <RuleExample move={RULE_EXAMPLES.double}>
+          <Chip rank="7" suit="♣" /> en <Chip rank="7" suit="♦" /> op{" "}
+          <Chip rank="7" suit="♥" />: een dubbel. Nu ligt{" "}
+          <Chip rank="7" suit="♦" /> bovenaan.
+        </RuleExample>
         <Example>
           op <Chip rank="7" suit="♥" /> mag <Chip rank="7" suit="♣" />, en ook{" "}
           <Chip rank="7" suit="♣" />
@@ -139,6 +150,11 @@ function RulesContent() {
           als je zelf kunt. Een straat gaat <strong>altijd omhoog</strong>,
           nooit omlaag.
         </p>
+        <RuleExample move={RULE_EXAMPLES.straight}>
+          Op <Chip rank="4" suit="♥" /> leg je <Chip rank="5" suit="♥" />
+          <Chip rank="6" suit="♥" />
+          <Chip rank="7" suit="♥" />: een straat, telkens één hoger.
+        </RuleExample>
         <Example>
           ligt er <Chip rank="4" suit="♥" />, dan mag je{" "}
           <Chip rank="5" suit="♥" />
@@ -154,6 +170,11 @@ function RulesContent() {
           ook daarin telkens twee verder gaan, en stappen van één en twee door
           elkaar gebruiken.
         </p>
+        <RuleExample move={RULE_EXAMPLES.stepOfTwo}>
+          Op <Chip rank="6" suit="♣" /> leg je <Chip rank="8" suit="♣" />
+          <Chip rank="9" suit="♣" />
+          <Chip rank="B" suit="♣" />: in klaveren mag je ook twee verder.
+        </RuleExample>
         <Example>
           <Chip rank="7" suit="♣" />
           <Chip rank="9" suit="♣" />
@@ -184,6 +205,12 @@ function RulesContent() {
           omhoog. Wissel je met een dubbel van symbool, dan ga je in dat nieuwe
           symbool alleen per één verder.
         </p>
+        <RuleExample move={RULE_EXAMPLES.combine}>
+          Op <Chip rank="4" suit="♣" /> leg je <Chip rank="5" suit="♣" />
+          <Chip rank="5" suit="♦" /> en ga je in ruiten verder met{" "}
+          <Chip rank="6" suit="♦" />
+          <Chip rank="7" suit="♦" />.
+        </RuleExample>
         <Example>
           op <Chip rank="4" suit="♣" /> mag <Chip rank="5" suit="♣" />
           <Chip rank="5" suit="♦" />
@@ -196,12 +223,33 @@ function RulesContent() {
         </Example>
       </Section>
 
+      <Section title="Standaard of moeilijk">
+        <p>
+          Bij <strong>Standaard</strong> helpt het spel je: de kaarten die
+          passen, komen omhoog, en de rest wordt grijs. Past er niets, dan zegt
+          het spel dat je moet springen.
+        </p>
+        <p>
+          Bij <strong>Moeilijk</strong> zie je dat niet, zoals aan een echte
+          tafel. Je kiest zelf je kaarten en zegt zelf of je legt of springt, en
+          het spel zegt ook niet of je kan openen. Een fout is een fout: leg je
+          kaarten die niet passen, dan spring je met de eerste kaart die je koos
+          en neem je de strafkaarten die bij die sprong horen. De andere kaarten
+          hou je. Je kiest het niveau bij de instellingen (het tandwiel).
+        </p>
+      </Section>
+
       <Section title="Springen">
         <p>
           Kun je geen geldige kaart spelen, dan moet je springen: je legt een
           willekeurige kaart op de aflegstapel en trekt daarna strafkaarten. Een
           kaart trekken zonder te springen mag niet.
         </p>
+        <RuleExample move={RULE_EXAMPLES.jump}>
+          Op <Chip rank="9" suit="♠" /> past niets. Je springt met{" "}
+          <Chip rank="B" suit="♦" />: ander symbool, 2 waarden verder, dus 2
+          strafkaarten.
+        </RuleExample>
         <p>
           Past alleen een <strong>zwarte dame</strong>? Dan mag je ook springen
           met een andere kaart, om de dame voor later te houden. Bij het openen
@@ -271,6 +319,10 @@ function RulesContent() {
           springkaart en als laatste kaart van de ronde. Leg je er twee, dan
           trekt die speler er 4.
         </p>
+        <RuleExample move={RULE_EXAMPLES.redQueen}>
+          <Chip rank="D" suit="♥" /> op <Chip rank="B" suit="♥" />: de speler
+          links van je trekt 2 kaarten.
+        </RuleExample>
 
         <h4 className="pt-1 font-semibold">
           Zwarte dames <Chip rank="D" suit="♠" />
@@ -287,6 +339,12 @@ function RulesContent() {
           <li>als vervangkaart in een straat van haar eigen symbool;</li>
           <li>als opeenvolgende kaart van haar eigen symbool.</li>
         </ul>
+        <RuleExample move={RULE_EXAMPLES.blackQueen}>
+          Op <Chip rank="7" suit="♠" /> leg je <Chip rank="D" suit="♠" />
+          <Chip rank="9" suit="♠" />
+          <Chip rank="10" suit="♠" />: de schoppen dame is hier{" "}
+          <Chip rank="8" suit="♠" />.
+        </RuleExample>
         <p>
           Vervangt ze een andere kaart, dan kun je met haar{" "}
           <strong>niet dubbelleggen</strong>: een straat met een joker blijft in
@@ -300,8 +358,7 @@ function RulesContent() {
           <Chip rank="6" suit="♣" />
           <Chip rank="7" suit="♣" />
           <Chip rank="D" suit="♣" />
-          <Chip rank="9" suit="♣" /> mag (de dame is dan{" "}
-          <Chip rank="8" suit="♣" />
+          <Chip rank="9" suit="♣" /> (de dame is dan <Chip rank="8" suit="♣" />
           ), maar <Chip rank="6" suit="♥" />
           <Chip rank="7" suit="♥" />
           <Chip rank="D" suit="♠" />
