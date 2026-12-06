@@ -40,21 +40,25 @@ apps/game/         Vite + React + React Three Fiber; deployed on Vercel (Root Di
 - **Card sounds** are real recordings from Kenney's
   [54 Casino sound effects](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips)
   (CC0, [kenney.nl](https://www.kenney.nl)).
-- **The café** is one loop mixed from two recordings: the murmur of
-  [a large crowd](https://commons.wikimedia.org/wiki/File:360703_eguobyte_large-crowd-medium-distance-stereo.wav)
-  by eguobyte (CC0, from Freesound), with voices and laughter from
+- **The café** is a nearly empty bar, one loop mixed from two recordings: a few people talking,
+  from three quiet stretches of
   [Drunk German neighbors party](https://commons.wikimedia.org/wiki/File:Drunk_german_neighbors_party_01.ogg)
-  by stephan (public domain, from PDSounds), only the parts without their music.
+  by stephan (public domain, from PDSounds), without their music, and under them the hum of the
+  room: [a large crowd](https://commons.wikimedia.org/wiki/File:360703_eguobyte_large-crowd-medium-distance-stereo.wav)
+  by eguobyte (CC0, from Freesound), muffled and turned down until it is no longer a crowd.
 - `apps/game/scripts/convert-sounds.ts` turns those downloads into the small MP3s in
   `apps/game/src/audio/sounds/` (it needs ffmpeg). The knock on the table and the glasses are
   made in the browser with the Web Audio API.
-- **The music** is a slow jazz tune written with [Strudel](https://strudel.cc)
-  (`apps/game/src/audio/music.ts`). Strudel and the recordings load only once the music is
-  switched on: the library from the site itself, the recordings from GitHub.
-  - Piano: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by
+- **The music** is a slow jazz ballad for a quiet piano trio, written with
+  [Strudel](https://strudel.cc) (`apps/game/src/audio/music.ts`). Strudel and the recordings
+  load only once the music is switched on: the library from the site itself, the recordings from
+  GitHub.
+  - Piano, and the bass (the piano's low notes, muffled and plucked short like an upright):
+    [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by
     Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), through
     [felixroos/dough-samples](https://github.com/felixroos/dough-samples).
   - Hi-hat: [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0.
+  - Brushes: soft noise, made in the browser.
 
 ## Licence
 

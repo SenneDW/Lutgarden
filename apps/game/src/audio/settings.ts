@@ -2,9 +2,9 @@ import { create } from "zustand";
 
 /** Which sounds play. Kept in this browser, like the game itself. */
 export interface SoundSettings {
-  /** The accordion waltz. */
+  /** A quiet piano trio playing a slow jazz ballad. */
   music: boolean;
-  /** Murmur and glasses of the café around the table. */
+  /** A few people talking in the nearly empty café around the table. */
   ambience: boolean;
   /** Cards, shuffling, knocking and the toast after a round. */
   effects: boolean;

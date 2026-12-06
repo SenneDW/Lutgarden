@@ -2,46 +2,63 @@ import type { Pattern, Repl } from "@strudel/web";
 import type { AudioGraph } from "./context";
 
 /**
- * Background music: a slow, swinging jazz ballad on a piano with soft brushes and a hi-hat,
- * written with Strudel (https://strudel.cc). Strudel and the recordings load only once the
- * music is switched on: the library from this site, the recordings from GitHub.
+ * Background music: a quiet piano trio in the corner of a bar, playing a slow ballad with a soft
+ * swing, written with Strudel (https://strudel.cc). Gentle chords with room between them, a soft
+ * bass on one and three, brushes and a hi-hat, and only now and then the tune itself, quietly.
+ * Strudel and the recordings load only once the music is switched on: the library from this
+ * site, the recordings from GitHub.
  *
- * The piano is the Salamander Grand Piano by Alexander Holm (CC BY 3.0), the hi-hat comes
- * from the Versilian Community Sample Library (CC0). See the README.
+ * The piano (also the bass: its low notes, muffled and plucked short like an upright) is the
+ * Salamander Grand Piano by Alexander Holm (CC BY 3.0); the hi-hat comes from the Versilian
+ * Community Sample Library (CC0); the brushes are soft noise. See the README.
  */
 
 const PIANO =
   "https://raw.githubusercontent.com/felixroos/dough-samples/main/piano.json";
 const VCSL = "https://raw.githubusercontent.com/sgossner/VCSL/master/";
-const HIHAT = "Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_Close";
+const HIHAT = "Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_";
 
-/** Slow: 70 beats a minute, one bar of four beats per Strudel cycle. */
-const CYCLES_PER_SECOND = 70 / 4 / 60;
+/** Slow: 66 beats a minute, one bar of four beats per Strudel cycle. */
+const CYCLES_PER_SECOND = 66 / 4 / 60;
 
 /**
- * The tune, one bar per line: the chord in the right hand, the bass on beats one and three,
- * and the melody in eighth notes (`~` is a rest, `@3` holds a note for three eighths).
- * It plays the melody once, then sixteen bars of just the chords, and starts again.
+ * The tune, one bar per line: the chord in the right hand, the bass (on one and three, now and
+ * then a note that leads into the next bar) and the melody, in eighth notes (`~` is a rest, `@3`
+ * holds a note for three eighths).
  */
 // biome-ignore format: one bar per line
 const BARS: readonly [chord: string, bass: string, melody: string][] = [
-  ["a3,c4,e4,g4", "f2 c2", "~@2 a4 c5 e5@4"], // Fmaj9
-  ["f3,a3,c4,e4", "d2 a1", "d5@2 c5 a4@5"], // Dm9
-  ["f3,a3,bb3,d4", "g2 d2", "~@2 bb4 d5 f5@3 e5"], // Gm9
-  ["e3,a3,bb3,d4", "c2 e2", "d5@3 a4@5"], // C13
-  ["g3,b3,c4,e4", "a1 e2", "~@2 e5 g5 e5@2 c5 b4"], // Am9
-  ["f#3,a3,c4,e4", "d2 f#2", "a4@3 f#4@5"], // D9
-  ["f3,a3,bb3,d4", "g2 d2", "~@2 g4 a4 bb4 d5@3"], // Gm9
-  ["e3,a3,bb3,d4", "c2 e2", "e5@2 d5 c5 a4@4"], // C13
-  ["a3,c4,d4,f4", "bb1 f2", "~@2 f5 e5 d5@2 c5 a4"], // Bbmaj9
-  ["g3,c4,db4,f4", "bb1 db2", "db5@3 c5@5"], // Bbm6/9
-  ["g3,b3,c4,e4", "a1 e2", "~@2 c5 e5 g5@3 e5"], // Am9
-  ["f#3,a3,c4,eb4", "d2 a1", "f#5@2 eb5 c5 a4@4"], // D7b9
-  ["f3,a3,bb3,d4", "g2 d2", "bb4@2 a4 g4 f4@2 g4 a4"], // Gm9
-  ["e3,a3,bb3,d4", "c2 e2", "bb4@3 a4@5"], // C13
-  ["e3,g3,a3,c4", "f2 a2", "~@2 c5 e5 g5@2 e5 c5"], // Fmaj9
-  ["f3,bb3,d4,g4", "c2 g2", "~@4 g4@2 a4 c5"], // C9sus4
+  ["a3,c4,e4,g4", "f2 c2", "~@2 c5@2 a4@4"], // Fmaj9
+  ["f3,a3,c4,e4", "d2 a1", "e5@4 d5@4"], // Dm9
+  ["f3,a3,bb3,d4", "g2 d2", "~@2 bb4@2 a4@4"], // Gm9
+  ["e3,a3,bb3,d4", "c2 [e2@3 g#1]", "g4@8"], // C13
+  ["g3,b3,c4,e4", "a1 e2", "~@2 e5@2 c5@4"], // Am9
+  ["f#3,a3,c4,e4", "d2 f#2", "a4@4 f#4@4"], // D9
+  ["f3,a3,bb3,d4", "g2 d2", "~@2 g4 a4 bb4@4"], // Gm9
+  ["e3,a3,bb3,d4", "c2 [g1@3 a1]", "a4@8"], // C13
+  ["a3,c4,d4,f4", "bb1 f2", "~@2 d5@2 c5@4"], // Bbmaj9
+  ["g3,c4,db4,f4", "bb1 db2", "db5@4 c5@4"], // Bbm6/9
+  ["g3,b3,c4,e4", "a1 e2", "~@2 b4@2 c5@4"], // Am9
+  ["f#3,a3,c4,eb4", "d2 [a1@3 f#2]", "eb5@4 c5@4"], // D7b9
+  ["f3,a3,bb3,d4", "g2 d2", "~@2 bb4@2 a4@4"], // Gm9
+  ["e3,a3,bb3,d4", "c2 [bb1@3 e2]", "g4@4 a4@4"], // C13
+  ["e3,g3,a3,c4", "f2 c2", "~@2 a4@2 g4@4"], // Fmaj9
+  ["f3,bb3,d4,g4", "c2 [g1@3 e2]", "~@8"], // C9sus4
 ];
+
+/**
+ * How the right hand places its chords, a different way each bar for eight bars: mostly one
+ * chord, on one or just after two, sometimes a second one. Plenty of room in between.
+ */
+const COMPING =
+  "<[x@8] [~@3 x@5] [x@4 x@4] [~@2 x@6] [x@8] [x@3 x@5] [~@3 x@5] [x@8]>";
+
+/**
+ * Four times through the sixteen bars, about four minutes: first just the trio, then the tune,
+ * then twice more with the hi-hat keeping time.
+ */
+const WITH_TUNE = "<0!16 1!16 0!32>";
+const WITH_RIDE = "<0!32 1!32>";
 
 /** One bar per cycle, in order. */
 const bars = (parts: string[]) => `<${parts.map((p) => `[${p}]`).join(" ")}>`;
@@ -49,34 +66,66 @@ const bars = (parts: string[]) => `<${parts.map((p) => `[${p}]`).join(" ")}>`;
 function arrangement(lib: typeof import("@strudel/web")): Pattern {
   const { note, s, stack, rand } = lib;
   const chords = note(bars(BARS.map((b) => b[0])))
-    // On one and the "and" of two; next bar on one, three and the "and" of four.
-    .struct("<[x@3 x@5] [x@4 x@3 x]>")
-    .velocity(rand.range(0.3, 0.42));
-  const bass = note(bars(BARS.map((b) => b[1]))).velocity(
-    rand.range(0.42, 0.5),
-  );
+    .struct(COMPING)
+    .velocity(rand.range(0.22, 0.32));
   const melody = note(bars(BARS.map((b) => b[2])))
-    .mask("<1!16 0!16>")
-    .velocity(rand.range(0.4, 0.5));
-  const piano = stack(chords, bass, melody)
+    .mask(WITH_TUNE)
+    .velocity(rand.range(0.26, 0.32));
+  const keys = stack(chords, melody)
     .s("piano")
-    .swingBy(1 / 3, 4)
-    .release(0.7)
-    .lpf(3800)
-    .room(0.3)
-    .roomsize(2);
-  const hihat = s("hihat").n("<0 1>").struct("~ x ~ x").gain(0.22).pan(0.62);
-  const brush = s("pink")
-    .struct("x*8")
-    .swingBy(1 / 3, 4)
-    .gain("[0.025 0.015 0.04 0.015]*2")
+    .release(1.2)
+    .lpf(2800)
+    .pan(0.44);
+  // The piano's low notes, muffled, with a soft start and a short decay: a plucked upright.
+  const bass = note(bars(BARS.map((b) => b[1])))
+    .s("piano")
+    .velocity(rand.range(0.5, 0.56))
     .attack(0.012)
-    .decay(0.08)
+    .decay(1.3)
+    .sustain(0.12)
+    .release(0.3)
+    .lpf(360)
+    .lpenv(1.5)
+    .lpdecay(0.15)
+    .lpsustain(0);
+  const trio = stack(keys, bass)
+    .swingBy(1 / 3, 4)
+    // A few milliseconds late now and then, as a person plays.
+    .nudge(rand.range(0, 0.012))
+    .room(0.32)
+    .roomsize(2);
+  // The foot on the hi-hat, on two and four.
+  const foot = s("hihat").n("<0 1>").struct("~ x ~ x").gain(0.16).pan(0.62);
+  // Later on, a stick on the closed hi-hat: the "ting, ting-a" that keeps a jazz ballad moving.
+  const ride = s("tap")
+    .n("<0 1>")
+    .struct("x ~ x x x ~ x x")
+    .gain("0.055 0 0.08 0.045 0.055 0 0.08 0.045")
+    .swingBy(1 / 3, 4)
+    .mask(WITH_RIDE)
+    .lpf(5000)
+    .pan(0.66);
+  // Brushes on the snare: a slow sweep on every beat and a soft pat on two and four.
+  const sweep = s("pink")
+    .struct("x x x x")
+    .attack(0.18)
+    .decay(0.45)
     .sustain(0)
-    .hpf(2800)
-    .lpf(6500)
-    .pan(0.4);
-  return stack(piano, hihat, brush);
+    .gain("0.01 0.012 0.01 0.012")
+    .hpf(1800)
+    .lpf(4500)
+    .pan("0.36 0.54 0.36 0.54");
+  const pat = s("pink")
+    .struct("~ x ~ x")
+    .attack(0.002)
+    .decay(0.07)
+    .sustain(0)
+    .gain(0.022)
+    .hpf(1400)
+    .lpf(4500)
+    .pan(0.46);
+  const kit = stack(foot, ride, sweep, pat).room(0.12).roomsize(2);
+  return stack(trio, kit);
 }
 
 interface Player {
@@ -95,7 +144,10 @@ async function load(g: AudioGraph): Promise<Player> {
       Promise.all([
         lib.samples(PIANO),
         lib.samples(
-          { hihat: [`${HIHAT}_rr1_Mid.wav`, `${HIHAT}_rr2_Mid.wav`] },
+          {
+            hihat: [`${HIHAT}Close_rr1_Mid.wav`, `${HIHAT}Close_rr2_Mid.wav`],
+            tap: [`${HIHAT}HitC_v1_rr1_Mid.wav`, `${HIHAT}HitC_v1_rr2_Mid.wav`],
+          },
           VCSL,
         ),
       ]),
@@ -104,8 +156,9 @@ async function load(g: AudioGraph): Promise<Player> {
   const out = lib.getSuperdoughAudioController().output.destinationGain;
   out.disconnect();
   out.connect(g.music);
-  // Strudel plays softly; this puts the piano a little under the old music.
-  out.gain.value = 1.3;
+  // Strudel plays softly. With the softer touch above, this puts each chord about 3.5 dB under
+  // the old piano, and the whole trio some 6 to 7 dB lower on average, as it plays fewer notes.
+  out.gain.value = 1.15;
   repl.setCps(CYCLES_PER_SECOND);
   return { repl, tune: arrangement(lib) };
 }

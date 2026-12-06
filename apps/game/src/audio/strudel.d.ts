@@ -19,7 +19,13 @@ declare module "@strudel/web" {
     sustain(value: Value): Pattern;
     release(value: Value): Pattern;
     lpf(value: Value): Pattern;
+    /** How far the low-pass opens at the start of a note, in octaves above `lpf`. */
+    lpenv(value: Value): Pattern;
+    lpdecay(value: Value): Pattern;
+    lpsustain(value: Value): Pattern;
     hpf(value: Value): Pattern;
+    /** Starts a note this many seconds late. */
+    nudge(value: Value): Pattern;
     room(value: Value): Pattern;
     roomsize(value: Value): Pattern;
     swingBy(amount: number, divisions: number): Pattern;

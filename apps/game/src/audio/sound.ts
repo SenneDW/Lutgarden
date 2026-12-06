@@ -7,7 +7,7 @@ import { type SoundKind, type SoundSettings, useSound } from "./settings";
 /** How loud each part is when it's on: the music under the game, the café under that. */
 const LEVELS: Record<SoundKind, number> = {
   music: 0.55,
-  ambience: 0.11,
+  ambience: 0.09,
   effects: 0.9,
 };
 

@@ -2,10 +2,11 @@ import type { AudioGraph } from "./context";
 import cafeUrl from "./sounds/cafe.mp3";
 
 /**
- * The café around the table: real recordings of a full room murmuring (eguobyte, CC0) with
- * livelier voices and laughter on top (stephan, public domain), mixed into one seamless loop by
- * scripts/convert-sounds.ts. No kitchen, no crockery: just people. It loads only once the café
- * is switched on, and plays a little muffled, as from the next tables.
+ * The café around the table, nearly empty: a few people talking at a table or two, with quiet
+ * pauses, over the faint hum of the room. Real recordings (voices by stephan, public domain; the
+ * room from eguobyte's crowd, CC0, muffled until it is only a hum), mixed into one seamless loop
+ * by scripts/convert-sounds.ts. It loads only once the café is switched on, and plays a little
+ * muffled, as from the next tables.
  */
 
 let recording: Promise<AudioBuffer> | null = null;
