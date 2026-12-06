@@ -60,7 +60,7 @@ function othersOf(view: GameView | null): Others {
       where: "bij een van de oma's",
     };
   }
-  const name = only?.name ?? "Lutgarde";
+  const name = only?.name ?? "Lut";
   return { name, has: "heeft", badge: name, where: `in de hand van ${name}` };
 }
 

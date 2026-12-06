@@ -2,13 +2,14 @@ import { createGame, type GameView, viewFor } from "@lutgarden/engine";
 import { describe, expect, it } from "vitest";
 import {
   beatenIn,
+  currentName,
   GRANDMOTHERS,
   MAX_OPPONENTS,
   randomOpponents,
 } from "./opponents";
 
 function finished(scores: number[]): GameView {
-  const names = ["Jij", "Lutgarde", "Annie", "Janine"].slice(0, scores.length);
+  const names = ["Jij", "Lut", "Annie", "Janine"].slice(0, scores.length);
   const state = createGame({ seed: 3, playerNames: names });
   return viewFor({ ...state, phase: "match-over", scores }, 0);
 }
@@ -28,12 +29,21 @@ describe("randomOpponents", () => {
   });
 });
 
+describe("currentName", () => {
+  it("gives a renamed grandmother her new name, so old saves keep her", () => {
+    expect(currentName("Lutgarde")).toBe("Lut");
+  });
+
+  it("leaves every other name as it is", () => {
+    expect(currentName("Annie")).toBe("Annie");
+    expect(currentName("Lut")).toBe("Lut");
+    expect(currentName("toString")).toBe("toString");
+  });
+});
+
 describe("beatenIn", () => {
   it("counts every grandmother with more penalty points than you", () => {
-    expect(beatenIn(finished([40, 104, 30, 60]))).toEqual([
-      "Lutgarde",
-      "Janine",
-    ]);
+    expect(beatenIn(finished([40, 104, 30, 60]))).toEqual(["Lut", "Janine"]);
   });
 
   it("doesn't count a tie as beaten", () => {

@@ -402,8 +402,8 @@ function RulesContent() {
         </p>
         <p>
           Elke oma die na het spel meer strafpunten heeft dan jij, heb je
-          verslagen. Versla Lutgarde, Annie, Lilianne en Janine alle vier: één
-          voor één, of met meer tegelijk aan tafel.
+          verslagen. Versla Lut, Annie, Lilianne en Janine alle vier: één voor
+          één, of met meer tegelijk aan tafel.
         </p>
       </Section>
 

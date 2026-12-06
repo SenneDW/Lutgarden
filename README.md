@@ -1,7 +1,7 @@
 # Lutgarden
 
 A card game in the browser, with simple 3D cards. You play against one, two or three of the
-café's grandmothers (Lutgarde, Annie, Lilianne and Janine, played by the computer); beat all
+café's grandmothers (Lut, Annie, Lilianne and Janine, played by the computer); beat all
 four to win. Or play together at one table, each on your own device: open a table under
 **Samen spelen** and send the others its code or link (see [docs/multiplayer.md](docs/multiplayer.md)).
 

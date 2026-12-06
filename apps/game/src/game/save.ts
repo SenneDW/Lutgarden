@@ -1,4 +1,5 @@
 import type { GameState } from "@lutgarden/engine";
+import { currentName } from "./opponents";
 
 /**
  * The one place that stores a game. On the web that's localStorage; a desktop build can swap
@@ -20,7 +21,12 @@ export function loadGame(): GameState | null {
     if (!raw) return null;
     const state = JSON.parse(raw) as Partial<GameState>;
     if (state.version !== 4 || !Array.isArray(state.players)) return null;
-    return state as GameState;
+    // A grandmother who was renamed plays on under her new name.
+    const players = state.players.map((p) => ({
+      ...p,
+      name: currentName(p.name),
+    }));
+    return { ...state, players } as GameState;
   } catch {
     return null;
   }

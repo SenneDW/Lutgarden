@@ -133,13 +133,13 @@ describe("starting", () => {
     const s = started([[ANN, "Ann"]], true);
     expect(s.chairs.map((c) => c.name)).toEqual([
       "Ann",
-      "Lutgarde",
+      "Lut",
       "Annie",
       "Lilianne",
     ]);
     expect(s.game?.players.map((p) => p.name)).toEqual([
       "Ann",
-      "Lutgarde",
+      "Lut",
       "Annie",
       "Lilianne",
     ]);

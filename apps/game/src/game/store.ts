@@ -117,7 +117,7 @@ interface GameStore {
 let sendToTable: ((action: Action) => void) | null = null;
 
 const saved = loadGame();
-const initial = saved ?? freshGame(["Lutgarde"]);
+const initial = saved ?? freshGame(["Lut"]);
 
 function withState(state: GameState) {
   return {

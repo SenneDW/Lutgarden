@@ -18,12 +18,7 @@ export const NAME_MAX = 16;
 export const CODE_LETTERS = "BCDFGHJKLMNPQRSTVWXZ";
 export const CODE_LENGTH = 5;
 /** The grandmothers who fill empty chairs, in this order. */
-export const GRANDMOTHERS = [
-  "Lutgarde",
-  "Annie",
-  "Lilianne",
-  "Janine",
-] as const;
+export const GRANDMOTHERS = ["Lut", "Annie", "Lilianne", "Janine"] as const;
 
 export type Level = "standard" | "hard";
 /** waiting: for people to sit down. closed: the table is gone. */

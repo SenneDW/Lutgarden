@@ -2,12 +2,7 @@ import type { GameView } from "@lutgarden/engine";
 import { create } from "zustand";
 
 /** The four grandmothers of the café. Beat each of them to win the game. */
-export const GRANDMOTHERS = [
-  "Lutgarde",
-  "Annie",
-  "Lilianne",
-  "Janine",
-] as const;
+export const GRANDMOTHERS = ["Lut", "Annie", "Lilianne", "Janine"] as const;
 export type Grandmother = (typeof GRANDMOTHERS)[number];
 
 /** At most this many grandmothers at the table at once, so four players with you. */
@@ -15,6 +10,14 @@ export const MAX_OPPONENTS = 3;
 
 export function isGrandmother(name: string): name is Grandmother {
   return (GRANDMOTHERS as readonly string[]).includes(name);
+}
+
+/** Names a grandmother had before, as older saves still have them: Lut was "Lutgarde". */
+const FORMER_NAMES = new Map<string, Grandmother>([["Lutgarde", "Lut"]]);
+
+/** A saved name as it is now: a grandmother's former name becomes her current one. */
+export function currentName(name: string): string {
+  return FORMER_NAMES.get(name) ?? name;
 }
 
 /** `count` different grandmothers in random order, the order they sit in from your left. */
@@ -47,7 +50,12 @@ const KEY = "lutgarden:beaten";
 function loadBeaten(): Grandmother[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(saved) ? saved.filter(isGrandmother) : [];
+    if (!Array.isArray(saved)) return [];
+    const names = saved
+      .filter((n): n is string => typeof n === "string")
+      .map(currentName)
+      .filter(isGrandmother);
+    return [...new Set(names)];
   } catch {
     return [];
   }
