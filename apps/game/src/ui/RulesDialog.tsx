@@ -1,12 +1,11 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Chip } from "./CardChip";
+import { paperButton } from "./styles";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2">
-      <h3 className="font-serif text-lg font-semibold tracking-tight text-wine text-balance">
-        {title}
-      </h3>
+      <h3 className="font-chalk text-xl text-maroon text-balance">{title}</h3>
       <div className="space-y-2 text-pretty">{children}</div>
     </section>
   );
@@ -14,7 +13,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Example({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg bg-felt/10 px-3 py-2 text-sm">
+    <div className="rounded-r-md border-l-4 border-mat bg-mat/10 px-3 py-2 text-sm">
       <span className="mr-1 font-semibold">Voorbeeld:</span>
       {children}
     </div>
@@ -173,7 +172,7 @@ function RulesContent() {
           willekeurige kaart op de aflegstapel en trekt daarna strafkaarten.
         </p>
         <table className="w-full overflow-hidden rounded-lg text-sm">
-          <thead className="bg-felt text-cream">
+          <thead className="bg-mat text-cream">
             <tr>
               <th className="px-3 py-2 text-left font-semibold">Je sprong</th>
               <th className="px-3 py-2 text-right font-semibold">
@@ -181,7 +180,7 @@ function RulesContent() {
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-ink/10 bg-white/60">
+          <tbody className="divide-y divide-ink/10 bg-beermat/70">
             <tr>
               <td className="px-3 py-2">Zelfde symbool, hoe groot ook</td>
               <td className="px-3 py-2 text-right font-semibold tabular-nums">
@@ -309,7 +308,7 @@ function RulesContent() {
           </li>
         </ol>
         <table className="w-full overflow-hidden rounded-lg text-sm">
-          <thead className="bg-felt text-cream">
+          <thead className="bg-mat text-cream">
             <tr>
               <th className="px-3 py-2 text-left font-semibold">
                 Schoppen in je hand
@@ -317,7 +316,7 @@ function RulesContent() {
               <th className="px-3 py-2 text-right font-semibold">Je totaal</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-ink/10 bg-white/60">
+          <tbody className="divide-y divide-ink/10 bg-beermat/70">
             <tr>
               <td className="px-3 py-2">0 of 1</td>
               <td className="px-3 py-2 text-right font-semibold tabular-nums">
@@ -386,18 +385,15 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
         if (e.target === e.currentTarget) onClose();
       }}
       aria-labelledby="rules-title"
-      className="m-auto max-h-[90dvh] w-[min(42rem,calc(100%-2rem))] overflow-hidden rounded-2xl bg-paper p-0 text-ink shadow-2xl ring-1 ring-gold/40 backdrop:bg-black/60 backdrop:backdrop-blur-[2px]"
+      className="m-auto max-h-[90dvh] w-[min(42rem,calc(100%-2rem))] overflow-hidden rounded-md border-[6px] border-frame bg-card p-0 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-[2px]"
     >
       <div className="flex max-h-[90dvh] flex-col select-text">
-        <header className="flex items-center justify-between gap-4 border-b border-ink/10 bg-wine px-5 py-4 text-cream sm:px-7">
+        <header className="flex items-center justify-between gap-4 border-b-[6px] border-frame bg-chalkboard px-5 py-3 text-chalk sm:px-7">
           <div>
-            <p className="text-xs font-semibold tracking-widest text-gold uppercase">
+            <p className="font-pencil text-2xl leading-none text-chalk/70">
               Lutgarden
             </p>
-            <h2
-              id="rules-title"
-              className="font-serif text-2xl font-semibold tracking-tight"
-            >
+            <h2 id="rules-title" className="font-chalk text-3xl">
               Spelregels
             </h2>
           </div>
@@ -405,20 +401,16 @@ export function RulesDialog({ open, onClose }: RulesDialogProps) {
             type="button"
             onClick={onClose}
             aria-label="Spelregels sluiten"
-            className="flex size-10 items-center justify-center rounded-full text-2xl leading-none text-cream/80 transition-colors hover:bg-cream/10 hover:text-cream focus-visible:outline-2 focus-visible:outline-gold"
+            className="flex size-10 items-center justify-center rounded-full text-2xl leading-none text-chalk/80 transition-colors hover:bg-chalk/10 hover:text-chalk focus-visible:outline-2 focus-visible:outline-chalk"
           >
             ×
           </button>
         </header>
-        <div className="overflow-y-auto px-5 py-6 sm:px-7">
+        <div className="overflow-y-auto bg-[radial-gradient(ellipse_at_50%_0%,transparent_55%,rgb(140_105_60/0.12))] px-5 py-6 sm:px-7">
           <RulesContent />
         </div>
         <footer className="border-t border-ink/10 px-5 py-3 text-right sm:px-7">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full bg-felt px-5 py-2.5 text-sm font-semibold text-cream transition-colors hover:bg-table focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-felt"
-          >
+          <button type="button" onClick={onClose} className={paperButton}>
             Terug naar het spel
           </button>
         </footer>

@@ -1,12 +1,11 @@
 import { ExtrudeGeometry, Shape, ShapeGeometry } from "three";
 import { CARD_HEIGHT, CARD_THICKNESS, CARD_WIDTH } from "../game/layout";
 
-const RADIUS = 0.07;
-
-function roundedCard(): Shape {
-  const w = CARD_WIDTH / 2;
-  const h = CARD_HEIGHT / 2;
-  const r = RADIUS;
+/** A rounded rectangle centred on the origin, in the XY plane. */
+function roundedRect(width: number, height: number, radius: number): Shape {
+  const w = width / 2;
+  const h = height / 2;
+  const r = radius;
   const shape = new Shape();
   shape.moveTo(-w + r, -h);
   shape.lineTo(w - r, -h);
@@ -20,29 +19,48 @@ function roundedCard(): Shape {
   return shape;
 }
 
-const shape = roundedCard();
-
-/** The card's edge: a thin rounded slab, centred on z = 0. */
-export const bodyGeometry = new ExtrudeGeometry(shape, {
-  depth: CARD_THICKNESS,
-  bevelEnabled: false,
-  curveSegments: 6,
-});
-bodyGeometry.translate(0, 0, -CARD_THICKNESS / 2);
-
-/** A rounded face with UVs from 0 to 1, for the front and back art. */
-export const faceGeometry = new ShapeGeometry(shape, 6);
-{
-  const pos = faceGeometry.attributes.position;
-  const uv = faceGeometry.attributes.uv;
+/** A flat rounded face facing +z, with UVs from 0 to 1 for a canvas texture. */
+export function roundedFace(
+  width: number,
+  height: number,
+  radius: number,
+): ShapeGeometry {
+  const geometry = new ShapeGeometry(roundedRect(width, height, radius), 6);
+  const pos = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
   if (pos && uv) {
     for (let i = 0; i < pos.count; i++) {
-      uv.setXY(
-        i,
-        pos.getX(i) / CARD_WIDTH + 0.5,
-        pos.getY(i) / CARD_HEIGHT + 0.5,
-      );
+      uv.setXY(i, pos.getX(i) / width + 0.5, pos.getY(i) / height + 0.5);
     }
     uv.needsUpdate = true;
   }
+  return geometry;
 }
+
+/** A thin rounded slab, from z = 0 to z = depth. */
+export function roundedSlab(
+  width: number,
+  height: number,
+  radius: number,
+  depth: number,
+): ExtrudeGeometry {
+  return new ExtrudeGeometry(roundedRect(width, height, radius), {
+    depth,
+    bevelEnabled: false,
+    curveSegments: 6,
+  });
+}
+
+const CARD_RADIUS = 0.07;
+
+/** The card's edge: a thin rounded slab, centred on z = 0. */
+export const bodyGeometry = roundedSlab(
+  CARD_WIDTH,
+  CARD_HEIGHT,
+  CARD_RADIUS,
+  CARD_THICKNESS,
+);
+bodyGeometry.translate(0, 0, -CARD_THICKNESS / 2);
+
+/** The front and back art of a card. */
+export const faceGeometry = roundedFace(CARD_WIDTH, CARD_HEIGHT, CARD_RADIUS);

@@ -23,8 +23,8 @@ function CardCanvas({ card }: { card: Card }) {
 /** All 52 card faces side by side, for checking the card art. Open with `?deck`. */
 export function DeckPreview() {
   return (
-    <main className="min-h-dvh overflow-auto bg-table p-6">
-      <h1 className="mb-4 font-serif text-2xl font-semibold text-gold">
+    <main className="min-h-dvh overflow-auto bg-wood p-6">
+      <h1 className="mb-4 font-chalk text-3xl text-chalk">
         Lutgarden: alle kaarten
       </h1>
       <div className="grid grid-cols-4 gap-3 sm:grid-cols-7 lg:grid-cols-13">
