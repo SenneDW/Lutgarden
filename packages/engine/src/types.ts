@@ -54,6 +54,11 @@ export interface LastMove {
   cards: Card[];
   /** Penalty cards the player drew after a jump. */
   drew: number;
+  /**
+   * The player put down cards that didn't fit, in a game where nobody checks a move before it
+   * is made (`unchecked`): it became a jump with the first of them.
+   */
+  mistake?: boolean;
   /** Cards the next player had to draw because of red queens. */
   forced: { player: number; count: number } | null;
 }
@@ -102,6 +107,8 @@ export interface GameState {
  * - jump: one card that doesn't fit, when nothing fits (or only a black queen does, to keep
  *   her); costs penalty cards.
  * - pass: only while opening, when nothing fits.
+ *
+ * With `unchecked` (see ApplyOptions) these limits are looser, as at a real table.
  */
 export type Action =
   | { type: "play"; cardIds: CardId[] }
@@ -114,6 +121,17 @@ export type ApplyResult =
 
 /** Why a move was refused. A code, not a message: the UI decides how to say it. */
 export type ApplyError = "game-over" | "not-your-turn" | "illegal-move";
+
+/**
+ * How a move is checked. By default a move the rules don't allow is refused. `unchecked` plays
+ * like a real table, where nobody stops you or tells you what you could have done:
+ * - cards that don't fit are a mistake, and a mistake is a jump with the first of them (also
+ *   while opening, which ends the opening);
+ * - a jump is allowed even when a card fits, and a pass even when you could open.
+ */
+export interface ApplyOptions {
+  unchecked?: boolean;
+}
 
 /**
  * What a player can do right now. `canJump` with "play": only black queens fit, so the player

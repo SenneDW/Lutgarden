@@ -50,13 +50,23 @@ export function isJump(view: GameView, selected: readonly CardId[]): boolean {
  * The hand cards you can choose next. While playing, those that can follow the cards chosen so
  * far; while jumping, every card (you jump with one). When only a black queen fits, you may
  * start with her or with any other card to jump with.
+ *
+ * In hard mode the game doesn't help: on your turn every card you haven't chosen yet can be
+ * chosen, whether it fits or not.
  */
 export function selectableCards(
   view: GameView,
   selected: readonly CardId[],
+  hard = false,
 ): Set<CardId> {
   const options = view.options;
   const hand = myHand(view);
+  if (hard) {
+    if (options.kind === "wait") return new Set();
+    return new Set(
+      hand.map((h) => h.id).filter((id) => !selected.includes(id)),
+    );
+  }
   const everyCard = new Set(hand.map((h) => h.id));
   if (options.kind === "jump") return everyCard;
   if (options.kind !== "play") return new Set();
@@ -78,10 +88,12 @@ export function toggleSelection(
   view: GameView,
   selected: readonly CardId[],
   id: CardId,
+  hard = false,
 ): CardId[] {
   const at = selected.indexOf(id);
   if (at >= 0) return selected.slice(0, at);
-  if (!selectableCards(view, selected).has(id)) return [...selected];
+  if (!selectableCards(view, selected, hard).has(id)) return [...selected];
+  if (hard) return [...selected, id];
   return isJump(view, [id]) || isJump(view, selected)
     ? [id]
     : [...selected, id];

@@ -1,6 +1,7 @@
 import {
   type Action,
   type ApplyError,
+  type ApplyOptions,
   applyAction,
   type CardId,
   createGame,
@@ -14,6 +15,7 @@ import { create } from "zustand";
 import { beatenIn, useProgress } from "./opponents";
 import { loadGame, saveGame } from "./save";
 import { isJump, toggleSelection } from "./selection";
+import { useSettings } from "./settings";
 
 /** The player at this device. */
 export const ME = 0;
@@ -60,12 +62,20 @@ interface GameStore {
   /** The cards you have chosen to put down, in order. */
   selected: CardId[];
   /** Applies a move; returns the reason when the move isn't allowed. */
-  dispatch: (player: number, action: Action) => ApplyError | null;
+  dispatch: (
+    player: number,
+    action: Action,
+    options?: ApplyOptions,
+  ) => ApplyError | null;
   /** Chooses a hand card, or takes it back. */
   toggleCard: (id: CardId) => void;
   clearSelection: () => void;
-  /** Puts the chosen cards down: a play, or a jump with the one chosen card. */
-  playSelection: () => ApplyError | null;
+  /**
+   * Puts the chosen cards down: a play, or a jump with the one chosen card. In standard mode
+   * the game knows which one it is. In hard mode you say so (`jump`) and nothing is checked
+   * beforehand: cards that don't fit become a jump with the first of them.
+   */
+  playSelection: (jump?: boolean) => ApplyError | null;
   pass: () => ApplyError | null;
   nextRound: () => void;
   /** A new game against the same grandmothers. */
@@ -87,13 +97,18 @@ function withState(state: GameState) {
   };
 }
 
+/** Hard mode plays like a real table: your moves aren't checked before you make them. */
+const myMoveOptions = (): ApplyOptions =>
+  useSettings.getState().level === "hard" ? { unchecked: true } : {};
+const isHard = () => myMoveOptions().unchecked === true;
+
 export const useGame = create<GameStore>((set, get) => ({
   ...withState(initial),
   screen: "home",
   resumable: saved !== null && saved.phase !== "match-over",
   dealId: 0,
-  dispatch: (player, action) => {
-    const result = applyAction(get().state, player, action);
+  dispatch: (player, action, options) => {
+    const result = applyAction(get().state, player, action, options);
     if (!result.ok) return result.error;
     const next = result.state;
     const redealt = next.lastMove?.kind === "redeal";
@@ -114,18 +129,19 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   toggleCard: (id) => {
     const { view, selected } = get();
-    set({ selected: toggleSelection(view, selected, id) });
+    set({ selected: toggleSelection(view, selected, id, isHard()) });
   },
   clearSelection: () => set({ selected: [] }),
-  playSelection: () => {
+  playSelection: (jump) => {
     const { view, selected, dispatch } = get();
     if (selected.length === 0) return "illegal-move";
-    if (isJump(view, selected)) {
-      return dispatch(ME, { type: "jump", cardId: selected[0] as CardId });
-    }
-    return dispatch(ME, { type: "play", cardIds: selected });
+    const options = myMoveOptions();
+    const jumping = options.unchecked ? jump === true : isJump(view, selected);
+    return jumping
+      ? dispatch(ME, { type: "jump", cardId: selected[0] as CardId }, options)
+      : dispatch(ME, { type: "play", cardIds: selected }, options);
   },
-  pass: () => get().dispatch(ME, { type: "pass" }),
+  pass: () => get().dispatch(ME, { type: "pass" }, myMoveOptions()),
   nextRound: () =>
     set({
       ...withState(startNextRound(get().state)),

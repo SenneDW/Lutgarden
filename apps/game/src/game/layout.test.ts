@@ -1,6 +1,6 @@
-import { createGame, viewFor } from "@lutgarden/engine";
+import { type Card, createGame, viewFor } from "@lutgarden/engine";
 import { describe, expect, it } from "vitest";
-import { jitter, layout, seatsOf, tableShape } from "./layout";
+import { type HandSort, jitter, layout, seatsOf, tableShape } from "./layout";
 
 const view = viewFor(createGame({ seed: 11, playerNames: ["You", "Bot"] }), 0);
 
@@ -48,6 +48,41 @@ describe("layout", () => {
     for (const card of view.players[1]?.hand ?? []) {
       expect(poses.get(card.id)?.face).toBeNull();
       expect(poses.get(card.id)?.rotation[1]).toBe(Math.PI);
+    }
+  });
+});
+
+describe("your hand", () => {
+  const suits = ["hearts", "clubs", "diamonds", "spades"];
+  /** Your cards from left to right, with their poses. */
+  const fromLeft = (sort?: HandSort) => {
+    const poses = layout(view, false, sort);
+    return (view.players[0]?.hand ?? [])
+      .map((card) => ({ face: card.face as Card, pose: poses.get(card.id) }))
+      .sort((a, b) => (a.pose?.position[0] ?? 0) - (b.pose?.position[0] ?? 0));
+  };
+
+  it("lies by suit, then rank, unless you sort it otherwise", () => {
+    const keys = fromLeft().map(
+      ({ face }) => suits.indexOf(face.suit) * 100 + face.rank,
+    );
+    expect(keys).toEqual([...keys].sort((a, b) => a - b));
+  });
+
+  it("lies by rank, then suit, when you sort on rank", () => {
+    const keys = fromLeft("rank").map(
+      ({ face }) => face.rank * 10 + suits.indexOf(face.suit),
+    );
+    expect(keys).toEqual([...keys].sort((a, b) => a - b));
+  });
+
+  it("puts every card on top of the one on its left, as in a real hand", () => {
+    const cards = fromLeft();
+    for (let i = 1; i < cards.length; i++) {
+      const [, y0, z0] = cards[i - 1]?.pose?.position ?? [0, 0, 0];
+      const [, y1, z1] = cards[i]?.pose?.position ?? [0, 0, 0];
+      expect(y1).toBeGreaterThan(y0);
+      expect(z1).toBeGreaterThan(z0);
     }
   });
 });

@@ -335,6 +335,140 @@ describe("jumping", () => {
   });
 });
 
+describe("unchecked moves, as at a real table", () => {
+  const unchecked = { unchecked: true };
+  const tryMove = (state: GameState, action: Action) =>
+    applyAction(state, 0, action, unchecked);
+  const done = (state: GameState, action: Action) => {
+    const result = tryMove(state, action);
+    if (!result.ok) throw new Error(result.error);
+    return result.state;
+  };
+
+  it("turns cards that don't fit into a jump with the first of them", () => {
+    const state = rigged({
+      hands: ["9s 5c 3d", "2h"],
+      discard: "4c",
+      draw: "6d 7d 8d",
+    });
+    const next = done(state, {
+      type: "play",
+      cardIds: idsOf(state, 0, "9s 3d"),
+    });
+    expect(topOf(next)).toEqual(cards("9s")[0]);
+    // 4 to 9 is five ranks: two penalty cards. The 3 stays in hand.
+    expect(handOf(next, 0)).toEqual(cards("5c 3d 8d 7d"));
+    expect(next.lastMove).toMatchObject({
+      kind: "jump",
+      cards: cards("9s"),
+      drew: 2,
+      mistake: true,
+    });
+    expect(next.current).toBe(1);
+  });
+
+  it("is a jump too when only a later card doesn't follow", () => {
+    const state = rigged({
+      hands: ["5c 3d", "2h"],
+      discard: "4c",
+      draw: "6d 7d",
+    });
+    const next = done(state, {
+      type: "play",
+      cardIds: idsOf(state, 0, "5c 3d"),
+    });
+    expect(topOf(next)).toEqual(cards("5c")[0]);
+    expect(next.lastMove).toMatchObject({ kind: "jump", drew: 1 });
+    expect(handOf(next, 0)).toEqual(cards("3d 7d"));
+  });
+
+  it("plays cards that fit as usual", () => {
+    const state = rigged({ hands: ["5c 6c", "2h"], discard: "4c" });
+    const next = done(state, {
+      type: "play",
+      cardIds: idsOf(state, 0, "5c 6c"),
+    });
+    expect(next.lastMove).toEqual({
+      player: 0,
+      kind: "play",
+      cards: cards("5c 6c"),
+      drew: 0,
+      forced: null,
+    });
+  });
+
+  it("still refuses cards that don't fit without it", () => {
+    const state = rigged({ hands: ["9s 5c", "2h"], discard: "4c" });
+    const play: Action = { type: "play", cardIds: idsOf(state, 0, "9s") };
+    expect(applyAction(state, 0, play)).toEqual({
+      ok: false,
+      error: "illegal-move",
+    });
+  });
+
+  it("allows a jump while a card fits, and it is no mistake", () => {
+    const state = rigged({
+      hands: ["5c 9s", "2h"],
+      discard: "4c",
+      draw: "6d 7d",
+    });
+    const [nine] = idsOf(state, 0, "9s");
+    const next = done(state, { type: "jump", cardId: nine as string });
+    expect(next.lastMove).toMatchObject({ kind: "jump", drew: 2 });
+    expect(next.lastMove?.mistake).toBeUndefined();
+  });
+
+  it("allows a pass while opening, even for who could open", () => {
+    const state = rigged({
+      hands: ["5c 9s", "2h"],
+      discard: "4c",
+      phase: "opening",
+    });
+    const next = done(state, { type: "pass" });
+    expect(next.current).toBe(1);
+    expect(next.phase).toBe("opening");
+    expect(handOf(next, 0)).toEqual(cards("5c 9s"));
+  });
+
+  it("turns a wrong opening into a jump, which ends the opening", () => {
+    const state = rigged({
+      hands: ["5c 9s", "2h"],
+      discard: "4c",
+      draw: "6d 7d",
+      phase: "opening",
+    });
+    const next = done(state, {
+      type: "play",
+      cardIds: idsOf(state, 0, "9s"),
+    });
+    expect(next.phase).toBe("playing");
+    expect(topOf(next)).toEqual(cards("9s")[0]);
+    expect(next.lastMove).toMatchObject({ kind: "jump", mistake: true });
+  });
+
+  it("still refuses a jump while opening and a pass after it", () => {
+    const opening = rigged({
+      hands: ["5c 9s", "2h"],
+      discard: "4c",
+      phase: "opening",
+    });
+    const [nine] = idsOf(opening, 0, "9s");
+    expect(tryMove(opening, { type: "jump", cardId: nine as string }).ok).toBe(
+      false,
+    );
+    const playing = rigged({ hands: ["5c 9s", "2h"], discard: "4c" });
+    expect(tryMove(playing, { type: "pass" }).ok).toBe(false);
+  });
+
+  it("still refuses cards you don't hold", () => {
+    const state = rigged({ hands: ["5c", "5d"], discard: "4c" });
+    expect(
+      tryMove(state, { type: "play", cardIds: idsOf(state, 1, "5d") }).ok,
+    ).toBe(false);
+    expect(tryMove(state, { type: "play", cardIds: [] }).ok).toBe(false);
+  });
+});
+
 describe("red queens", () => {
   it("make the next player draw 2 cards", () => {
     const state = rigged({

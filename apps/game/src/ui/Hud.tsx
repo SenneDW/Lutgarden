@@ -5,7 +5,7 @@ import {
   type LastMove,
   RED_QUEEN_DRAW,
 } from "@lutgarden/engine";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { useMotion } from "../game/motion";
 import { beatenIn, GRANDMOTHERS, useProgress } from "../game/opponents";
 import {
@@ -14,10 +14,12 @@ import {
   selectedCards,
   topCard,
 } from "../game/selection";
+import { useSettings } from "../game/settings";
 import { ME, useGame } from "../game/store";
 import { useSeatSpots } from "../scene/seatSpots";
 import { CardChip, CardChips } from "./CardChip";
-import { SoundMenu } from "./SoundMenu";
+import { BookIcon, HomeIcon, SortIcon } from "./icons";
+import { SettingsMenu } from "./SettingsMenu";
 import {
   chalkboard,
   outlineButton,
@@ -76,9 +78,12 @@ function lastMoveText(move: LastMove): ReactNode {
     );
   } else {
     const [card] = move.cards;
+    // A mistake in hard mode: cards that didn't fit became a jump with the first of them.
     text = (
       <>
-        {who} sprong met {card && <CardChip card={card} />}
+        {move.mistake && "Dat paste niet: "}
+        {move.mistake ? who.toLowerCase() : who} sprong met{" "}
+        {card && <CardChip card={card} />}
         {move.drew > 0
           ? ` en trok ${cardsWord(move.drew, "strafkaart")}.`
           : "; er waren geen kaarten meer om te trekken."}
@@ -96,11 +101,39 @@ function lastMoveText(move: LastMove): ReactNode {
   );
 }
 
+/**
+ * The turn message in hard mode: what you chose and what you can do with it, but never which
+ * cards fit or whether any does.
+ */
+function hardStatusText(view: GameView, selected: string[]): ReactNode {
+  const chosen = selectedCards(view, selected);
+  if (chosen.length === 0) {
+    return view.phase === "opening"
+      ? "Jij mag openen: kies je kaarten, of pas als je niet kan openen."
+      : "Jouw beurt: kies de kaarten die je legt, of één kaart om mee te springen.";
+  }
+  if (chosen.length === 1 && view.phase === "playing") {
+    return (
+      <>
+        Je kiest <CardChips cards={chosen} />. Leg hem op de stapel, spring
+        ermee, of kies nog een kaart.
+      </>
+    );
+  }
+  return (
+    <>
+      Je legt <CardChips cards={chosen} />. Kies nog een kaart, of leg ze op de
+      stapel.
+    </>
+  );
+}
+
 /** What you can do now, in a sentence. */
 function statusText(
   view: GameView,
   selected: string[],
   dealing: boolean,
+  hard: boolean,
 ): ReactNode {
   if (dealing) {
     return (
@@ -121,6 +154,8 @@ function statusText(
       </>
     );
   }
+
+  if (hard) return hardStatusText(view, selected);
 
   if (options.kind === "pass") {
     return "Geen enkele kaart past op de startkaart: geef de beurt door.";
@@ -165,34 +200,64 @@ function statusText(
   );
 }
 
+/** Sorts your hand the other way: by suit for straights, by rank for doubles. */
+function SortButton() {
+  const handSort = useSettings((s) => s.handSort);
+  const toggleHandSort = useSettings((s) => s.toggleHandSort);
+  const label = handSort === "suit" ? "Sorteer op waarde" : "Sorteer op kleur";
+  return (
+    <button
+      type="button"
+      onClick={toggleHandSort}
+      aria-label={label}
+      title={label}
+      className={`${outlineButton} shrink-0 px-2.5`}
+    >
+      <SortIcon />
+    </button>
+  );
+}
+
 function TurnControls() {
   const view = useGame((s) => s.view);
   const selected = useGame((s) => s.selected);
   const playSelection = useGame((s) => s.playSelection);
   const clearSelection = useGame((s) => s.clearSelection);
   const pass = useGame((s) => s.pass);
+  const hard = useSettings((s) => s.level === "hard");
   const dealing = useMotion((s) => s.dealing);
   const kind = dealing ? "wait" : view.options.kind;
   const jumping = isJump(view, selected);
   const statusKey = dealing
     ? "deal"
-    : `${view.turn}-${kind}-${Math.min(selected.length, 1)}`;
+    : `${view.turn}-${kind}-${Math.min(selected.length, 2)}`;
+  // Hard mode doesn't say whether you can open: passing is always offered while opening.
+  const canPass = hard
+    ? kind !== "wait" && view.phase === "opening" && selected.length === 0
+    : kind === "pass";
 
   // Side by side on wider screens, so the message and buttons take as little height as can be.
   return (
     <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-3">
-      <p
-        aria-live="polite"
-        className={`${chalkboard} max-w-xl border-[5px] px-4 py-1.5 text-center font-chalk text-[15px] leading-snug text-chalk text-balance sm:text-[17px]`}
-      >
-        <span key={statusKey} className="inline-block animate-fade-in">
-          {statusText(view, selected, dealing)}
-        </span>
-      </p>
-      {(kind === "pass" || (kind !== "wait" && selected.length > 0)) && (
-        <div className="flex shrink-0 animate-pop-in gap-3">
-          {kind === "pass" && (
-            <button type="button" onClick={pass} className={primaryButton}>
+      <div className="flex items-center gap-2 sm:gap-3">
+        <SortButton />
+        <p
+          aria-live="polite"
+          className={`${chalkboard} max-w-xl border-[5px] px-4 py-1.5 text-center font-chalk text-[15px] leading-snug text-chalk text-balance sm:text-[17px]`}
+        >
+          <span key={statusKey} className="inline-block animate-fade-in">
+            {statusText(view, selected, dealing, hard)}
+          </span>
+        </p>
+      </div>
+      {(canPass || (kind !== "wait" && selected.length > 0)) && (
+        <div className="flex shrink-0 animate-pop-in flex-wrap justify-center gap-3">
+          {canPass && (
+            <button
+              type="button"
+              onClick={pass}
+              className={hard ? outlineButton : primaryButton}
+            >
               Ik kan niet openen
             </button>
           )}
@@ -200,11 +265,22 @@ function TurnControls() {
             <>
               <button
                 type="button"
-                onClick={() => playSelection()}
+                onClick={() => playSelection(false)}
                 className={primaryButton}
               >
-                {jumping ? "Spring" : `Leg ${cardsWord(selected.length)}`}
+                {jumping && !hard
+                  ? "Spring"
+                  : `Leg ${cardsWord(selected.length)}`}
               </button>
+              {hard && selected.length === 1 && view.phase === "playing" && (
+                <button
+                  type="button"
+                  onClick={() => playSelection(true)}
+                  className={outlineButton}
+                >
+                  Spring
+                </button>
+              )}
               <button
                 type="button"
                 onClick={clearSelection}
@@ -224,7 +300,6 @@ function Total({ score, points }: { score: number; points: number }) {
   return <>{useCountUp(score, score - points)}</>;
 }
 
-/** The score after a round, on a paper card, with the button for the next one. */
 /** The end of a match: who won, which grandmothers you beat and who is left. */
 function verdictOf(view: GameView, beatenBefore: readonly string[]): string[] {
   const totals = view.players.map((p) => p.score);
@@ -254,6 +329,7 @@ function verdictOf(view: GameView, beatenBefore: readonly string[]): string[] {
   return lines;
 }
 
+/** The score after a round, on a paper card, with the button for the next one. */
 function RoundSummary() {
   const view = useGame((s) => s.view);
   const nextRound = useGame((s) => s.nextRound);
@@ -371,10 +447,8 @@ function Tally({ count }: { count: number }) {
   return (
     <svg
       aria-hidden="true"
-      width={groups * 27}
-      height={22}
       viewBox={`0 0 ${groups * 27} 22`}
-      className="mt-0.5"
+      className="mt-1 h-4 w-auto opacity-80"
     >
       <g stroke="currentColor" strokeWidth={2} strokeLinecap="round">
         {lines}
@@ -383,22 +457,84 @@ function Tally({ count }: { count: number }) {
   );
 }
 
+/** One player's line on the beer mat: the name, and the score counting up to the new total. */
 function ScoreLine({ name, score }: { name: string; score: number }) {
   return (
-    <span className="block">
-      {name} {useCountUp(score)}
-    </span>
+    <>
+      <span>{name}</span>
+      <span className="text-right text-[1.2em] leading-[0.8]">
+        {useCountUp(score)}
+      </span>
+    </>
   );
 }
 
-/** The size of the scores on the beer mat by number of players, so four still fit. */
+/** The size of the pencilled scores by number of players, so four still fit inside the print. */
 const SCORE_TEXT: Record<number, string> = {
-  2: "text-lg sm:text-[28px]",
-  3: "text-base sm:text-2xl",
-  4: "text-sm sm:text-xl",
+  2: "text-xl sm:text-[30px]",
+  3: "text-lg sm:text-[25px]",
+  4: "text-[15px] sm:text-xl",
 };
 
-/** The penalty points on a beer mat, with a tally of the rounds. */
+/**
+ * What is printed on the beer mat, in a 200 × 200 box: a double red ring with "STRAFPUNTEN"
+ * curving along the top inside it, the limit along the bottom, and a diamond on either side.
+ */
+function MatPrint({ limit }: { limit: number }) {
+  // Two mats are on the page (phone and wide screen), so each needs its own path ids.
+  const id = useId().replace(/[^\w-]/g, "");
+  const red = "var(--color-card-red)";
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 200 200"
+      className="pointer-events-none absolute inset-0 size-full"
+    >
+      <defs>
+        {/* Left to right over the top: the letters stand outwards from the line. */}
+        <path id={`${id}-top`} d="M 30 100 A 70 70 0 0 1 170 100" />
+        {/* Left to right under the bottom: the letters stand inwards, still upright. */}
+        <path id={`${id}-bottom`} d="M 21 100 A 79 79 0 0 0 179 100" />
+      </defs>
+      <circle
+        cx="100"
+        cy="100"
+        r="92"
+        fill="none"
+        stroke={red}
+        strokeWidth="4"
+      />
+      <circle
+        cx="100"
+        cy="100"
+        r="86"
+        fill="none"
+        stroke={red}
+        strokeWidth="1.2"
+      />
+      <g fill={red} className="font-body font-bold">
+        <text fontSize="13.5" letterSpacing="1.7">
+          <textPath href={`#${id}-top`} startOffset="50%" textAnchor="middle">
+            STRAFPUNTEN
+          </textPath>
+        </text>
+        <text fontSize="11.5" letterSpacing="1.6">
+          <textPath
+            href={`#${id}-bottom`}
+            startOffset="50%"
+            textAnchor="middle"
+          >
+            TOT {limit}
+          </textPath>
+        </text>
+        <path d="M 16.5 100 L 21 94 L 25.5 100 L 21 106 Z" />
+        <path d="M 174.5 100 L 179 94 L 183.5 100 L 179 106 Z" />
+      </g>
+    </svg>
+  );
+}
+
+/** The penalty points pencilled on a printed beer mat, with a tally of the rounds. */
 function BeerMat({ className = "" }: { className?: string }) {
   const view = useGame((s) => s.view);
   const scores = view.players.map((p) => `${p.name} ${p.score}`).join(", ");
@@ -407,24 +543,21 @@ function BeerMat({ className = "" }: { className?: string }) {
     <div
       role="img"
       aria-label={label}
-      className={`size-[6.75rem] shrink-0 animate-mat-in motion-reduce:-rotate-8 flex-col items-center justify-center rounded-full bg-beermat text-pencil shadow-[inset_0_0_0_5px_var(--color-beermat),inset_0_0_0_8px_var(--color-card-red),0_3px_8px_rgb(0_0_0/0.5)] [animation-delay:200ms] sm:size-44 sm:shadow-[inset_0_0_0_8px_var(--color-beermat),inset_0_0_0_11px_var(--color-card-red),0_3px_8px_rgb(0_0_0/0.5)] ${className}`}
+      className={`relative size-28 shrink-0 animate-mat-in motion-reduce:-rotate-8 rounded-full bg-beermat bg-[radial-gradient(circle_at_38%_30%,rgb(255_255_255/0.45),transparent_62%)] text-pencil shadow-[0_3px_8px_rgb(0_0_0/0.5),inset_0_0_0_1.5px_rgb(110_80_40/0.28),inset_0_-3px_6px_rgb(110_80_40/0.12)] [animation-delay:200ms] sm:size-44 ${className}`}
     >
-      <p className="font-body text-[8px] font-bold tracking-[0.08em] text-card-red sm:text-[11px] sm:tracking-[0.18em]">
-        STRAFPUNTEN
-      </p>
-      <p
-        className={`mt-0.5 text-center font-pencil leading-[0.95] ${SCORE_TEXT[view.players.length] ?? SCORE_TEXT[4]}`}
-      >
-        {view.players.map((p) => (
-          <ScoreLine key={p.name} name={p.name} score={p.score} />
-        ))}
-      </p>
-      <div className="hidden sm:block">
-        <Tally count={view.round} />
+      <MatPrint limit={view.scoreLimit} />
+      <div className="absolute inset-x-[19%] top-[28%] bottom-[21%] flex flex-col items-center justify-center">
+        <p
+          className={`grid grid-cols-[auto_auto] items-baseline gap-x-1.5 font-pencil leading-[0.95] tabular-nums sm:gap-x-2.5 ${SCORE_TEXT[view.players.length] ?? SCORE_TEXT[4]}`}
+        >
+          {view.players.map((p) => (
+            <ScoreLine key={p.name} name={p.name} score={p.score} />
+          ))}
+        </p>
+        <div className="hidden sm:block">
+          <Tally count={view.round} />
+        </div>
       </div>
-      <p className="font-body text-[8px] text-card-red sm:text-[11px]">
-        tot {view.scoreLimit}
-      </p>
     </div>
   );
 }
@@ -468,13 +601,7 @@ function SeatTags() {
 }
 
 /** Everything that isn't on the table: plain HTML on top of the 3D view. */
-export function Hud({
-  onOpenRules,
-  onOpenCards,
-}: {
-  onOpenRules: () => void;
-  onOpenCards: () => void;
-}) {
+export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
   const view = useGame((s) => s.view);
   const recent = useGame((s) => s.recent);
   const goHome = useGame((s) => s.goHome);
@@ -499,30 +626,27 @@ export function Hud({
           <div className="flex min-w-0 flex-col items-end gap-4">
             <nav
               aria-label="Spel"
-              className="grid animate-drop-in grid-cols-2 gap-2 [animation-delay:80ms] sm:flex sm:justify-end"
+              className="flex animate-drop-in gap-2 [animation-delay:80ms]"
             >
               <button
                 type="button"
-                onClick={onOpenCards}
-                className={`${outlineButton} px-3 sm:px-4`}
+                onClick={goHome}
+                aria-label="Menu"
+                title="Menu"
+                className={`${outlineButton} px-3`}
               >
-                Kaarten
+                <HomeIcon />
               </button>
               <button
                 type="button"
                 onClick={onOpenRules}
-                className={`${outlineButton} px-3 sm:px-4`}
+                aria-label="Spelregels"
+                title="Spelregels"
+                className={`${outlineButton} px-3`}
               >
-                Spelregels
+                <BookIcon />
               </button>
-              <button
-                type="button"
-                onClick={goHome}
-                className={`${outlineButton} px-3 sm:px-4`}
-              >
-                Menu
-              </button>
-              <SoundMenu />
+              <SettingsMenu />
             </nav>
             <BeerMat className="hidden sm:mr-4 sm:flex" />
           </div>

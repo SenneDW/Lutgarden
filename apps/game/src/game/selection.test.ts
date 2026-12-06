@@ -78,3 +78,34 @@ describe("selection", () => {
     expect(isJump(view, ["b"])).toBe(false);
   });
 });
+
+describe("hard mode", () => {
+  it("lets you choose every card, whether it fits or not", () => {
+    const view = viewWith("play");
+    expect([...selectableCards(view, [], true)].sort()).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+    ]);
+    expect([...selectableCards(view, ["d"], true)].sort()).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("offers nothing while someone else is thinking", () => {
+    const view = { ...viewWith("play"), options: { kind: "wait" as const } };
+    expect(selectableCards(view, [], true).size).toBe(0);
+  });
+
+  it("adds cards in the order you click them and takes back later ones", () => {
+    const view = viewWith("jump");
+    let chosen = toggleSelection(view, [], "d", true);
+    chosen = toggleSelection(view, chosen, "a", true);
+    chosen = toggleSelection(view, chosen, "c", true);
+    expect(chosen).toEqual(["d", "a", "c"]);
+    expect(toggleSelection(view, chosen, "a", true)).toEqual(["d"]);
+  });
+});

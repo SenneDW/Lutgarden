@@ -23,8 +23,10 @@ apps/game/         Vite + React + React Three Fiber; deployed on Vercel (Root Di
 ```
 
 - **The engine owns the truth.** `createGame`, `applyAction(state, player, action)`,
-  `legalActions` and `viewFor(state, player)` are pure functions on a plain JSON `GameState`.
+  `turnOptions` and `viewFor(state, player)` are pure functions on a plain JSON `GameState`.
   Shuffling uses a seeded generator stored in the state, so every game can be replayed.
+  Hard mode passes `{ unchecked: true }` to `applyAction`: nothing is checked beforehand, and
+  cards that don't fit become a jump with the first of them.
 - **The UI only draws a view.** `viewFor` hides other players' hands and the draw pile. Card ids
   say nothing about the card, so hidden cards can still be animated. A multiplayer server can
   later run the same engine and send each player their own view.

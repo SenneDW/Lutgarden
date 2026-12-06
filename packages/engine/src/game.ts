@@ -5,6 +5,7 @@ import { jumpPenalty } from "./ranks";
 import { penaltyPoints } from "./score";
 import type {
   Action,
+  ApplyOptions,
   ApplyResult,
   Card,
   CardId,
@@ -260,10 +261,30 @@ function endRound(
   };
 }
 
+/** Puts one card on the discard pile and draws the penalty for it, as a jump. */
+function jumpWith(
+  state: GameState,
+  player: number,
+  cardId: CardId,
+  mistake: boolean,
+): GameState {
+  const card = cardOf(state, cardId);
+  const penalty = jumpPenalty(topCard(state), card);
+  const placed = removeFromHand(state, player, [cardId]);
+  const { state: s, drawn } = drawCards(placed, player, penalty);
+  return finishTurn(s, player, {
+    kind: "jump",
+    cards: [card],
+    drew: drawn,
+    ...(mistake ? { mistake: true } : {}),
+  });
+}
+
 export function applyAction(
   state: GameState,
   player: number,
   action: Action,
+  { unchecked = false }: ApplyOptions = {},
 ): ApplyResult {
   if (!inProgress(state)) return { ok: false, error: "game-over" };
   if (state.current !== player) return { ok: false, error: "not-your-turn" };
@@ -274,11 +295,18 @@ export function applyAction(
   switch (action.type) {
     case "play": {
       const ids = action.cardIds;
-      if (options.kind !== "play") return illegal;
+      const first = ids[0];
+      if (first === undefined) return illegal;
       if (new Set(ids).size !== ids.length) return illegal;
       if (!ids.every((id) => hand.includes(id))) return illegal;
       const cards = ids.map((id) => cardOf(state, id));
-      if (!isValidSequence(topCard(state), cards)) return illegal;
+      const fits =
+        options.kind === "play" && isValidSequence(topCard(state), cards);
+      if (!fits) {
+        if (!unchecked) return illegal;
+        // A mistake is a mistake: the first card goes down as a jump, the rest stay in hand.
+        return { ok: true, state: jumpWith(state, player, first, true) };
+      }
       const s = removeFromHand(state, player, ids);
       return {
         ok: true,
@@ -292,23 +320,19 @@ export function applyAction(
         options.kind === "play" &&
         options.canJump &&
         !options.startCards.includes(action.cardId);
-      if (options.kind !== "jump" && !keepsQueen) return illegal;
-      const card = cardOf(state, action.cardId);
-      const penalty = jumpPenalty(topCard(state), card);
-      const placed = removeFromHand(state, player, [action.cardId]);
-      const { state: s, drawn } = drawCards(placed, player, penalty);
-      return {
-        ok: true,
-        state: finishTurn(s, player, {
-          kind: "jump",
-          cards: [card],
-          drew: drawn,
-        }),
-      };
+      // Nobody stops you from jumping while a card fits, but nobody jumps while opening.
+      const allowed = unchecked
+        ? state.phase === "playing"
+        : options.kind === "jump" || keepsQueen;
+      if (!allowed) return illegal;
+      return { ok: true, state: jumpWith(state, player, action.cardId, false) };
     }
 
     case "pass": {
-      if (options.kind !== "pass") return illegal;
+      const passing = unchecked
+        ? state.phase === "opening"
+        : options.kind === "pass";
+      if (!passing) return illegal;
       const count = state.players.length;
       const passes = state.openingPasses + 1;
       const lastMove: LastMove = {

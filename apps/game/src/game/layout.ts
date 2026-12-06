@@ -175,6 +175,23 @@ export function stackPose(
   };
 }
 
+/** The i-th card from the bottom of the discard pile: face up, a little untidy. */
+export function discardPose(
+  shape: TableShape,
+  card: CardView,
+  index: number,
+): CardPose {
+  return {
+    position: [
+      shape.discardX + jitter(card.id, 1) * 0.08,
+      STACK_BASE + index * STACK_STEP,
+      shape.pileZ + jitter(card.id, 2) * 0.08,
+    ],
+    rotation: [FLAT, 0, jitter(card.id) * 0.3],
+    face: card.face,
+  };
+}
+
 /** Red and black suits take turns, so neighbouring suits are easy to tell apart. */
 const SUIT_ORDER: Record<Suit, number> = {
   hearts: 0,
@@ -183,28 +200,46 @@ const SUIT_ORDER: Record<Suit, number> = {
   spades: 3,
 };
 
-function byHandOrder(a: CardView, b: CardView): number {
-  if (!a.face || !b.face) return 0;
-  return (
-    SUIT_ORDER[a.face.suit] - SUIT_ORDER[b.face.suit] ||
-    a.face.rank - b.face.rank
-  );
+/**
+ * How you sort your hand: by suit ("kleur"), then rank, so straights sit together; or by
+ * rank ("waarde"), then suit, so doubles sit together.
+ */
+export type HandSort = "suit" | "rank";
+
+function bySuit(a: Card, b: Card): number {
+  return SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit] || a.rank - b.rank;
+}
+
+function byRank(a: Card, b: Card): number {
+  return a.rank - b.rank || SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit];
 }
 
 /**
- * A player's hand in the order it lies on the table. Your own hand is sorted by suit, then
- * rank, so straights and doubles are easy to spot.
+ * A player's hand in the order it lies on the table. Your own hand is sorted the way you
+ * chose; the grandmothers' cards lie as they got them.
  */
-export function handOrder(view: GameView, player: number): CardView[] {
+export function handOrder(
+  view: GameView,
+  player: number,
+  sort: HandSort = "suit",
+): CardView[] {
   const hand = view.players[player]?.hand ?? [];
-  return player === view.me ? [...hand].sort(byHandOrder) : [...hand];
+  if (player !== view.me) return [...hand];
+  const compare = sort === "rank" ? byRank : bySuit;
+  return [...hand].sort((a, b) =>
+    a.face && b.face ? compare(a.face, b.face) : 0,
+  );
 }
 
 function fanSpacing(count: number, maxWidth: number, maxStep: number) {
   return count > 1 ? Math.min(maxStep, maxWidth / (count - 1)) : 0;
 }
 
-export function layout(view: GameView, narrow = false): Map<CardId, CardPose> {
+export function layout(
+  view: GameView,
+  narrow = false,
+  sort: HandSort = "suit",
+): Map<CardId, CardPose> {
   const shape = tableShape(narrow);
   const poses = new Map<CardId, CardPose>();
 
@@ -213,23 +248,16 @@ export function layout(view: GameView, narrow = false): Map<CardId, CardPose> {
   });
 
   view.discardPile.forEach((card, i) => {
-    poses.set(card.id, {
-      position: [
-        shape.discardX + jitter(card.id, 1) * 0.08,
-        STACK_BASE + i * STACK_STEP,
-        shape.pileZ + jitter(card.id, 2) * 0.08,
-      ],
-      rotation: [FLAT, 0, jitter(card.id) * 0.3],
-      face: card.face,
-    });
+    poses.set(card.id, discardPose(shape, card, i));
   });
 
-  const mine = handOrder(view, view.me);
+  const mine = handOrder(view, view.me, sort);
   const step = fanSpacing(mine.length, shape.myHandWidth, shape.myHandStep);
   mine.forEach((card, i) => {
     const offset = i - (mine.length - 1) / 2;
-    // Each card sits a little closer to you than the one on its left, so every top-left
-    // corner (rank and suit) stays visible.
+    // As in a real hand, each card lies on top of the one on its left (a little closer to
+    // you), so every top-left corner (rank and suit) stays visible. A card that lifts slides
+    // up in its own plane (see Card3D), so it never comes in front of its neighbour.
     poses.set(card.id, {
       position: [offset * step, 0.5 + i * 0.004, shape.myHandZ + i * 0.02],
       rotation: [FLAT + HAND_TILT, 0, -offset * 0.045],

@@ -1,12 +1,14 @@
 import { chooseAction, viewFor } from "@lutgarden/engine";
 import { useEffect } from "react";
 import { useMotion } from "./motion";
+import { useSettings } from "./settings";
 import { ME, useGame } from "./store";
+import { thinkingTime } from "./thinking";
 
-/** Time the computer "thinks" once the cards are still, so you can follow what happens. */
-const BOT_DELAY_MS = 900;
-
-/** Lets the computer play whenever it's not your turn, unless the game is paused. */
+/**
+ * Lets the computer play whenever it's not your turn, unless the game is paused. Once the cards
+ * are still, the grandmother thinks for a moment (see `thinkingTime`) before she moves.
+ */
 export function useBotTurns({ paused = false } = {}): void {
   const state = useGame((s) => s.state);
   const dispatch = useGame((s) => s.dispatch);
@@ -16,12 +18,14 @@ export function useBotTurns({ paused = false } = {}): void {
     const inProgress = state.phase === "opening" || state.phase === "playing";
     if (paused || dealing || !inProgress || state.current === ME) return;
     const player = state.current;
-    const wait = Math.max(0, useMotion.getState().settledAt - Date.now());
+    const action = chooseAction(viewFor(state, player));
+    if (!action) return;
+    const settle = Math.max(0, useMotion.getState().settledAt - Date.now());
+    const think = thinkingTime(action, useSettings.getState().thinking);
     const timer = setTimeout(() => {
       if (useMotion.getState().dealing) return;
-      const action = chooseAction(viewFor(state, player));
-      if (action) dispatch(player, action);
-    }, wait + BOT_DELAY_MS);
+      dispatch(player, action);
+    }, settle + think);
     return () => clearTimeout(timer);
   }, [state, dispatch, paused, dealing]);
 }

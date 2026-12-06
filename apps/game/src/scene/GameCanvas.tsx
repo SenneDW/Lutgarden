@@ -29,6 +29,7 @@ import {
 } from "../game/layout";
 import { useMotion } from "../game/motion";
 import { selectableCards } from "../game/selection";
+import { useSettings } from "../game/settings";
 import { ME, useGame } from "../game/store";
 import { Card3D } from "./Card3D";
 import { roundedFace, roundedSlab } from "./cardGeometry";
@@ -247,6 +248,8 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
   const selected = useGame((s) => s.selected);
   const toggleCard = useGame((s) => s.toggleCard);
   const playSelection = useGame((s) => s.playSelection);
+  const hard = useSettings((s) => s.level === "hard");
+  const handSort = useSettings((s) => s.handSort);
   const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
   const reducedMotion = useReducedMotion();
   const shapeRef = useRef(shape);
@@ -327,6 +330,14 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
     return () => clearTimeout(timer);
   }, [stage, reducedMotion]);
 
+  // A reshuffled draw pile is riffled with the sound of a real shuffle.
+  useEffect(() => {
+    const at = stage.moves.shuffleAt;
+    if (stage.mode === "play" && at !== undefined && !reducedMotion) {
+      playEffect("shuffle", Math.max(0, at - 150));
+    }
+  }, [stage, reducedMotion]);
+
   useLayoutEffect(() => {
     const busy =
       stage.moves === STILL || reducedMotion ? 0 : duration(stage.moves);
@@ -338,16 +349,22 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
 
   const onDeck = stage.mode === "home" || stage.mode === "gather";
   const poses = useMemo(
-    () => (onDeck ? deckLayout(stage.view, shape) : layout(stage.view, narrow)),
-    [onDeck, stage.view, shape, narrow],
+    () =>
+      onDeck
+        ? deckLayout(stage.view, shape)
+        : layout(stage.view, narrow, handSort),
+    [onDeck, stage.view, shape, narrow, handSort],
   );
   const playing = stage.mode === "play";
   const selectable = useMemo(
-    () => (playing ? selectableCards(view, selected) : new Set<CardId>()),
-    [playing, view, selected],
+    () => (playing ? selectableCards(view, selected, hard) : new Set<CardId>()),
+    [playing, view, selected, hard],
   );
+  // Standard mode lifts the cards that fit and greys out the rest; hard mode shows neither.
   const choosing =
-    playing && (view.options.kind === "play" || view.options.kind === "jump");
+    !hard &&
+    playing &&
+    (view.options.kind === "play" || view.options.kind === "jump");
   const myHand = new Set(view.players[ME]?.hand.map((c) => c.id));
   const topOfDiscardPile = view.discardPile.at(-1)?.id;
 
@@ -368,9 +385,10 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
             pose={pose}
             initial={stage.moves.initial.get(id)}
             delay={stage.moves.delays.get(id) ?? 0}
+            path={stage.moves.paths.get(id)}
             onSelect={onSelect}
             picked={picked}
-            raised={!picked && selectable.has(id)}
+            raised={!hard && !picked && selectable.has(id)}
             dimmed={
               choosing && myHand.has(id) && !picked && !selectable.has(id)
             }

@@ -3,6 +3,7 @@ import {
   chooseAction,
   createGame,
   type GameState,
+  jumpPenalty,
   viewFor,
 } from "@lutgarden/engine";
 import { describe, expect, it } from "vitest";
@@ -113,5 +114,79 @@ describe("turn", () => {
     const delays = drawn.map((id) => moves.delays.get(id) ?? -1);
     expect(delays[0]).toBeGreaterThan(moves.delays.get(jumpCard) ?? 0);
     expect(delays).toEqual([...delays].sort((x, y) => x - y));
+  });
+});
+
+/**
+ * A jump with an expensive penalty while one card is left on the draw pile, so the discard
+ * pile has to be reshuffled halfway through the drawing.
+ */
+function reshuffleTurn(): [GameState, GameState] {
+  const [, state] = playUntil((s) => {
+    const action = chooseAction(viewFor(s, s.current));
+    const top = s.cards[s.discardPile.at(-1) ?? ""];
+    const card = action?.type === "jump" ? s.cards[action.cardId] : undefined;
+    return !!top && !!card && jumpPenalty(top, card) >= 2;
+  });
+  const before: GameState = {
+    ...state,
+    drawPile: state.drawPile.slice(0, 1),
+    discardPile: [...state.drawPile.slice(1), ...state.discardPile],
+  };
+  const action = chooseAction(viewFor(before, before.current));
+  if (!action) throw new Error("No jump");
+  const result = applyAction(before, before.current, action);
+  if (!result.ok) throw new Error(result.error);
+  return [before, result.state];
+}
+
+describe("turn with a reshuffle", () => {
+  const [before, after] = reshuffleTurn();
+  const moves = turn(viewFor(before, 0), viewFor(after, 0), shape);
+  const lastOld = before.drawPile[0] ?? "";
+  const fresh = after.drawPile;
+  const drawnNew = after.players
+    .flatMap((p) => p.hand)
+    .filter((id) => !(id in before.cards));
+
+  it("draws the last card of the old draw pile before the reshuffle", () => {
+    const first = Math.min(
+      ...fresh.map((id) => moves.paths.get(id)?.[0]?.at ?? -1),
+    );
+    expect(moves.delays.get(lastOld)).toBeLessThan(first);
+  });
+
+  it("starts the new cards face up where the old discard pile lay", () => {
+    for (const id of fresh) {
+      const start = moves.initial.get(id);
+      expect(start?.face).not.toBeNull();
+      expect(start?.position[0]).toBeCloseTo(shape.discardX, 0);
+    }
+  });
+
+  it("picks the pile up, cuts it, then riffles it onto the draw pile", () => {
+    expect(moves.shuffleAt).toBeDefined();
+    for (const id of fresh) {
+      const [pickUp, cut] = moves.paths.get(id) ?? [];
+      expect(pickUp?.pose.position[0]).toBe(shape.drawX);
+      expect(pickUp?.pose.face).toBeNull();
+      expect(cut?.at).toBeGreaterThan(pickUp?.at ?? Infinity);
+      expect(cut?.pose.position[0]).not.toBe(shape.drawX);
+      expect(moves.delays.get(id)).toBeGreaterThanOrEqual(
+        moves.shuffleAt ?? Infinity,
+      );
+    }
+    // Riffled from the bottom up.
+    const landed = fresh.map((id) => moves.delays.get(id) ?? -1);
+    expect(landed).toEqual([...landed].sort((x, y) => x - y));
+  });
+
+  it("draws the reshuffled cards only once the riffle is done", () => {
+    expect(drawnNew.length).toBeGreaterThan(0);
+    const riffled = Math.max(...fresh.map((id) => moves.delays.get(id) ?? 0));
+    for (const id of drawnNew) {
+      expect(moves.paths.get(id)).toHaveLength(3);
+      expect(moves.delays.get(id)).toBeGreaterThan(riffled);
+    }
   });
 });

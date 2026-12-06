@@ -12,7 +12,6 @@ type Dialog = "rules" | "cards" | null;
 
 function Game() {
   const screen = useGame((s) => s.screen);
-  const view = useGame((s) => s.view);
   const [dialog, setDialog] = useState<Dialog>(null);
   const home = screen === "home";
   const close = () => setDialog(null);
@@ -28,21 +27,14 @@ function Game() {
           onOpenCards={() => setDialog("cards")}
         />
       ) : (
-        <Hud
-          onOpenRules={() => setDialog("rules")}
-          onOpenCards={() => setDialog("cards")}
-        />
+        <Hud onOpenRules={() => setDialog("rules")} />
       )}
       <RulesDialog
         open={dialog === "rules"}
         onClose={close}
         backLabel={home ? "Terug naar het menu" : undefined}
       />
-      <CardsDialog
-        open={dialog === "cards"}
-        onClose={close}
-        view={home ? null : view}
-      />
+      <CardsDialog open={dialog === "cards"} onClose={close} view={null} />
     </main>
   );
 }

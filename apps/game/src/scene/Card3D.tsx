@@ -1,8 +1,9 @@
+import type { Card } from "@lutgarden/engine";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Euler, type Group, Quaternion, Vector3 } from "three";
 import { playCardMove } from "../audio/effects";
-import { FLIGHT_MS } from "../game/choreography";
+import { FLIGHT_MS, type Waypoint } from "../game/choreography";
 import { CARD_THICKNESS, type CardPose, type Vec3 } from "../game/layout";
 import { bodyGeometry, faceGeometry } from "./cardGeometry";
 import { backTexture, faceTexture } from "./cardTextures";
@@ -14,6 +15,8 @@ interface Card3DProps {
   initial?: CardPose;
   /** Milliseconds the card waits before it moves to a new pose. */
   delay?: number;
+  /** Stops on the way to the new pose, e.g. while the deck is shuffled. */
+  path?: readonly Waypoint[];
   /** Set when the card can be clicked right now. */
   onSelect?: () => void;
   /** Greyed out: in your hand but not playable this turn. */
@@ -37,17 +40,30 @@ interface Flight {
   arc: number;
 }
 
-const HOVER_LIFT = 0.22;
-const RAISE = 0.07;
-const PICK_LIFT = 0.32;
-const PICK_FORWARD = 0.55;
+/**
+ * How far a hand card slides up in its own plane: under the pointer, when it fits (standard
+ * mode), and when it is chosen. Sliding in its plane keeps it behind the card on its right,
+ * as a card pulled up out of a real hand.
+ */
+const HOVER_LIFT = 0.2;
+const RAISE = 0.09;
+const PICK_LIFT = 0.42;
 const MIN_FLIGHT_MS = 240;
 /** A card turning over rises at least this far, so it never cuts through the table. */
 const FLIP_ARC = 0.75;
 /** How fast the hover and pick lift follow the pointer (per second). */
 const LIFT_RATE = 14;
 
+/** Two faces that show the same card (or both nothing). */
+function sameFace(a: Card | null, b: Card | null): boolean {
+  return (
+    a === b ||
+    (a !== null && b !== null && a.suit === b.suit && a.rank === b.rank)
+  );
+}
+
 const euler = new Euler();
+const scratch = new Vector3();
 function quaternionOf(rotation: Vec3): Quaternion {
   return new Quaternion().setFromEuler(euler.set(...rotation));
 }
@@ -60,6 +76,7 @@ export function Card3D({
   pose,
   initial,
   delay = 0,
+  path,
   onSelect,
   dimmed,
   raised,
@@ -73,7 +90,16 @@ export function Card3D({
 
   // Where the card is on its way (without the hover lift), the trip it's on, and the lift.
   const base = useRef<{ pos: Vector3; quat: Quaternion } | null>(null);
-  const flight = useRef<Flight | null>(null);
+  /** The trips still to make, in order: the stops on the way, then the pose itself. */
+  const flights = useRef<Flight[]>([]);
+  // A card that appears face up as another card (a reshuffled card, still showing the face it
+  // had on the discard pile) keeps that face until its first trip has turned it over.
+  const [startFace, setStartFace] = useState<Card | null | undefined>(() =>
+    initial?.face && !sameFace(initial.face, pose.face)
+      ? initial.face
+      : undefined,
+  );
+  const startFaceShown = useRef(startFace !== undefined);
   const lift = useRef(new Vector3());
   const liftTarget = useRef(new Vector3());
 
@@ -87,11 +113,11 @@ export function Card3D({
 
   const hoverLift = interactive && hovered ? HOVER_LIFT : raised ? RAISE : 0;
   const up = picked ? PICK_LIFT + hoverLift * 0.3 : hoverLift;
-  const forward = picked ? PICK_FORWARD : up * 0.5;
   useLayoutEffect(() => {
-    liftTarget.current.set(0, up, -forward);
+    // In the card's own frame: up along its face.
+    liftTarget.current.set(0, up, 0);
     invalidate();
-  }, [up, forward, invalidate]);
+  }, [up, invalidate]);
 
   const [px, py, pz] = pose.position;
   const [rx, ry, rz] = pose.rotation;
@@ -120,38 +146,65 @@ export function Card3D({
     }
 
     const from = base.current;
-    const distance = from.pos.distanceTo(toPos);
-    const angle = from.quat.angleTo(toQuat);
-    if (distance < 1e-4 && angle < 1e-4) {
-      flight.current = null;
-      return;
-    }
-    // Only real trips make a sound: not the hand shuffling up a little after a play.
-    const flip = angle > 1.6;
-    const heard = distance > 0.6 || flip;
+    const stops = [
+      ...(path ?? []).map((w) => ({
+        pos: new Vector3(...w.pose.position),
+        quat: quaternionOf(w.pose.rotation),
+        at: w.at,
+        ms: w.ms,
+        arc: w.arc,
+      })),
+      { pos: toPos, quat: toQuat, at: delay, ms: undefined, arc: undefined },
+    ];
     if (reducedMotion) {
+      const moved =
+        from.pos.distanceTo(toPos) > 0.6 || from.quat.angleTo(toQuat) > 1.6;
       from.pos.copy(toPos);
       from.quat.copy(toQuat);
-      flight.current = null;
-      if (heard) playCardMove(0, 0);
+      flights.current = [];
+      if (moved) playCardMove(0, 0);
+      if (startFaceShown.current) {
+        startFaceShown.current = false;
+        setStartFace(undefined);
+      }
       invalidate();
       return;
     }
-    const travelArc = distance > 0.6 ? Math.min(0.5, 0.1 + distance * 0.07) : 0;
-    const duration = Math.min(
-      FLIGHT_MS,
-      MIN_FLIGHT_MS + distance * 75 + angle * 45,
-    );
-    flight.current = {
-      fromPos: from.pos.clone(),
-      fromQuat: from.quat.clone(),
-      toPos,
-      toQuat,
-      start: performance.now() + delay,
-      duration,
-      arc: Math.max(travelArc, flip ? FLIP_ARC : 0),
-    };
-    if (heard) playCardMove(delay, duration);
+
+    const now = performance.now();
+    const queue: Flight[] = [];
+    let fromPos = from.pos.clone();
+    let fromQuat = from.quat.clone();
+    let free = now;
+    for (const stop of stops) {
+      const distance = fromPos.distanceTo(stop.pos);
+      const angle = fromQuat.angleTo(stop.quat);
+      if (distance < 1e-4 && angle < 1e-4) continue;
+      // Only real trips make a sound: not the hand shuffling up a little after a play.
+      const flip = angle > 1.6;
+      const heard = distance > 0.6 || flip;
+      const travelArc =
+        distance > 0.6 ? Math.min(0.5, 0.1 + distance * 0.07) : 0;
+      const duration =
+        stop.ms ??
+        Math.min(FLIGHT_MS, MIN_FLIGHT_MS + distance * 75 + angle * 45);
+      // A trip never starts before the one before it has ended.
+      const start = Math.max(now + stop.at, free);
+      queue.push({
+        fromPos,
+        fromQuat,
+        toPos: stop.pos,
+        toQuat: stop.quat,
+        start,
+        duration,
+        arc: stop.arc ?? Math.max(travelArc, flip ? FLIP_ARC : 0),
+      });
+      if (heard) playCardMove(start - now, duration);
+      fromPos = stop.pos;
+      fromQuat = stop.quat;
+      free = start + duration;
+    }
+    flights.current = queue;
     invalidate();
   }, [px, py, pz, rx, ry, rz]);
 
@@ -161,19 +214,28 @@ export function Card3D({
     if (!g || !b) return;
     let moving = false;
 
-    const f = flight.current;
+    const queue = flights.current;
+    const now = performance.now();
+    // Finished trips: the card is where they ended; the next one may start.
+    while (queue.length > 0) {
+      const done = queue[0] as Flight;
+      if (now < done.start + done.duration) break;
+      b.pos.copy(done.toPos);
+      b.quat.copy(done.toQuat);
+      queue.shift();
+      if (startFaceShown.current) {
+        startFaceShown.current = false;
+        setStartFace(undefined);
+      }
+    }
+    const f = queue[0];
     if (f) {
-      const now = performance.now();
-      if (now < f.start) {
-        moving = true;
-      } else {
-        const t = Math.min(1, (now - f.start) / f.duration);
-        const e = easeInOut(t);
+      moving = true;
+      if (now >= f.start) {
+        const e = easeInOut((now - f.start) / f.duration);
         b.pos.lerpVectors(f.fromPos, f.toPos, e);
         b.pos.y += f.arc * Math.sin(Math.PI * e);
         b.quat.slerpQuaternions(f.fromQuat, f.toQuat, e);
-        if (t < 1) moving = true;
-        else flight.current = null;
       }
     }
 
@@ -185,7 +247,7 @@ export function Card3D({
       moving = true;
     }
 
-    g.position.copy(b.pos).add(l);
+    g.position.copy(b.pos).add(scratch.copy(l).applyQuaternion(b.quat));
     g.quaternion.copy(b.quat);
     if (moving) state.invalidate();
   });
@@ -208,7 +270,8 @@ export function Card3D({
       }
     : {};
 
-  const front = pose.face ? faceTexture(pose.face) : backTexture();
+  const face = startFace !== undefined ? startFace : pose.face;
+  const front = face ? faceTexture(face) : backTexture();
   const tint = dimmed ? "#bcb2a0" : "#ffffff";
 
   return (

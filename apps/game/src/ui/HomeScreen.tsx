@@ -8,7 +8,7 @@ import {
 } from "../game/opponents";
 import { opponentsOf, useGame } from "../game/store";
 import { useReducedMotion } from "../scene/useReducedMotion";
-import { SoundMenu } from "./SoundMenu";
+import { SettingsMenu } from "./SettingsMenu";
 import { chalkboard, outlineButton, primaryButton } from "./styles";
 
 /** How long the chalkboard takes to come off its nail before the game starts. */
@@ -250,18 +250,10 @@ export function HomeScreen({
         </div>
       </section>
       <p className="absolute right-0 bottom-3 left-0 animate-fade-in text-center text-xs text-cream/60 [animation-delay:600ms]">
-        Je spel wordt bewaard in deze browser. ·{" "}
-        <a
-          href="https://github.com/SenneDW/Lutgarden"
-          target="_blank"
-          rel="noreferrer"
-          className="pointer-events-auto underline underline-offset-2 hover:text-cream"
-        >
-          Broncode
-        </a>
+        Je spel wordt bewaard in deze browser.
       </p>
       <div className="absolute top-3 right-3 animate-fade-in sm:top-6 sm:right-6">
-        <SoundMenu />
+        <SettingsMenu />
       </div>
     </div>
   );
