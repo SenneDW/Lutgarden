@@ -9,7 +9,9 @@ import type { Card, CardId } from "./types";
  *   up to two ranks up or down in the same suit. Ranks wrap (K → A → 2).
  * - Every next card follows the card before it, either as a double (same rank) or as a
  *   straight step (same suit, one or two ranks on). A straight keeps one direction.
- * - A black queen is a joker: it stands in for whichever card would fit at that spot.
+ * - A black queen is a joker: it stands in for whichever card of its own suit would fit at
+ *   that spot. The queen of spades is any spade, the queen of clubs any club; neither can
+ *   stand in for a red card.
  */
 
 /** Where a sequence stands after a card: the card it counts as and the straight's direction. */
@@ -47,9 +49,15 @@ function follows(from: Position, card: Card): Position | null {
   return { card, direction };
 }
 
+/** The cards a card can count as: a joker stands in for any card of its own suit. */
+function standIns(card: Card): readonly Card[] {
+  if (!isJoker(card)) return [card];
+  return EVERY_CARD.filter((c) => c.suit === card.suit);
+}
+
 /** Every position a sequence can be in after adding `card`; empty when it can't be added. */
 function advance(top: Card, from: Position[] | null, card: Card): Position[] {
-  const options = isJoker(card) ? EVERY_CARD : [card];
+  const options = standIns(card);
   const result = new Map<string, Position>();
   for (const option of options) {
     if (from === null) {

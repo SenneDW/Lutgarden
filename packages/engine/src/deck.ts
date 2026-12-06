@@ -5,7 +5,7 @@ export function standardDeck(): Card[] {
   return SUITS.flatMap((suit) => RANKS.map((rank) => ({ suit, rank })));
 }
 
-/** Black queens (♠ and ♣) are jokers. */
+/** Black queens (♠ and ♣) are jokers, each for a card of its own suit. */
 export function isJoker(card: Card): boolean {
   return card.rank === QUEEN && !isRed(card.suit);
 }

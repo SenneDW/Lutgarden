@@ -19,7 +19,7 @@ export function loadGame(): GameState | null {
     const raw = localStorage.getItem(KEY);
     if (!raw) return null;
     const state = JSON.parse(raw) as Partial<GameState>;
-    if (state.version !== 3 || !Array.isArray(state.players)) return null;
+    if (state.version !== 4 || !Array.isArray(state.players)) return null;
     return state as GameState;
   } catch {
     return null;

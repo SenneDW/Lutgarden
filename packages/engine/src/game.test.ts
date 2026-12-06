@@ -4,6 +4,7 @@ import {
   applyAction,
   createGame,
   HAND_SIZE,
+  SCORE_LIMIT,
   standardDeck,
   startNextRound,
   turnOptions,
@@ -165,18 +166,24 @@ describe("opening", () => {
     expect(handOf(next, 0)).toEqual(cards("9s Kd"));
   });
 
-  it("makes the starter jump when nobody could open", () => {
+  it("deals the round again when nobody could open", () => {
     const state = rigged({
       hands: ["9s Kd", "10c Jc"],
       discard: "4h",
       draw: "2c 3c 4c",
       phase: "opening",
+      round: 2,
     });
     let next = act(state, 0, { type: "pass" });
     next = act(next, 1, { type: "pass" });
-    expect(next.phase).toBe("playing");
-    expect(next.current).toBe(0);
-    expect(turnOptions(next, 0)).toEqual({ kind: "jump" });
+    expect(next.phase).toBe("opening");
+    expect(next.round).toBe(2);
+    expect(next.dealer).toBe(state.dealer);
+    expect(next.current).toBe(state.starter);
+    expect(next.openingPasses).toBe(0);
+    expect(next.players.every((p) => p.hand.length === HAND_SIZE)).toBe(true);
+    expect(allCardIds(next)).toHaveLength(52);
+    expect(next.lastMove).toMatchObject({ player: 1, kind: "redeal" });
   });
 
   it("refuses a pass once the opening is over", () => {
@@ -340,17 +347,33 @@ describe("end of a round", () => {
     expect(startNextRound(state)).toBe(state);
   });
 
-  it("ends the match after the last round", () => {
+  it("plays on while every player stays under 100 points", () => {
     const state = rigged({
-      hands: ["5c", "2c"],
+      hands: ["5c", "7h 3s 2s As"],
       discard: "4h",
-      round: 5,
-      roundsToPlay: 5,
+      round: 6,
+      scores: [40, 71],
     });
     const next = act(state, 0, {
       type: "play",
       cardIds: idsOf(state, 0, "5c"),
     });
+    expect(next.scores).toEqual([40, 99]);
+    expect(next.phase).toBe("round-over");
+  });
+
+  it("ends the match once a player reaches 100 points", () => {
+    const state = rigged({
+      hands: ["5c", "7h 3s 2s As"],
+      discard: "4h",
+      round: 6,
+      scores: [40, 72],
+    });
+    const next = act(state, 0, {
+      type: "play",
+      cardIds: idsOf(state, 0, "5c"),
+    });
+    expect(next.scores).toEqual([40, 100]);
     expect(next.phase).toBe("match-over");
     expect(startNextRound(next)).toBe(next);
   });
@@ -385,8 +408,8 @@ describe("viewFor", () => {
 
 describe("full matches between two computer players", () => {
   it("always ends, with only legal moves and all 52 cards kept", () => {
-    for (let seed = 1; seed <= 25; seed++) {
-      let state = createGame({ seed, playerNames: names, roundsToPlay: 3 });
+    for (let seed = 1; seed <= 20; seed++) {
+      let state = createGame({ seed, playerNames: names });
       let steps = 0;
       while (state.phase !== "match-over") {
         if (state.phase === "round-over") {
@@ -401,10 +424,9 @@ describe("full matches between two computer players", () => {
         expect(all).toHaveLength(52);
         expect(new Set(all).size).toBe(52);
         steps++;
-        expect(steps).toBeLessThan(3000);
+        expect(steps).toBeLessThan(20_000);
       }
-      expect(state.round).toBe(3);
-      expect(state.scores.some((s) => s > 0)).toBe(true);
+      expect(state.scores.some((s) => s >= SCORE_LIMIT)).toBe(true);
     }
   });
 });

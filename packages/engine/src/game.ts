@@ -22,24 +22,26 @@ export const DEAL_ROUNDS = [2, 3, 2] as const;
 export const HAND_SIZE = DEAL_ROUNDS.reduce((a, b) => a + b, 0);
 /** Every red queen makes the next player draw this many cards. */
 export const RED_QUEEN_DRAW = 2;
+/** The match ends after the round in which a player reaches this many penalty points. */
+export const SCORE_LIMIT = 100;
 
 export interface NewGameOptions {
   seed: number;
   playerNames: string[];
-  roundsToPlay?: number;
+  scoreLimit?: number;
 }
 
 export function createGame({
   seed,
   playerNames,
-  roundsToPlay = 5,
+  scoreLimit = SCORE_LIMIT,
 }: NewGameOptions): GameState {
   const count = playerNames.length;
   if (count < 2) throw new Error("A game needs 2 players or more");
   if (count * HAND_SIZE + 1 > 52) throw new Error("Too many players");
 
   const empty: GameState = {
-    version: 3,
+    version: 4,
     cards: {},
     players: playerNames.map((name) => ({ name, hand: [] })),
     drawPile: [],
@@ -50,7 +52,7 @@ export function createGame({
     starter: 0,
     openingPasses: 0,
     round: 0,
-    roundsToPlay,
+    scoreLimit,
     scores: playerNames.map(() => 0),
     lastRound: null,
     lastMove: null,
@@ -237,10 +239,12 @@ function endRound(
   const points = state.players.map((p) =>
     penaltyPoints(p.hand.map((id) => cardOf(state, id))),
   );
+  const scores = state.scores.map((total, i) => total + (points[i] ?? 0));
+  const limitReached = scores.some((total) => total >= state.scoreLimit);
   return {
     ...state,
-    phase: state.round >= state.roundsToPlay ? "match-over" : "round-over",
-    scores: state.scores.map((total, i) => total + (points[i] ?? 0)),
+    phase: limitReached ? "match-over" : "round-over",
+    scores,
     lastRound: { winner, points },
     lastMove,
     turn: state.turn + 1,
@@ -301,17 +305,15 @@ export function applyAction(
         drew: 0,
         forced: null,
       };
-      // Nobody could open: the starter opens by jumping.
+      // Nobody could open: the same dealer deals the round again.
       if (passes >= count) {
+        const redealt = deal(state, state.dealer, state.round);
         return {
           ok: true,
           state: {
-            ...state,
-            phase: "playing",
-            openingPasses: 0,
-            current: state.starter,
+            ...redealt,
             turn: state.turn + 1,
-            lastMove,
+            lastMove: { ...lastMove, kind: "redeal" },
           },
         };
       }
@@ -351,7 +353,7 @@ export function viewFor(state: GameState, me: number): GameView {
     current: state.current,
     dealer: state.dealer,
     round: state.round,
-    roundsToPlay: state.roundsToPlay,
+    scoreLimit: state.scoreLimit,
     lastRound: state.lastRound,
     lastMove: state.lastMove,
     turn: state.turn,

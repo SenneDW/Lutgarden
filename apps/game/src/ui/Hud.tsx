@@ -28,7 +28,9 @@ function lastMoveText(move: LastMove): ReactNode {
   const mine = move.player === ME;
   const who = mine ? "Je" : nameOf(move.player);
   let text: ReactNode;
-  if (move.kind === "pass") {
+  if (move.kind === "redeal") {
+    text = "Niemand kon openen, dus de kaarten zijn opnieuw gedeeld.";
+  } else if (move.kind === "pass") {
     text = `${who} kon niet openen.`;
   } else if (move.kind === "play") {
     text = (
@@ -170,6 +172,15 @@ function RoundSummary() {
       verdict = `${nameOf(winner)} wint met ${best} strafpunten tegen ${other(winner)}.`;
     }
   }
+  const limit = view.scoreLimit;
+  const over = totals.flatMap((t, i) => (t >= limit ? [i] : []));
+  let limitLine = `Het spel gaat door tot iemand ${limit} strafpunten heeft.`;
+  if (over.length > 1) {
+    limitLine = `Jullie hebben allebei ${limit} strafpunten of meer, dus het spel stopt.`;
+  } else if (over.length === 1) {
+    const who = over[0] === ME ? "Jij hebt" : `${nameOf(over[0] ?? 0)} heeft`;
+    limitLine = `${who} ${limit} strafpunten of meer, dus het spel stopt.`;
+  }
 
   return (
     <section
@@ -177,14 +188,12 @@ function RoundSummary() {
       className="pointer-events-auto w-full max-w-sm rounded-2xl bg-paper p-4 text-ink shadow-xl ring-1 ring-black/10"
     >
       <h2 className="font-serif text-lg font-semibold tracking-tight text-wine">
-        {matchOver
-          ? "Het spel is voorbij"
-          : `Ronde ${view.round} van ${view.roundsToPlay} is voorbij`}
+        {matchOver ? "Het spel is voorbij" : `Ronde ${view.round} is voorbij`}
       </h2>
       <p className="mt-1 text-sm text-pretty">
         {result.winner === ME ? "Jij hebt" : `${nameOf(result.winner)} heeft`}{" "}
         als eerste geen kaarten meer. De kaarten die nog in je hand zitten,
-        tellen als strafpunten.
+        tellen als strafpunten. {limitLine}
       </p>
       <table className="mt-3 w-full text-sm tabular-nums">
         <thead>
@@ -246,13 +255,14 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
         </div>
         <div className="text-xs text-cream/75">
           <p>
-            Ronde {view.round} van {view.roundsToPlay}
+            Ronde {view.round}
             {!roundDone &&
               ` · ${nameOf(opponent)} heeft nog ${cardsWord(opponentCards)}`}
           </p>
           <p className="tabular-nums">
             Strafpunten:{" "}
-            {view.players.map((p) => `${p.name} ${p.score}`).join(" · ")}
+            {view.players.map((p) => `${p.name} ${p.score}`).join(" · ")} · het
+            spel stopt bij {view.scoreLimit}
           </p>
         </div>
         {view.lastMove && !roundDone && (

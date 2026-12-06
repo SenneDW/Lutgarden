@@ -33,7 +33,8 @@ describe("canOpen", () => {
     expect(canOpen(card("Ad"), card("Qd"))).toBe(true);
   });
 
-  it("lets a black queen (joker) open on anything", () => {
+  it("lets a black queen (joker) open as a card of its own suit", () => {
+    // On 7♣ the queen of spades counts as 6♠ or 8♠.
     expect(canOpen(card("7c"), card("Qs"))).toBe(true);
     expect(canOpen(card("2h"), card("Qc"))).toBe(true);
   });
@@ -85,11 +86,21 @@ describe("isValidSequence", () => {
     expect(valid("7c", "8d 7d 6d")).toBe(true);
   });
 
-  it("lets a joker stand in for a missing card", () => {
-    expect(valid("7c", "Qs 9c")).toBe(true);
-    expect(valid("6c", "7c Qs 9c")).toBe(true);
-    expect(valid("4h", "5c Qc 5d")).toBe(true);
+  it("lets a joker stand in for a missing card of its own suit", () => {
+    expect(valid("7c", "Qc 9c")).toBe(true);
+    expect(valid("6c", "7c Qc 9c")).toBe(true);
+    expect(valid("4h", "5c Qs 5d")).toBe(true);
     expect(valid("7c", "Qs Qc")).toBe(true);
+  });
+
+  it("doesn't let a joker stand in for another suit", () => {
+    expect(valid("7c", "Qs 9c")).toBe(false);
+    expect(valid("6c", "7c Qs 9c")).toBe(false);
+  });
+
+  it("never lets a joker into a red straight", () => {
+    expect(valid("6h", "7h Qs 9h")).toBe(false);
+    expect(valid("6d", "7d Qc 9d")).toBe(false);
   });
 
   it("refuses a joker that can't fit anywhere in the move", () => {

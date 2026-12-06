@@ -7,6 +7,7 @@ export {
   HAND_SIZE,
   type NewGameOptions,
   RED_QUEEN_DRAW,
+  SCORE_LIMIT,
   standardDeck,
   startNextRound,
   turnOptions,

@@ -34,7 +34,8 @@ interface RiggedOptions {
   phase?: Phase;
   current?: number;
   round?: number;
-  roundsToPlay?: number;
+  scores?: number[];
+  scoreLimit?: number;
 }
 
 /** A game state with chosen cards, for testing one rule at a time. */
@@ -45,7 +46,8 @@ export function rigged({
   phase = "playing",
   current = 0,
   round = 1,
-  roundsToPlay = 5,
+  scores,
+  scoreLimit = 100,
 }: RiggedOptions): GameState {
   const all: Record<string, Card> = {};
   let n = 0;
@@ -59,7 +61,7 @@ export function rigged({
     hand: cards(hand).map(add),
   }));
   return {
-    version: 3,
+    version: 4,
     cards: all,
     players,
     discardPile: cards(discard).map(add),
@@ -70,8 +72,8 @@ export function rigged({
     starter: 0,
     openingPasses: 0,
     round,
-    roundsToPlay,
-    scores: hands.map(() => 0),
+    scoreLimit,
+    scores: scores ?? hands.map(() => 0),
     lastRound: null,
     lastMove: null,
     turn: 1,

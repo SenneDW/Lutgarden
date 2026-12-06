@@ -33,7 +33,8 @@ function RulesContent() {
           </li>
           <li>
             Deelt de deler anders dan 2 - 3 - 2, dan krijgt die zelf 3
-            strafkaarten.
+            strafkaarten. In dit spel deelt de computer altijd correct, dus die
+            straf komt hier niet voor.
           </li>
           <li>De overige kaarten vormen de trekstapel.</li>
           <li>
@@ -45,17 +46,15 @@ function RulesContent() {
 
       <Section title="Als niemand kan starten">
         <p>
-          De startspeler moet een opeenvolgende kaart leggen: één hoger of één
-          lager dan de startkaart. Lukt dat niet, dan krijgt de volgende speler
-          de kans, en zo verder tot iemand kan openen.
+          De startspeler moet een kaart leggen die op de startkaart past: één
+          hoger of één lager, of met hetzelfde symbool ook twee hoger of lager
+          (zie <em>Jouw beurt</em>). Lukt dat niet, dan krijgt de volgende
+          speler de kans, en zo verder tot iemand kan openen.
         </p>
-        <p>Kan niemand een geldige kaart leggen, dan:</p>
-        <ul className="list-disc space-y-1 pl-5">
-          <li>wordt er opnieuw gedeeld, of</li>
-          <li>
-            start het spel door te springen (zie <em>Springen</em>).
-          </li>
-        </ul>
+        <p>
+          Kan niemand een geldige kaart leggen, dan deelt dezelfde deler
+          opnieuw.
+        </p>
       </Section>
 
       <Section title="Jouw beurt">
@@ -152,6 +151,20 @@ function RulesContent() {
           <Chip rank="A" suit="♣" />
           <Chip rank="2" suit="♣" />
         </Example>
+
+        <h4 className="pt-1 font-semibold">5. Combineren</h4>
+        <p>
+          Je mag dubbelleggen en een straat combineren in één beurt. Elke kaart
+          moet passen op de kaart die je net legde. Een straat gaat wel altijd
+          in één richting: omhoog of omlaag.
+        </p>
+        <Example>
+          op een <Chip rank="4" suit="♥" /> mag <Chip rank="5" suit="♣" />
+          <Chip rank="5" suit="♦" />
+          <Chip rank="6" suit="♦" />
+          <Chip rank="8" suit="♦" />. Dan ligt <Chip rank="8" suit="♦" />{" "}
+          bovenaan.
+        </Example>
       </Section>
 
       <Section title="Springen">
@@ -204,34 +217,74 @@ function RulesContent() {
         </Example>
       </Section>
 
+      <Section title="Als de trekstapel op is">
+        <p>
+          Moet je kaarten trekken en is de trekstapel op, dan schud je de
+          aflegstapel, behalve de bovenste kaart. Die geschudde kaarten worden
+          de nieuwe trekstapel; de bovenste kaart blijft liggen.
+        </p>
+      </Section>
+
       <Section title="Speciale kaarten">
         <h4 className="font-semibold">
           Rode dames <Chip rank="D" suit="♥" />
           <Chip rank="D" suit="♦" />
         </h4>
-        <p>De speler links van jou moet 2 kaarten trekken.</p>
+        <p>
+          De speler links van jou moet 2 kaarten trekken. Dat geldt voor elke
+          rode dame die je legt: ook in een straat, in een dubbel, als
+          springkaart en als laatste kaart van de ronde. Leg je er twee, dan
+          trekt die speler er 4.
+        </p>
 
         <h4 className="pt-1 font-semibold">
           Zwarte dames <Chip rank="D" suit="♠" />
           <Chip rank="D" suit="♣" />
         </h4>
         <p>
-          Een zwarte dame werkt als joker. De kleur en het symbool blijven
-          gelden. Je mag haar gebruiken:
+          Een zwarte dame werkt als joker voor een kaart van{" "}
+          <strong>haar eigen symbool</strong>: de schoppen dame vervangt een
+          schoppenkaart, de klaveren dame een klaverenkaart. Ze vervangt dus
+          nooit een harten- of ruitenkaart en hoort niet in een rode straat. Je
+          mag haar gebruiken:
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li>als vervangkaart in een straat;</li>
-          <li>als opeenvolgende kaart.</li>
+          <li>als vervangkaart in een straat van haar eigen symbool;</li>
+          <li>als opeenvolgende kaart;</li>
+          <li>
+            in een dubbel, als kaart van haar symbool met dezelfde waarde.
+          </li>
         </ul>
+        <Example>
+          op <Chip rank="7" suit="♥" /> mag <Chip rank="D" suit="♠" /> als{" "}
+          <Chip rank="6" suit="♠" /> of <Chip rank="8" suit="♠" />.{" "}
+          <Chip rank="6" suit="♣" />
+          <Chip rank="7" suit="♣" />
+          <Chip rank="D" suit="♣" />
+          <Chip rank="9" suit="♣" /> mag (de dame is dan{" "}
+          <Chip rank="8" suit="♣" />
+          ), maar <Chip rank="6" suit="♥" />
+          <Chip rank="7" suit="♥" />
+          <Chip rank="D" suit="♠" />
+          <Chip rank="9" suit="♥" /> mag niet.
+        </Example>
         <p>
-          Je mag een zwarte dame ook als laatste kaart uitspelen om het spel te
-          winnen.
+          Ligt een zwarte dame bovenaan, dan speelt de volgende speler erop als
+          op een gewone dame van dat symbool. Je mag een zwarte dame ook als
+          laatste kaart uitspelen om de ronde te winnen.
         </p>
       </Section>
 
-      <Section title="Einde van het spel">
+      <Section title="Einde van een ronde en van het spel">
         <p>
-          Het spel eindigt zodra een speler al zijn kaarten heeft uitgespeeld.
+          Een ronde eindigt zodra iemand geen kaarten meer heeft. Dan tellen
+          jullie de strafpunten (zie <em>Puntentelling</em>) en schuift de deler
+          een plaats door voor de volgende ronde.
+        </p>
+        <p>
+          Jullie spelen door tot een speler <strong>100 strafpunten</strong> of
+          meer heeft. Na die ronde stopt het spel, en wie dan de minste
+          strafpunten heeft, wint.
         </p>
       </Section>
 

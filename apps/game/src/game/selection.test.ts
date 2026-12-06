@@ -27,7 +27,7 @@ function viewWith(kind: "play" | "jump"): GameView {
     current: 0,
     dealer: 1,
     round: 1,
-    roundsToPlay: 5,
+    scoreLimit: 100,
     lastRound: null,
     lastMove: null,
     turn: 1,

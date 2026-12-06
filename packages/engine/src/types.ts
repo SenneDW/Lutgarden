@@ -38,7 +38,8 @@ export interface Player {
 }
 
 /**
- * - opening: the round has just been dealt; a player who can't open passes instead of jumping.
+ * - opening: the round has just been dealt; a player who can't open passes. When nobody can
+ *   open, the same dealer deals again.
  * - playing: normal turns.
  * - round-over / match-over: a hand is empty and the round has been scored.
  */
@@ -47,7 +48,8 @@ export type Phase = "opening" | "playing" | "round-over" | "match-over";
 /** What the last turn did, so the UI can tell the players. All of it is public. */
 export interface LastMove {
   player: number;
-  kind: "play" | "jump" | "pass";
+  /** "redeal": nobody could open, so the cards were dealt again; `player` passed last. */
+  kind: "play" | "jump" | "pass" | "redeal";
   /** Cards put on the discard pile, in order; the last one ended on top. */
   cards: Card[];
   /** Penalty cards the player drew (after a jump). */
@@ -65,7 +67,7 @@ export interface RoundResult {
 
 /** The full truth of a game. Only the engine (and later the server) sees this. */
 export interface GameState {
-  version: 3;
+  version: 4;
   cards: Record<CardId, Card>;
   players: Player[];
   /** Face down; the last id is the top. */
@@ -77,10 +79,11 @@ export interface GameState {
   dealer: number;
   /** The player who opens this round (left of the dealer). */
   starter: number;
-  /** Players in a row who couldn't open. When everyone passed, the starter must jump. */
+  /** Players in a row who couldn't open. When everyone passed, the round is dealt again. */
   openingPasses: number;
   round: number;
-  roundsToPlay: number;
+  /** The match ends after the round in which a player reaches this many penalty points. */
+  scoreLimit: number;
   /** Total penalty points per player over all rounds so far. */
   scores: number[];
   lastRound: RoundResult | null;
@@ -139,7 +142,8 @@ export interface GameView {
   current: number;
   dealer: number;
   round: number;
-  roundsToPlay: number;
+  /** The match ends after the round in which a player reaches this many penalty points. */
+  scoreLimit: number;
   lastRound: RoundResult | null;
   lastMove: LastMove | null;
   turn: number;
