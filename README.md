@@ -1,10 +1,10 @@
 # Lutgarden
 
-A card game in the browser, with simple 3D cards. Single player against the computer for now;
-multiplayer comes later.
+A card game in the browser, with simple 3D cards. You play against one, two or three of the
+café's grandmothers (Lutgarde, Annie, Lilianne and Janine, played by the computer); beat all
+four to win. Playing against other people comes later.
 
-> The rules in `packages/engine` are a placeholder (match the suit or the number, first to an
-> empty hand wins) until the real Lutgarden rules are written.
+The rules are in `packages/engine`; the players read them in the game (`apps/game/src/ui/RulesDialog.tsx`).
 
 ## Run it
 
@@ -32,3 +32,29 @@ apps/game/         Vite + React + React Three Fiber; deployed on Vercel (Root Di
   per card; each card springs towards its pose. New animations are mostly a change in `layout`.
 - **Menus and text are HTML** on top of the 3D canvas (`apps/game/src/ui`).
 - **Saving** goes through `apps/game/src/game/save.ts` (localStorage).
+
+## Sound
+
+- **Card sounds** are real recordings from Kenney's
+  [54 Casino sound effects](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips)
+  (CC0, [kenney.nl](https://www.kenney.nl)).
+- **The café** is one loop mixed from two recordings: the murmur of
+  [a large crowd](https://commons.wikimedia.org/wiki/File:360703_eguobyte_large-crowd-medium-distance-stereo.wav)
+  by eguobyte (CC0, from Freesound), with voices and laughter from
+  [Drunk German neighbors party](https://commons.wikimedia.org/wiki/File:Drunk_german_neighbors_party_01.ogg)
+  by stephan (public domain, from PDSounds), only the parts without their music.
+- `apps/game/scripts/convert-sounds.ts` turns those downloads into the small MP3s in
+  `apps/game/src/audio/sounds/` (it needs ffmpeg). The knock on the table and the glasses are
+  made in the browser with the Web Audio API.
+- **The music** is a slow jazz tune written with [Strudel](https://strudel.cc)
+  (`apps/game/src/audio/music.ts`). Strudel and the recordings load only once the music is
+  switched on: the library from the site itself, the recordings from GitHub.
+  - Piano: [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3) by
+    Alexander Holm, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), through
+    [felixroos/dough-samples](https://github.com/felixroos/dough-samples).
+  - Hi-hat: [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0.
+
+## Licence
+
+[AGPL-3.0-or-later](LICENSE). The game includes Strudel, which is AGPL, so the whole game is
+too: whoever runs a changed version for other people must offer them its source code.

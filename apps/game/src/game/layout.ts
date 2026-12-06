@@ -20,6 +20,21 @@ const STACK_BASE = 0.006;
 /** How far your hand leans towards you, so you can read it. */
 const HAND_TILT = 0.8;
 
+/**
+ * A grandmother's place at the table: her hand fans out around (x, z), turned by `angle`
+ * around the vertical axis (0 faces you from across the table; π/2 sits on your left).
+ */
+export interface Seat {
+  x: number;
+  z: number;
+  angle: number;
+  /** The widest her fan of cards may be, and the most room between two cards. */
+  width: number;
+  step: number;
+  /** Where her name goes on the table. */
+  tag: [x: number, z: number];
+}
+
 /** Where things go on the table. A narrow screen (a phone held upright) packs them closer. */
 export interface TableShape {
   drawX: number;
@@ -28,10 +43,9 @@ export interface TableShape {
   myHandZ: number;
   myHandWidth: number;
   myHandStep: number;
-  opponentZ: number;
-  opponentWidth: number;
-  opponentStep: number;
-  /** The green card mat under the piles and Lutgarde's hand. */
+  /** Where the grandmothers sit, for one, two or three of them, in turn order. */
+  seats: readonly (readonly Seat[])[];
+  /** The green card mat under the piles and the grandmothers' hands. */
   matWidth: number;
   matDepth: number;
   matZ: number;
@@ -44,9 +58,40 @@ const WIDE: TableShape = {
   myHandZ: 2.6,
   myHandWidth: 5.2,
   myHandStep: 0.82,
-  opponentZ: -2.55,
-  opponentWidth: 3.6,
-  opponentStep: 0.5,
+  seats: [
+    [{ x: 0, z: -2.55, angle: 0, width: 3.6, step: 0.5, tag: [0, -1.5] }],
+    [
+      {
+        x: -1.75,
+        z: -2.5,
+        angle: 0,
+        width: 1.9,
+        step: 0.32,
+        tag: [-1.75, -1.5],
+      },
+      { x: 1.75, z: -2.5, angle: 0, width: 1.9, step: 0.32, tag: [1.75, -1.5] },
+    ],
+    // You turn to your left first: one grandmother on each side of the table, one across.
+    [
+      {
+        x: -2.8,
+        z: -0.75,
+        angle: Math.PI / 2,
+        width: 2.0,
+        step: 0.32,
+        tag: [-2.8, -2.55],
+      },
+      { x: 0, z: -2.55, angle: 0, width: 2.8, step: 0.42, tag: [0, -1.5] },
+      {
+        x: 2.8,
+        z: -0.75,
+        angle: -Math.PI / 2,
+        width: 2.0,
+        step: 0.32,
+        tag: [2.8, -2.55],
+      },
+    ],
+  ],
   matWidth: 6.9,
   matDepth: 5.3,
   matZ: -0.95,
@@ -59,9 +104,40 @@ const NARROW: TableShape = {
   myHandZ: 1.95,
   myHandWidth: 2.3,
   myHandStep: 0.62,
-  opponentZ: -2.05,
-  opponentWidth: 2.2,
-  opponentStep: 0.36,
+  seats: [
+    [{ x: 0, z: -2.05, angle: 0, width: 2.2, step: 0.36, tag: [0, -1.05] }],
+    [
+      {
+        x: -0.95,
+        z: -2.0,
+        angle: 0,
+        width: 0.85,
+        step: 0.15,
+        tag: [-0.95, -1.0],
+      },
+      {
+        x: 0.95,
+        z: -2.0,
+        angle: 0,
+        width: 0.85,
+        step: 0.15,
+        tag: [0.95, -1.0],
+      },
+    ],
+    // Too narrow to sit round the table: three small fans side by side across from you.
+    [
+      {
+        x: -1.3,
+        z: -1.95,
+        angle: 0,
+        width: 0.25,
+        step: 0.05,
+        tag: [-1.3, -1.0],
+      },
+      { x: 0, z: -2.05, angle: 0, width: 0.25, step: 0.05, tag: [0, -1.1] },
+      { x: 1.3, z: -1.95, angle: 0, width: 0.25, step: 0.05, tag: [1.3, -1.0] },
+    ],
+  ],
   matWidth: 3.9,
   matDepth: 4.4,
   matZ: -0.85,
@@ -161,31 +237,49 @@ export function layout(view: GameView, narrow = false): Map<CardId, CardPose> {
     });
   });
 
-  const opponents = view.players.flatMap((_, i) => (i === view.me ? [] : [i]));
-  opponents.forEach((player, p) => {
+  for (const [player, seat] of seatsOf(view, shape)) {
     const hand = handOrder(view, player);
-    const centre =
-      (p - (opponents.length - 1) / 2) * (shape.opponentWidth + 0.4);
-    const gap = fanSpacing(
-      hand.length,
-      shape.opponentWidth,
-      shape.opponentStep,
-    );
+    const gap = fanSpacing(hand.length, seat.width, seat.step);
+    const cos = Math.cos(seat.angle);
+    const sin = Math.sin(seat.angle);
     hand.forEach((card, i) => {
       const offset = i - (hand.length - 1) / 2;
+      // The fan as seen from her chair, then turned to where she sits.
+      const along = -offset * gap;
+      const back = -offset * offset * 0.01;
+      const spin = offset * 0.04;
       poses.set(card.id, {
         position: [
-          centre - offset * gap,
+          seat.x + along * cos + back * sin,
           STACK_BASE + i * 0.004,
-          shape.opponentZ - offset * offset * 0.01,
+          seat.z - along * sin + back * cos,
         ],
-        rotation: [FLAT, card.face ? 0 : Math.PI, offset * 0.04],
+        // Turned face down, the card's own spin runs the other way round.
+        rotation: card.face
+          ? [FLAT, 0, seat.angle + spin]
+          : [FLAT, Math.PI, spin - seat.angle],
         face: card.face,
       });
     });
-  });
+  }
 
   return poses;
+}
+
+/** Every other player with her seat, in turn order starting left of you. */
+export function seatsOf(
+  view: GameView,
+  shape: TableShape,
+): [player: number, seat: Seat][] {
+  const count = view.players.length;
+  const others = view.players.length - 1;
+  const seats = shape.seats[others - 1] ?? shape.seats.at(-1) ?? [];
+  const result: [number, Seat][] = [];
+  for (let k = 1; k < count; k++) {
+    const seat = seats[k - 1];
+    if (seat) result.push([(view.me + k) % count, seat]);
+  }
+  return result;
 }
 
 /**

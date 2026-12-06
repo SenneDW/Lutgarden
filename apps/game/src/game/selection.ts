@@ -31,8 +31,25 @@ export function selectedCards(
 }
 
 /**
+ * True when the choice is a jump: nothing fits, or only a black queen does and you chose one of
+ * your other cards, to keep her.
+ */
+export function isJump(view: GameView, selected: readonly CardId[]): boolean {
+  const options = view.options;
+  if (options.kind === "jump") return true;
+  if (options.kind !== "play" || !options.canJump) return false;
+  const [first] = selected;
+  return (
+    selected.length === 1 &&
+    first !== undefined &&
+    !options.startCards.includes(first)
+  );
+}
+
+/**
  * The hand cards you can choose next. While playing, those that can follow the cards chosen so
- * far; while jumping, every card (you jump with one).
+ * far; while jumping, every card (you jump with one). When only a black queen fits, you may
+ * start with her or with any other card to jump with.
  */
 export function selectableCards(
   view: GameView,
@@ -40,8 +57,12 @@ export function selectableCards(
 ): Set<CardId> {
   const options = view.options;
   const hand = myHand(view);
-  if (options.kind === "jump") return new Set(hand.map((h) => h.id));
+  const everyCard = new Set(hand.map((h) => h.id));
+  if (options.kind === "jump") return everyCard;
   if (options.kind !== "play") return new Set();
+  if (options.canJump && (selected.length === 0 || isJump(view, selected))) {
+    return everyCard;
+  }
   const top = topCard(view);
   if (!top) return new Set();
   const rest = hand.filter((h) => !selected.includes(h.id));
@@ -49,9 +70,9 @@ export function selectableCards(
 }
 
 /**
- * What a click on a hand card does to the choice: an unchosen card is added (while jumping it
- * replaces the earlier choice); a chosen card is taken back with every card chosen after it,
- * because those followed on it.
+ * What a click on a hand card does to the choice: an unchosen card is added (a card to jump
+ * with replaces the earlier choice); a chosen card is taken back with every card chosen after
+ * it, because those followed on it.
  */
 export function toggleSelection(
   view: GameView,
@@ -61,5 +82,7 @@ export function toggleSelection(
   const at = selected.indexOf(id);
   if (at >= 0) return selected.slice(0, at);
   if (!selectableCards(view, selected).has(id)) return [...selected];
-  return view.options.kind === "jump" ? [id] : [...selected, id];
+  return isJump(view, [id]) || isJump(view, selected)
+    ? [id]
+    : [...selected, id];
 }

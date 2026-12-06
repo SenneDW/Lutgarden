@@ -7,19 +7,41 @@ import {
 } from "@lutgarden/engine";
 import type { ReactNode } from "react";
 import { useMotion } from "../game/motion";
-import { selectedCards, topCard } from "../game/selection";
-import { ME, PLAYER_NAMES, useGame } from "../game/store";
+import { beatenIn, GRANDMOTHERS, useProgress } from "../game/opponents";
+import {
+  isJump,
+  selectableCards,
+  selectedCards,
+  topCard,
+} from "../game/selection";
+import { ME, useGame } from "../game/store";
+import { useSeatSpots } from "../scene/seatSpots";
 import { CardChip, CardChips } from "./CardChip";
+import { SoundMenu } from "./SoundMenu";
 import {
   chalkboard,
   outlineButton,
   paperButton,
+  paperOutlineButton,
   primaryButton,
 } from "./styles";
 import { useCountUp } from "./useCountUp";
 
+/** The current game's players by number; set on every render of the HUD. */
+let names: readonly string[] = [];
+
 function nameOf(player: number): string {
-  return PLAYER_NAMES[player] ?? `Speler ${player + 1}`;
+  return player === ME ? "jij" : (names[player] ?? `Speler ${player + 1}`);
+}
+
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "Annie", "Annie en Janine", "Annie, Janine en Lilianne". */
+function joinNames(list: readonly string[]): string {
+  if (list.length <= 1) return list[0] ?? "";
+  return `${list.slice(0, -1).join(", ")} en ${list.at(-1)}`;
 }
 
 function cardsWord(count: number, word = "kaart"): string {
@@ -37,7 +59,7 @@ function Dots() {
   );
 }
 
-/** One line about the previous turn, so you can follow what Lutgarde did. */
+/** One line about the previous turn, so you can follow what the grandmothers did. */
 function lastMoveText(move: LastMove): ReactNode {
   const mine = move.player === ME;
   const who = mine ? "Je" : nameOf(move.player);
@@ -68,9 +90,8 @@ function lastMoveText(move: LastMove): ReactNode {
   const queens = move.cards.filter(isRedQueen).length;
   return (
     <>
-      {text} {forced.player === ME ? "Jij" : nameOf(forced.player)} moest{" "}
-      {cardsWord(forced.count)} trekken door de rode{" "}
-      {queens === 1 ? "dame" : "dames"}.
+      {text} {capital(nameOf(forced.player))} moest {cardsWord(forced.count)}{" "}
+      trekken door de rode {queens === 1 ? "dame" : "dames"}.
     </>
   );
 }
@@ -102,28 +123,39 @@ function statusText(
   }
 
   if (options.kind === "pass") {
-    return "Geen enkele kaart past op de startkaart. Je geeft de beurt door.";
+    return "Geen enkele kaart past op de startkaart: geef de beurt door.";
   }
 
-  if (options.kind === "jump") {
-    const top = topCard(view);
-    const [card] = chosen;
-    if (!card || !top) {
-      return "Geen enkele kaart past. Kies een kaart om mee te springen: met hetzelfde symbool kost dat 1 strafkaart, anders 2 of 3.";
-    }
+  const top = topCard(view);
+  const [card] = chosen;
+  if (card && top && isJump(view, selected)) {
+    const next = capital(nameOf((view.me + 1) % view.players.length));
     return (
       <>
         Spring met <CardChip card={card} />: je trekt{" "}
-        {cardsWord(jumpPenalty(top, card), "strafkaart")}.
-        {isRedQueen(card) &&
-          ` ${nameOf((view.me + 1) % view.players.length)} moet er ${RED_QUEEN_DRAW} trekken.`}
+        {cardsWord(jumpPenalty(top, card), "strafkaart")}
+        {options.kind === "play" ? " en houdt je dame." : "."}
+        {isRedQueen(card) && ` ${next} moet er ${RED_QUEEN_DRAW} trekken.`}
       </>
     );
   }
+  if (options.kind === "jump") {
+    return "Niets past: kies een kaart om mee te springen.";
+  }
 
   if (chosen.length === 0) {
-    const start = view.phase === "opening" ? "Jij mag openen." : "Jouw beurt.";
-    return `${start} Kies een of meer kaarten, in de volgorde waarin je ze wilt leggen.`;
+    if (options.canJump) {
+      return "Alleen een zwarte dame past: leg haar, of spring met een andere kaart om haar te houden.";
+    }
+    const begin = view.phase === "opening" ? "Jij mag openen" : "Jouw beurt";
+    return `${begin}: kies je kaarten in de volgorde waarin je ze legt.`;
+  }
+  if (selectableCards(view, selected).size === 0) {
+    return (
+      <>
+        Je legt <CardChips cards={chosen} />. Er past niets meer bij.
+      </>
+    );
   }
   return (
     <>
@@ -141,12 +173,14 @@ function TurnControls() {
   const pass = useGame((s) => s.pass);
   const dealing = useMotion((s) => s.dealing);
   const kind = dealing ? "wait" : view.options.kind;
+  const jumping = isJump(view, selected);
   const statusKey = dealing
     ? "deal"
     : `${view.turn}-${kind}-${Math.min(selected.length, 1)}`;
 
+  // Side by side on wider screens, so the message and buttons take as little height as can be.
   return (
-    <>
+    <div className="flex flex-col items-center gap-2 sm:flex-row sm:gap-3">
       <p
         aria-live="polite"
         className={`${chalkboard} max-w-xl border-[5px] px-4 py-1.5 text-center font-chalk text-[15px] leading-snug text-chalk text-balance sm:text-[17px]`}
@@ -156,7 +190,7 @@ function TurnControls() {
         </span>
       </p>
       {(kind === "pass" || (kind !== "wait" && selected.length > 0)) && (
-        <div className="flex animate-pop-in gap-3">
+        <div className="flex shrink-0 animate-pop-in gap-3">
           {kind === "pass" && (
             <button type="button" onClick={pass} className={primaryButton}>
               Ik kan niet openen
@@ -169,9 +203,7 @@ function TurnControls() {
                 onClick={() => playSelection()}
                 className={primaryButton}
               >
-                {kind === "jump"
-                  ? "Spring"
-                  : `Leg ${cardsWord(selected.length)}`}
+                {jumping ? "Spring" : `Leg ${cardsWord(selected.length)}`}
               </button>
               <button
                 type="button"
@@ -184,7 +216,7 @@ function TurnControls() {
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -193,37 +225,59 @@ function Total({ score, points }: { score: number; points: number }) {
 }
 
 /** The score after a round, on a paper card, with the button for the next one. */
+/** The end of a match: who won, which grandmothers you beat and who is left. */
+function verdictOf(view: GameView, beatenBefore: readonly string[]): string[] {
+  const totals = view.players.map((p) => p.score);
+  const best = Math.min(...totals);
+  const leaders = totals.flatMap((t, i) => (t === best ? [i] : []));
+  const lines: string[] = [];
+  if (leaders.length > 1) {
+    lines.push(
+      `Gelijkspel: ${joinNames(leaders.map(nameOf))} hebben elk ${best} strafpunten.`,
+    );
+  } else if (leaders[0] === ME) {
+    lines.push(`Jij wint met ${best} strafpunten.`);
+  } else {
+    lines.push(
+      `${capital(nameOf(leaders[0] ?? 0))} wint met ${best} strafpunten.`,
+    );
+  }
+  const beaten = beatenIn(view);
+  if (beaten.length > 0) lines.push(`Je hebt ${joinNames(beaten)} verslagen.`);
+  const all = new Set([...beatenBefore, ...beaten]);
+  const left = GRANDMOTHERS.filter((g) => !all.has(g));
+  if (left.length === 0 && beaten.length > 0) {
+    lines.push("Daarmee heb je alle vier de oma's verslagen!");
+  } else if (left.length > 0) {
+    lines.push(`Nog te verslaan: ${joinNames(left)}.`);
+  }
+  return lines;
+}
+
 function RoundSummary() {
   const view = useGame((s) => s.view);
   const nextRound = useGame((s) => s.nextRound);
-  const newGame = useGame((s) => s.newGame);
+  const rematch = useGame((s) => s.rematch);
+  const goHome = useGame((s) => s.goHome);
+  const beaten = useProgress((s) => s.beaten);
   const result = view.lastRound;
   if (!result) return null;
 
   const matchOver = view.phase === "match-over";
-  const totals = view.players.map((p) => p.score);
-  const best = Math.min(...totals);
-  const leaders = totals.flatMap((t, i) => (t === best ? [i] : []));
-  let verdict = "";
-  if (matchOver) {
-    const other = (p: number) => totals.find((_, i) => i !== p) ?? 0;
-    if (leaders.length > 1) {
-      verdict = `Gelijkspel: allebei ${best} strafpunten.`;
-    } else if (leaders[0] === ME) {
-      verdict = `Jij wint met ${best} strafpunten tegen ${other(ME)}.`;
-    } else {
-      const winner = leaders[0] ?? 0;
-      verdict = `${nameOf(winner)} wint met ${best} strafpunten tegen ${other(winner)}.`;
-    }
-  }
+  // The progress already counts this match: leave it out to know who was beaten before.
+  const thisMatch: string[] = beatenIn(view);
+  const verdict = matchOver
+    ? verdictOf(
+        view,
+        beaten.filter((g) => !thisMatch.includes(g)),
+      )
+    : [];
   const limit = view.scoreLimit;
-  const over = totals.flatMap((t, i) => (t >= limit ? [i] : []));
+  const over = view.players.flatMap((p, i) => (p.score >= limit ? [i] : []));
   let limitLine = `Het spel gaat door tot iemand ${limit} strafpunten heeft.`;
-  if (over.length > 1) {
-    limitLine = `Jullie hebben allebei ${limit} strafpunten of meer, dus het spel stopt.`;
-  } else if (over.length === 1) {
-    const who = over[0] === ME ? "Jij hebt" : `${nameOf(over[0] ?? 0)} heeft`;
-    limitLine = `${who} ${limit} strafpunten of meer, dus het spel stopt.`;
+  if (over.length > 0) {
+    const verb = over.length > 1 ? "hebben" : over[0] === ME ? "hebt" : "heeft";
+    limitLine = `${capital(joinNames(over.map(nameOf)))} ${verb} ${limit} strafpunten of meer, dus het spel stopt.`;
   }
 
   return (
@@ -261,14 +315,33 @@ function RoundSummary() {
           ))}
         </tbody>
       </table>
-      {verdict && <p className="mt-2 font-bold text-pretty">{verdict}</p>}
-      <button
-        type="button"
-        onClick={matchOver ? newGame : nextRound}
-        className={`${paperButton} mt-4 w-full`}
-      >
-        {matchOver ? "Nieuw spel" : "Volgende ronde"}
-      </button>
+      {verdict.length > 0 && (
+        <div className="mt-2 space-y-0.5 text-pretty">
+          {verdict.map((line, i) => (
+            <p key={line} className={i === 0 ? "font-bold" : undefined}>
+              {line}
+            </p>
+          ))}
+        </div>
+      )}
+      {matchOver ? (
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={rematch} className={paperButton}>
+            Nog een spel
+          </button>
+          <button type="button" onClick={goHome} className={paperOutlineButton}>
+            Andere oma's
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={nextRound}
+          className={`${paperButton} mt-4 w-full`}
+        >
+          Volgende ronde
+        </button>
+      )}
     </section>
   );
 }
@@ -318,6 +391,13 @@ function ScoreLine({ name, score }: { name: string; score: number }) {
   );
 }
 
+/** The size of the scores on the beer mat by number of players, so four still fit. */
+const SCORE_TEXT: Record<number, string> = {
+  2: "text-lg sm:text-[28px]",
+  3: "text-base sm:text-2xl",
+  4: "text-sm sm:text-xl",
+};
+
 /** The penalty points on a beer mat, with a tally of the rounds. */
 function BeerMat({ className = "" }: { className?: string }) {
   const view = useGame((s) => s.view);
@@ -332,7 +412,9 @@ function BeerMat({ className = "" }: { className?: string }) {
       <p className="font-body text-[8px] font-bold tracking-[0.08em] text-card-red sm:text-[11px] sm:tracking-[0.18em]">
         STRAFPUNTEN
       </p>
-      <p className="mt-0.5 text-center font-pencil text-lg leading-[0.95] sm:text-[28px]">
+      <p
+        className={`mt-0.5 text-center font-pencil leading-[0.95] ${SCORE_TEXT[view.players.length] ?? SCORE_TEXT[4]}`}
+      >
         {view.players.map((p) => (
           <ScoreLine key={p.name} name={p.name} score={p.score} />
         ))}
@@ -347,17 +429,62 @@ function BeerMat({ className = "" }: { className?: string }) {
   );
 }
 
-/** Everything that isn't on the table: plain HTML on top of the 3D view. */
-export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
+/** A name tag on the table at every grandmother's seat, with how many cards she holds. */
+function SeatTags() {
   const view = useGame((s) => s.view);
+  const spots = useSeatSpots((s) => s.spots);
+  const dealing = useMotion((s) => s.dealing);
+  const inPlay = view.phase === "opening" || view.phase === "playing";
+  return (
+    <ul aria-label="Aan tafel" className="absolute inset-0">
+      {view.players.map((p, i) => {
+        const spot = spots[i];
+        if (i === ME || !spot) return null;
+        const turn = inPlay && !dealing && view.current === i;
+        return (
+          <li
+            key={p.name}
+            aria-current={turn ? "true" : undefined}
+            style={{ left: spot.x, top: spot.y }}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-md border-2 px-2.5 py-0.5 text-center whitespace-nowrap shadow-[0_2px_6px_rgb(0_0_0/0.45)] transition-colors motion-reduce:transition-none ${
+              turn
+                ? "border-beermat bg-beermat text-maroon"
+                : "border-frame bg-chalkboard text-chalk"
+            }`}
+          >
+            <span className="block font-chalk text-[15px] leading-tight sm:text-lg">
+              {p.name}
+            </span>
+            {inPlay && (
+              <span className="block text-[11px] leading-tight opacity-85 sm:text-xs">
+                {cardsWord(p.hand.length)}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Everything that isn't on the table: plain HTML on top of the 3D view. */
+export function Hud({
+  onOpenRules,
+  onOpenCards,
+}: {
+  onOpenRules: () => void;
+  onOpenCards: () => void;
+}) {
+  const view = useGame((s) => s.view);
+  const recent = useGame((s) => s.recent);
   const goHome = useGame((s) => s.goHome);
   const roundDone = view.phase === "round-over" || view.phase === "match-over";
-  const opponent = view.players.findIndex((_, i) => i !== ME);
-  const opponentCards = view.players[opponent]?.hand.length ?? 0;
+  names = view.players.map((p) => p.name);
 
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 sm:p-6">
-      <header className="flex flex-col gap-2">
+      <SeatTags />
+      <header className="relative flex flex-col gap-2">
         <div className="flex items-start justify-between gap-2 sm:gap-3">
           <div
             className={`${chalkboard} animate-drop-in border-[5px] px-3 py-1 sm:border-8 sm:px-5 sm:py-2`}
@@ -366,16 +493,21 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
               Lutgarden
             </h1>
             <p className="font-chalk text-xs text-chalk/80 sm:text-sm">
-              Ronde {view.round}
-              {!roundDone &&
-                ` · ${nameOf(opponent)} heeft nog ${cardsWord(opponentCards)}`}
+              Ronde {view.round} · tot {view.scoreLimit} strafpunten
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-4">
+          <div className="flex min-w-0 flex-col items-end gap-4">
             <nav
               aria-label="Spel"
-              className="flex animate-drop-in gap-2 [animation-delay:80ms]"
+              className="grid animate-drop-in grid-cols-2 gap-2 [animation-delay:80ms] sm:flex sm:justify-end"
             >
+              <button
+                type="button"
+                onClick={onOpenCards}
+                className={`${outlineButton} px-3 sm:px-4`}
+              >
+                Kaarten
+              </button>
               <button
                 type="button"
                 onClick={onOpenRules}
@@ -390,18 +522,27 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
               >
                 Menu
               </button>
+              <SoundMenu />
             </nav>
             <BeerMat className="hidden sm:mr-4 sm:flex" />
           </div>
         </div>
         <div className="flex items-start justify-between gap-3">
-          {view.lastMove && !roundDone ? (
-            <p
-              key={view.turn}
-              className="max-w-xs animate-slip-in -rotate-1 rounded-sm bg-beermat px-3 py-1.5 text-sm leading-snug text-ink shadow-[0_2px_6px_rgb(0_0_0/0.4)] text-pretty sm:max-w-sm"
+          {recent.length > 0 && !roundDone ? (
+            <ol
+              aria-label="Vorige zetten"
+              className="flex flex-col items-start gap-1.5"
             >
-              {lastMoveText(view.lastMove)}
-            </p>
+              {/* On a phone only the newest note shows, so the cards across the table stay in view. */}
+              {recent.map(({ turn, move }, i) => (
+                <li
+                  key={turn}
+                  className={`max-w-xs animate-slip-in rounded-sm bg-beermat px-3 py-1.5 text-sm leading-snug text-ink shadow-[0_2px_6px_rgb(0_0_0/0.4)] text-pretty sm:max-w-sm ${i % 2 === 0 ? "-rotate-1" : "rotate-[0.6deg]"} ${i < recent.length - 1 ? "hidden opacity-80 sm:block" : ""}`}
+                >
+                  {lastMoveText(move)}
+                </li>
+              ))}
+            </ol>
           ) : (
             <span />
           )}
@@ -409,7 +550,7 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
         </div>
       </header>
 
-      <footer className="flex flex-col items-center gap-2.5 pb-[env(safe-area-inset-bottom)]">
+      <footer className="relative flex flex-col items-center gap-2.5 pb-[env(safe-area-inset-bottom)]">
         {roundDone ? <RoundSummary /> : <TurnControls />}
       </footer>
     </div>

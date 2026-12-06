@@ -1,6 +1,6 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { Chip } from "./CardChip";
-import { paperButton } from "./styles";
+import { PaperDialog } from "./PaperDialog";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -27,6 +27,10 @@ function RulesContent() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Je speelt met een standaard kaartspel van 52 kaarten.</li>
           <li>
+            Je speelt met 2 tot 4 spelers: jij en één, twee of drie oma's. Na
+            jou is de speler links van je aan de beurt.
+          </li>
+          <li>
             Elke speler krijgt 7 kaarten. De deler deelt verplicht in drie
             rondes: eerst 2 kaarten per speler, dan 3, dan weer 2.
           </li>
@@ -45,10 +49,11 @@ function RulesContent() {
 
       <Section title="Als niemand kan starten">
         <p>
-          De startspeler moet een kaart leggen die op de startkaart past: één
-          hoger of één lager, of met hetzelfde symbool ook twee hoger of lager
+          De startspeler moet een kaart leggen die op de startkaart past: met
+          hetzelfde symbool één of twee hoger of lager, of met dezelfde waarde
           (zie <em>Jouw beurt</em>). Lukt dat niet, dan krijgt de volgende
-          speler de kans, en zo verder tot iemand kan openen.
+          speler de kans, en zo verder tot iemand kan openen. Wie kan openen,
+          moet openen, ook met een dame.
         </p>
         <p>
           Kan niemand een geldige kaart leggen, dan deelt dezelfde deler
@@ -66,26 +71,26 @@ function RulesContent() {
 
         <h4 className="pt-1 font-semibold">1. Opeenvolgende kaarten</h4>
         <p>
-          Leg een kaart die één waarde hoger of lager is dan de bovenste kaart
-          van de aflegstapel.
+          Je eerste kaart heeft <strong>hetzelfde symbool</strong> als de
+          bovenste kaart van de aflegstapel en is één waarde hoger of lager.
         </p>
         <Example>
-          op een <Chip rank="4" /> mag een <Chip rank="3" /> of een{" "}
-          <Chip rank="5" />; op een <Chip rank="10" /> mag een <Chip rank="9" />{" "}
-          of een boer <Chip rank="B" />.
+          op <Chip rank="4" suit="♥" /> mag <Chip rank="3" suit="♥" /> of{" "}
+          <Chip rank="5" suit="♥" />; op <Chip rank="10" suit="♣" /> mag{" "}
+          <Chip rank="9" suit="♣" /> of <Chip rank="B" suit="♣" />. Op{" "}
+          <Chip rank="D" suit="♦" /> mag <Chip rank="H" suit="♥" /> dus niet.
         </Example>
 
-        <h4 className="pt-1 font-semibold">
-          2. Twee verder met hetzelfde symbool
-        </h4>
+        <h4 className="pt-1 font-semibold">2. Twee verder</h4>
         <p>
-          Heeft je kaart <strong>hetzelfde symbool</strong> als de bovenste
-          kaart, dan mag ze ook twee waarden hoger of lager zijn. Dat mag
-          altijd, ook als je maar één kaart legt.
+          Je kaart mag ook twee waarden hoger of lager zijn, maar alleen in het
+          symbool van de kaart die bij het begin van je beurt bovenaan lag. Dat
+          mag altijd, ook als je maar één kaart legt.
         </p>
         <Example>
           op <Chip rank="7" suit="♣" /> mag <Chip rank="5" suit="♣" /> of{" "}
-          <Chip rank="9" suit="♣" />, en natuurlijk een 6 of 8 van elk symbool.
+          <Chip rank="9" suit="♣" />, en natuurlijk <Chip rank="6" suit="♣" />{" "}
+          of <Chip rank="8" suit="♣" />.
         </Example>
 
         <h4 className="pt-1 font-semibold">Rondspelen</h4>
@@ -94,39 +99,60 @@ function RulesContent() {
           Je kunt dus altijd verder spelen.
         </p>
         <Example>
-          op een <Chip rank="H" /> mag een <Chip rank="D" /> of een{" "}
-          <Chip rank="A" />; op een <Chip rank="A" /> mag een <Chip rank="H" />{" "}
-          of een <Chip rank="2" />. Met hetzelfde symbool mag op{" "}
-          <Chip rank="H" suit="♥" /> ook <Chip rank="2" suit="♥" />.
+          op <Chip rank="H" suit="♥" /> mag <Chip rank="D" suit="♥" /> of{" "}
+          <Chip rank="A" suit="♥" />, en twee verder ook{" "}
+          <Chip rank="2" suit="♥" />. Op <Chip rank="A" suit="♠" /> mag{" "}
+          <Chip rank="H" suit="♠" /> of <Chip rank="2" suit="♠" />.
         </Example>
 
         <h4 className="pt-1 font-semibold">3. Dubbelleggen</h4>
         <p>
-          Heb je meer kaarten met dezelfde waarde, dan mag je ze tegelijk
-          afleggen.
+          Heb je meer kaarten met dezelfde waarde, dan mag je ze na elkaar
+          afleggen. Zo kun je van symbool wisselen.
+        </p>
+        <p>
+          Dat mag ook meteen op de bovenste kaart van de aflegstapel: heeft je
+          eerste kaart <strong>dezelfde waarde</strong>, dan leg je er dubbel
+          op. Daarna mag je alleen nog meer kaarten met die waarde leggen. Een
+          straat leg je alleen als je beurt begint in het symbool van de kaart
+          die bovenaan lag.
         </p>
         <Example>
-          op een <Chip rank="4" /> mag je twee vijven tegelijk leggen:{" "}
+          op <Chip rank="7" suit="♥" /> mag <Chip rank="7" suit="♣" />, en ook{" "}
+          <Chip rank="7" suit="♣" />
+          <Chip rank="7" suit="♦" />. Maar <Chip rank="7" suit="♣" />
+          <Chip rank="8" suit="♣" /> mag niet: die straat is in klaveren, en er
+          lag een harten.
+        </Example>
+        <Example>
+          op <Chip rank="4" suit="♣" /> mag je twee vijven leggen:{" "}
           <Chip rank="5" suit="♣" />
-          <Chip rank="5" suit="♦" />. Leg je eerst <Chip rank="5" suit="♣" /> en
-          dan <Chip rank="5" suit="♦" />, dan ligt <Chip rank="5" suit="♦" />{" "}
-          bovenaan en speelt de volgende speler verder op ruiten.
+          <Chip rank="5" suit="♦" />. Dan ligt <Chip rank="5" suit="♦" />{" "}
+          bovenaan en speelt de volgende speler verder op ruiten. Op{" "}
+          <Chip rank="4" suit="♥" /> mag dat niet: je eerste kaart moet een
+          harten zijn, of een vier.
         </Example>
 
         <h4 className="pt-1 font-semibold">4. Een straat leggen</h4>
         <p>
           Je mag een opeenvolgende reeks van hetzelfde symbool leggen, zo lang
-          als je zelf kunt.
+          als je zelf kunt. Een straat gaat <strong>altijd omhoog</strong>,
+          nooit omlaag.
         </p>
         <Example>
           ligt er <Chip rank="4" suit="♥" />, dan mag je{" "}
           <Chip rank="5" suit="♥" />
           <Chip rank="6" suit="♥" />
-          <Chip rank="7" suit="♥" /> in één beurt afleggen.
+          <Chip rank="7" suit="♥" /> in één beurt afleggen. Ligt er{" "}
+          <Chip rank="D" suit="♣" />, dan mag <Chip rank="B" suit="♣" /> wel
+          (één lager), maar <Chip rank="B" suit="♣" />
+          <Chip rank="10" suit="♣" />
+          <Chip rank="9" suit="♣" /> niet: die straat gaat omlaag.
         </Example>
         <p>
-          Omdat een straat hetzelfde symbool heeft, mag je ook daarin telkens
-          twee verder gaan, en stappen van één en twee door elkaar gebruiken.
+          Is de straat in het symbool van de kaart die bovenaan lag, dan mag je
+          ook daarin telkens twee verder gaan, en stappen van één en twee door
+          elkaar gebruiken.
         </p>
         <Example>
           <Chip rank="7" suit="♣" />
@@ -155,21 +181,31 @@ function RulesContent() {
         <p>
           Je mag dubbelleggen en een straat combineren in één beurt. Elke kaart
           moet passen op de kaart die je net legde. Een straat gaat wel altijd
-          in één richting: omhoog of omlaag.
+          omhoog. Wissel je met een dubbel van symbool, dan ga je in dat nieuwe
+          symbool alleen per één verder.
         </p>
         <Example>
-          op een <Chip rank="4" suit="♥" /> mag <Chip rank="5" suit="♣" />
+          op <Chip rank="4" suit="♣" /> mag <Chip rank="5" suit="♣" />
           <Chip rank="5" suit="♦" />
           <Chip rank="6" suit="♦" />
-          <Chip rank="8" suit="♦" />. Dan ligt <Chip rank="8" suit="♦" />{" "}
-          bovenaan.
+          <Chip rank="7" suit="♦" />. Dan ligt <Chip rank="7" suit="♦" />{" "}
+          bovenaan. <Chip rank="5" suit="♣" />
+          <Chip rank="5" suit="♦" />
+          <Chip rank="7" suit="♦" /> mag niet: twee verder kan alleen in
+          klaveren.
         </Example>
       </Section>
 
       <Section title="Springen">
         <p>
           Kun je geen geldige kaart spelen, dan moet je springen: je legt een
-          willekeurige kaart op de aflegstapel en trekt daarna strafkaarten.
+          willekeurige kaart op de aflegstapel en trekt daarna strafkaarten. Een
+          kaart trekken zonder te springen mag niet.
+        </p>
+        <p>
+          Past alleen een <strong>zwarte dame</strong>? Dan mag je ook springen
+          met een andere kaart, om de dame voor later te houden. Bij het openen
+          van een ronde mag dat niet: wie kan openen, moet openen.
         </p>
         <table className="w-full overflow-hidden rounded-lg text-sm">
           <thead className="bg-mat text-cream">
@@ -249,14 +285,18 @@ function RulesContent() {
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>als vervangkaart in een straat van haar eigen symbool;</li>
-          <li>als opeenvolgende kaart;</li>
-          <li>
-            in een dubbel, als kaart van haar symbool met dezelfde waarde.
-          </li>
+          <li>als opeenvolgende kaart van haar eigen symbool.</li>
         </ul>
+        <p>
+          Vervangt ze een andere kaart, dan kun je met haar{" "}
+          <strong>niet dubbelleggen</strong>: een straat met een joker blijft in
+          haar symbool. Als gewone dame mag ze wel in een dubbel met een andere
+          dame.
+        </p>
         <Example>
-          op <Chip rank="7" suit="♥" /> mag <Chip rank="D" suit="♠" /> als{" "}
-          <Chip rank="6" suit="♠" /> of <Chip rank="8" suit="♠" />.{" "}
+          op <Chip rank="7" suit="♠" /> mag <Chip rank="D" suit="♠" /> als{" "}
+          <Chip rank="6" suit="♠" /> of <Chip rank="8" suit="♠" />, maar op{" "}
+          <Chip rank="7" suit="♥" /> niet. Op <Chip rank="5" suit="♣" /> mag{" "}
           <Chip rank="6" suit="♣" />
           <Chip rank="7" suit="♣" />
           <Chip rank="D" suit="♣" />
@@ -266,6 +306,17 @@ function RulesContent() {
           <Chip rank="7" suit="♥" />
           <Chip rank="D" suit="♠" />
           <Chip rank="9" suit="♥" /> mag niet.
+        </Example>
+        <Example>
+          op <Chip rank="B" suit="♠" /> mag <Chip rank="D" suit="♠" />
+          <Chip rank="H" suit="♠" />
+          <Chip rank="A" suit="♠" />, en ook <Chip rank="D" suit="♠" />
+          <Chip rank="D" suit="♦" /> (twee echte dames). Maar{" "}
+          <Chip rank="D" suit="♠" />
+          <Chip rank="H" suit="♦" />
+          <Chip rank="A" suit="♦" /> mag niet: dan zou de dame{" "}
+          <Chip rank="H" suit="♠" /> zijn en met een dubbel naar ruiten
+          wisselen.
         </Example>
         <p>
           Ligt een zwarte dame bovenaan, dan speelt de volgende speler erop als
@@ -284,6 +335,11 @@ function RulesContent() {
           Jullie spelen door tot een speler <strong>100 strafpunten</strong> of
           meer heeft. Na die ronde stopt het spel, en wie dan de minste
           strafpunten heeft, wint.
+        </p>
+        <p>
+          Elke oma die na het spel meer strafpunten heeft dan jij, heb je
+          verslagen. Versla Lutgarde, Annie, Lilianne en Janine alle vier: één
+          voor één, of met meer tegelijk aan tafel.
         </p>
       </Section>
 
@@ -362,59 +418,20 @@ function RulesContent() {
 interface RulesDialogProps {
   open: boolean;
   onClose: () => void;
+  backLabel?: string;
 }
 
-/** The rules of Lutgarde in a modal the player can open from the HUD. */
-export function RulesDialog({ open, onClose }: RulesDialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-
+/** The rules of the game in a modal the player can open from the HUD. */
+export function RulesDialog({ open, onClose, backLabel }: RulesDialogProps) {
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the click only closes on the backdrop; keyboard users close with Esc (native to <dialog>) or the buttons.
-    <dialog
-      ref={ref}
+    <PaperDialog
+      open={open}
       onClose={onClose}
-      onClick={(e) => {
-        // A click on the backdrop lands on the dialog itself, not on its content.
-        if (e.target === e.currentTarget) onClose();
-      }}
-      aria-labelledby="rules-title"
-      className="m-auto max-h-[90dvh] w-[min(42rem,calc(100%-2rem))] overflow-hidden rounded-md border-[6px] border-frame bg-card p-0 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-[2px]"
+      title="Spelregels"
+      closeLabel="Spelregels sluiten"
+      backLabel={backLabel}
     >
-      <div className="flex max-h-[90dvh] flex-col select-text">
-        <header className="flex items-center justify-between gap-4 border-b-[6px] border-frame bg-chalkboard px-5 py-3 text-chalk sm:px-7">
-          <div>
-            <p className="font-pencil text-2xl leading-none text-chalk/70">
-              Lutgarden
-            </p>
-            <h2 id="rules-title" className="font-chalk text-3xl">
-              Spelregels
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Spelregels sluiten"
-            className="flex size-10 items-center justify-center rounded-full text-2xl leading-none text-chalk/80 transition-colors hover:bg-chalk/10 hover:text-chalk focus-visible:outline-2 focus-visible:outline-chalk"
-          >
-            ×
-          </button>
-        </header>
-        <div className="overflow-y-auto bg-[radial-gradient(ellipse_at_50%_0%,transparent_55%,rgb(140_105_60/0.12))] px-5 py-6 sm:px-7">
-          <RulesContent />
-        </div>
-        <footer className="border-t border-ink/10 px-5 py-3 text-right sm:px-7">
-          <button type="button" onClick={onClose} className={paperButton}>
-            Terug naar het spel
-          </button>
-        </footer>
-      </div>
-    </dialog>
+      <RulesContent />
+    </PaperDialog>
   );
 }

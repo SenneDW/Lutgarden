@@ -2,6 +2,7 @@
   "name": "@lutgarden/game",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5180",
@@ -17,6 +18,7 @@
     "@fontsource/reenie-beanie": "^5.3.1",
     "@lutgarden/engine": "workspace:*",
     "@react-three/fiber": "^9.8.2",
+    "@strudel/web": "1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",

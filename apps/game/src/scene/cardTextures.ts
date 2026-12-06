@@ -2,6 +2,7 @@ import { type Card, isRed, type Rank, type Suit } from "@lutgarden/engine";
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
 import { RANK_LABELS } from "../game/cardNames";
 import { CARD_HEIGHT, CARD_WIDTH, type TableShape } from "../game/layout";
+import { drawCourtFigure } from "./courtFigures";
 
 /**
  * Everything on the table drawn on a canvas, in the style of an old café deck: cream card
@@ -218,20 +219,16 @@ function pipLayout(rank: Rank): [number, number][] {
 
 const FRAME = { x: 102, y: 88, w: WIDTH - 204, h: HEIGHT - 176 };
 
-/** Top half of a court card: a big letter under its suit. Drawn twice for the two heads. */
+/** Top half of a court card: the figure with its suit. Drawn twice for the two heads. */
 function drawCourtHalf(ctx: CanvasRenderingContext2D, card: Card) {
-  const color = suitColor(card.suit);
-  drawPip(ctx, card.suit, WIDTH / 2, FRAME.y + 76, 74);
-  drawPip(ctx, card.suit, FRAME.x + 34, FRAME.y + 36, 30);
-  drawPip(ctx, card.suit, FRAME.x + FRAME.w - 34, FRAME.y + 36, 30);
-
   ctx.save();
-  ctx.fillStyle = color;
-  ctx.font = `700 150px ${SERIF}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText(RANK_LABELS[card.rank], WIDTH / 2, MID_Y - 30);
+  ctx.beginPath();
+  ctx.rect(FRAME.x, FRAME.y, FRAME.w, MID_Y - FRAME.y);
+  ctx.clip();
+  ctx.translate(FRAME.x, FRAME.y);
+  drawCourtFigure(ctx, card, FRAME.w, MID_Y - FRAME.y);
   ctx.restore();
+  drawPip(ctx, card.suit, FRAME.x + 32, FRAME.y + 36, 32);
 }
 
 function drawCourt(ctx: CanvasRenderingContext2D, card: Card) {
@@ -241,21 +238,28 @@ function drawCourt(ctx: CanvasRenderingContext2D, card: Card) {
   ctx.beginPath();
   ctx.roundRect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, 10);
   ctx.fill();
+  ctx.restore();
+
+  drawCourtHalf(ctx, card);
+  ctx.save();
+  ctx.translate(WIDTH, HEIGHT);
+  ctx.rotate(Math.PI);
+  drawCourtHalf(ctx, card);
+  ctx.restore();
+
+  // The frame and the line between the two halves go on top of the figures.
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, 10);
   ctx.lineWidth = 5;
   ctx.strokeStyle = color;
   ctx.stroke();
-  ctx.globalAlpha = 0.5;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(FRAME.x + 11, FRAME.y + 11, FRAME.w - 22, FRAME.h - 22, 6);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
 
   // A thin line with a small diamond where the two halves meet.
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(FRAME.x + 26, MID_Y);
-  ctx.lineTo(FRAME.x + FRAME.w - 26, MID_Y);
+  ctx.moveTo(FRAME.x, MID_Y);
+  ctx.lineTo(FRAME.x + FRAME.w, MID_Y);
   ctx.stroke();
   ctx.fillStyle = COURT_PAPER;
   ctx.beginPath();
@@ -266,13 +270,6 @@ function drawCourt(ctx: CanvasRenderingContext2D, card: Card) {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.restore();
-
-  drawCourtHalf(ctx, card);
-  ctx.save();
-  ctx.translate(WIDTH, HEIGHT);
-  ctx.rotate(Math.PI);
-  drawCourtHalf(ctx, card);
   ctx.restore();
 }
 

@@ -14,3 +14,6 @@ export const outlineButton = `${button} border-cream/90 bg-wood-dark/30 text-cre
 
 /** The main action on paper (the score card, the rules). */
 export const paperButton = `${button} border-maroon bg-maroon text-cream hover:bg-card-red focus-visible:outline-maroon`;
+
+/** A second action on paper: a maroon outline. */
+export const paperOutlineButton = `${button} border-maroon bg-transparent text-maroon hover:bg-maroon/10 focus-visible:outline-maroon`;

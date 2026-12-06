@@ -6,42 +6,59 @@ const valid = (top: string, sequence: string) =>
   isValidSequence(card(top), cards(sequence));
 
 describe("canOpen", () => {
-  it("allows one rank up or down in any suit", () => {
-    expect(canOpen(card("7c"), card("6h"))).toBe(true);
-    expect(canOpen(card("7c"), card("8d"))).toBe(true);
+  it("allows one or two ranks up or down in the table card's suit", () => {
+    expect(canOpen(card("7c"), card("6c"))).toBe(true);
     expect(canOpen(card("7c"), card("8c"))).toBe(true);
-  });
-
-  it("allows two ranks up or down in the same suit only", () => {
     expect(canOpen(card("7c"), card("5c"))).toBe(true);
     expect(canOpen(card("7c"), card("9c"))).toBe(true);
-    expect(canOpen(card("7c"), card("5h"))).toBe(false);
-    expect(canOpen(card("7c"), card("9s"))).toBe(false);
   });
 
-  it("refuses the same rank and anything further away", () => {
-    expect(canOpen(card("7c"), card("7h"))).toBe(false);
+  it("refuses every other suit, even one rank away", () => {
+    expect(canOpen(card("7c"), card("6h"))).toBe(false);
+    expect(canOpen(card("7c"), card("8d"))).toBe(false);
+    expect(canOpen(card("7c"), card("5h"))).toBe(false);
+    expect(canOpen(card("Qd"), card("Kh"))).toBe(false);
+  });
+
+  it("refuses anything further away", () => {
     expect(canOpen(card("7c"), card("10c"))).toBe(false);
     expect(canOpen(card("7c"), card("Kd"))).toBe(false);
   });
 
+  it("allows the table card's rank in another suit: a double on the table card", () => {
+    expect(canOpen(card("4s"), card("4h"))).toBe(true);
+    expect(canOpen(card("7c"), card("7d"))).toBe(true);
+    // Two real queens double, whatever their colour.
+    expect(canOpen(card("Qs"), card("Qh"))).toBe(true);
+    expect(canOpen(card("Qd"), card("Qc"))).toBe(true);
+  });
+
+  it("doesn't let a joker double on the table card", () => {
+    // The queen of spades can't count as 4♠ to double on 4♥.
+    expect(canOpen(card("4h"), card("Qs"))).toBe(false);
+    expect(canOpen(card("9d"), card("Qc"))).toBe(false);
+  });
+
   it("wraps from king to ace to 2", () => {
-    expect(canOpen(card("Kh"), card("As"))).toBe(true);
+    expect(canOpen(card("Kh"), card("Ah"))).toBe(true);
     expect(canOpen(card("Kh"), card("2h"))).toBe(true);
-    expect(canOpen(card("Kh"), card("2s"))).toBe(false);
-    expect(canOpen(card("Ad"), card("Kc"))).toBe(true);
+    expect(canOpen(card("Kh"), card("As"))).toBe(false);
+    expect(canOpen(card("Ad"), card("Kd"))).toBe(true);
     expect(canOpen(card("Ad"), card("Qd"))).toBe(true);
   });
 
-  it("lets a black queen (joker) open as a card of its own suit", () => {
-    // On 7♣ the queen of spades counts as 6♠ or 8♠.
-    expect(canOpen(card("7c"), card("Qs"))).toBe(true);
-    expect(canOpen(card("2h"), card("Qc"))).toBe(true);
+  it("lets a black queen (joker) open only on its own suit", () => {
+    // On 7♠ the queen of spades counts as 5♠, 6♠, 8♠ or 9♠.
+    expect(canOpen(card("7s"), card("Qs"))).toBe(true);
+    expect(canOpen(card("2c"), card("Qc"))).toBe(true);
+    expect(canOpen(card("7c"), card("Qs"))).toBe(false);
+    expect(canOpen(card("2h"), card("Qc"))).toBe(false);
   });
 
   it("treats a red queen as an ordinary queen", () => {
     expect(canOpen(card("Jh"), card("Qh"))).toBe(true);
     expect(canOpen(card("10d"), card("Qd"))).toBe(true);
+    expect(canOpen(card("Jc"), card("Qh"))).toBe(false);
     expect(canOpen(card("5d"), card("Qd"))).toBe(false);
   });
 });
@@ -51,20 +68,55 @@ describe("isValidSequence", () => {
     expect(valid("7c", "")).toBe(false);
   });
 
-  it("allows doubles: two fives on a 4", () => {
-    expect(valid("4h", "5c 5d")).toBe(true);
-    expect(valid("4h", "5c 5d 5s 5h")).toBe(true);
+  it("allows only doubles after a double on the table card", () => {
+    expect(valid("4s", "4h")).toBe(true);
+    expect(valid("4s", "4h 4d 4c")).toBe(true);
+    // A straight is only for a turn that starts in the table card's suit.
+    expect(valid("7h", "7c 8c")).toBe(false);
+    expect(valid("4s", "4h 5h 6h")).toBe(false);
+    expect(valid("4s", "4h 4d 5d")).toBe(false);
+    expect(valid("4s", "4h 6h")).toBe(false);
+    // Not through a joker either.
+    expect(valid("7h", "7c Qc")).toBe(false);
+  });
+
+  it("offers no straight card after a double on the table card", () => {
+    const hand = ["7c", "8c", "Qc", "7d"].map((c, i) => ({
+      id: `c${i}`,
+      card: card(c),
+    }));
+    expect(nextCards(card("7h"), [card("7c")], hand)).toEqual(["c3"]);
+  });
+
+  it("allows doubles after an opening card in the table suit", () => {
+    expect(valid("4c", "5c 5d")).toBe(true);
+    expect(valid("4c", "5c 5d 5s 5h")).toBe(true);
+    expect(valid("4h", "5c 5d")).toBe(false);
   });
 
   it("continues from the card that ended on top", () => {
-    expect(valid("4h", "5c 5d 6d")).toBe(true);
-    expect(valid("4h", "5c 5d 6c")).toBe(false);
+    expect(valid("4c", "5c 5d 6d")).toBe(true);
+    expect(valid("4c", "5c 5d 6c")).toBe(false);
   });
 
-  it("allows a straight in one suit, skipping a rank at a time", () => {
+  it("allows a straight in the table suit, skipping a rank at a time", () => {
     expect(valid("6c", "7c 9c Jc Kc")).toBe(true);
     expect(valid("6c", "7c 9c 10c Jc Kc")).toBe(true);
-    expect(valid("10s", "9s 7s 5s 4s")).toBe(true);
+  });
+
+  it("lets a straight only go up", () => {
+    // The queen of clubs on the table, then J♣ 10♣ 9♣: a straight going down.
+    expect(valid("Qc", "Jc 10c 9c")).toBe(false);
+    expect(valid("10s", "9s 7s 5s 4s")).toBe(false);
+    expect(valid("8c", "9c 10c Jc")).toBe(true);
+  });
+
+  it("still allows one lower card, and a double after it", () => {
+    expect(valid("Qc", "Jc")).toBe(true);
+    expect(valid("5c", "4c 4d 5d 6d")).toBe(true);
+    expect(valid("5c", "4c 4d 3d")).toBe(false);
+    // A lower first card can't turn into a straight going up either.
+    expect(valid("7c", "6c 8c")).toBe(false);
   });
 
   it("lets a straight go round from king to ace", () => {
@@ -81,21 +133,51 @@ describe("isValidSequence", () => {
     expect(valid("6c", "7c 10c")).toBe(false);
   });
 
-  it("starts a straight in the suit of its first card", () => {
-    expect(valid("7c", "8d 9d 10d")).toBe(true);
-    expect(valid("7c", "8d 7d 6d")).toBe(true);
+  it("skips a rank only in the table suit, also after a double", () => {
+    // After switching to diamonds with a double, diamonds go one rank at a time.
+    expect(valid("4c", "5c 5d 6d 7d")).toBe(true);
+    expect(valid("4c", "5c 5d 7d")).toBe(false);
+    // Back in the table suit, skipping is allowed again.
+    expect(valid("4c", "5c 5d 6d 6c 8c")).toBe(true);
+  });
+
+  it("refuses a heart opening and a spade skip on the queen of diamonds", () => {
+    expect(valid("Qd", "Kh 2h 2s 4s")).toBe(false);
+    expect(valid("Qd", "Kd Kh")).toBe(true);
+    expect(valid("Qd", "Kd Kh Ah")).toBe(true);
+    expect(valid("Qd", "Kd Kh 2h")).toBe(false);
   });
 
   it("lets a joker stand in for a missing card of its own suit", () => {
     expect(valid("7c", "Qc 9c")).toBe(true);
     expect(valid("6c", "7c Qc 9c")).toBe(true);
-    expect(valid("4h", "5c Qs 5d")).toBe(true);
-    expect(valid("7c", "Qs Qc")).toBe(true);
+  });
+
+  it("doesn't let a joker make a double while she stands in for another card", () => {
+    // Lutgarde's Q♠ K♦ A♦ on J♠: the queen would be K♠ and then double into diamonds.
+    expect(valid("Js", "Qs Kd Ad")).toBe(false);
+    expect(valid("4c", "5c Qs 5d")).toBe(false);
+    expect(valid("7c", "Qc Qs")).toBe(false);
+  });
+
+  it("keeps a straight through a joker in her suit", () => {
+    expect(valid("Js", "Qs Ks As")).toBe(true);
+  });
+
+  it("still doubles a black queen with another queen", () => {
+    expect(valid("Jc", "Qc Qs")).toBe(true);
+    expect(valid("Ks", "Qs Qd")).toBe(true);
   });
 
   it("doesn't let a joker stand in for another suit", () => {
     expect(valid("7c", "Qs 9c")).toBe(false);
     expect(valid("6c", "7c Qs 9c")).toBe(false);
+  });
+
+  it("doesn't let a joker skip a rank outside the table suit", () => {
+    // The queen of spades can be 6♠ after 5♠, but 8♠ would then be a skip in spades.
+    expect(valid("4c", "5c 5s Qs 7s")).toBe(true);
+    expect(valid("4c", "5c 5s Qs 8s")).toBe(false);
   });
 
   it("never lets a joker into a red straight", () => {
@@ -118,12 +200,13 @@ describe("nextCards", () => {
   ];
 
   it("lists the cards that can open the move", () => {
-    expect(nextCards(card("4h"), [], hand)).toEqual(["a", "b"]);
+    expect(nextCards(card("4c"), [], hand)).toEqual(["a"]);
+    expect(nextCards(card("4d"), [], hand)).toEqual(["b", "d"]);
   });
 
   it("lists the cards that can follow what is chosen so far", () => {
-    expect(nextCards(card("4h"), cards("5c"), hand)).toEqual(["b"]);
-    expect(nextCards(card("4h"), cards("5d"), hand)).toEqual(["a", "d"]);
+    expect(nextCards(card("4c"), cards("5c"), hand)).toEqual(["b"]);
+    expect(nextCards(card("4d"), cards("5d"), hand)).toEqual(["a", "d"]);
   });
 
   it("lists nothing after an invalid start", () => {
@@ -137,8 +220,9 @@ describe("bestSequence", () => {
       id: `h${i}`,
       card: c,
     }));
-    const best = bestSequence(card("4h"), hand, (s) => s.length);
-    expect(best.map((h) => h.card)).toEqual(cards("5c 5d 6d 8d"));
+    // On 4♣ the 8♦ can't follow: skipping a rank is for clubs only.
+    const best = bestSequence(card("4c"), hand, (s) => s.length);
+    expect(best.map((h) => h.card)).toEqual(cards("5c 5d 6d"));
   });
 
   it("returns nothing when no card fits", () => {

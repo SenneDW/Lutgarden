@@ -1,11 +1,11 @@
 import type { Card, GameView } from "@lutgarden/engine";
 import { describe, expect, it } from "vitest";
-import { selectableCards, toggleSelection } from "./selection";
+import { isJump, selectableCards, toggleSelection } from "./selection";
 
 const c = (suit: Card["suit"], rank: Card["rank"]): Card => ({ suit, rank });
 
-/** A view where it's your turn, with 4♥ on top of the discard pile. */
-function viewWith(kind: "play" | "jump"): GameView {
+/** A view where it's your turn, with 4♦ on top of the discard pile. */
+function viewWith(kind: "play" | "jump" | "queen"): GameView {
   return {
     me: 0,
     players: [
@@ -22,7 +22,7 @@ function viewWith(kind: "play" | "jump"): GameView {
       { name: "Lutgarde", score: 0, hand: [{ id: "x", face: null }] },
     ],
     drawPile: [],
-    discardPile: [{ id: "t", face: c("hearts", 4) }],
+    discardPile: [{ id: "t", face: c("diamonds", 4) }],
     phase: "playing",
     current: 0,
     dealer: 1,
@@ -32,14 +32,19 @@ function viewWith(kind: "play" | "jump"): GameView {
     lastMove: null,
     turn: 1,
     options:
-      kind === "play" ? { kind: "play", startCards: ["a", "b"] } : { kind },
+      kind === "play"
+        ? { kind: "play", startCards: ["b", "c"], canJump: false }
+        : kind === "queen"
+          ? // Pretend only "b" fits and is a black queen.
+            { kind: "play", startCards: ["b"], canJump: true }
+          : { kind: "jump" },
   };
 }
 
 describe("selection", () => {
   it("offers only the cards that can come next", () => {
     const view = viewWith("play");
-    expect([...selectableCards(view, [])]).toEqual(["a", "b"]);
+    expect([...selectableCards(view, [])]).toEqual(["b", "c"]);
     expect([...selectableCards(view, ["b"])]).toEqual(["a", "c"]);
   });
 
@@ -52,12 +57,24 @@ describe("selection", () => {
 
   it("takes back a card together with the cards chosen after it", () => {
     const view = viewWith("play");
-    expect(toggleSelection(view, ["a", "b", "c"], "b")).toEqual(["a"]);
+    expect(toggleSelection(view, ["b", "a"], "b")).toEqual([]);
   });
 
   it("keeps one card at a time while jumping", () => {
     const view = viewWith("jump");
     expect(selectableCards(view, []).size).toBe(4);
     expect(toggleSelection(view, ["a"], "d")).toEqual(["d"]);
+    expect(isJump(view, ["d"])).toBe(true);
+  });
+
+  it("lets you jump with another card when only a black queen fits", () => {
+    const view = viewWith("queen");
+    expect(selectableCards(view, []).size).toBe(4);
+    expect(toggleSelection(view, [], "d")).toEqual(["d"]);
+    expect(isJump(view, ["d"])).toBe(true);
+    // Another card replaces the one to jump with; the queen starts a play instead.
+    expect(toggleSelection(view, ["d"], "a")).toEqual(["a"]);
+    expect(toggleSelection(view, ["d"], "b")).toEqual(["b"]);
+    expect(isJump(view, ["b"])).toBe(false);
   });
 });

@@ -9,12 +9,29 @@ function cardWeight(card: Card): number {
 }
 
 /**
- * Lutgarde, the computer opponent. She only sees her own view, so she can't cheat.
+ * The card to jump with: the one that costs the fewest penalty cards, preferring a red queen
+ * (the next player draws too) and otherwise the card that would weigh most in the hand.
+ */
+function bestJump(top: Card, cards: readonly HandCard[]): HandCard | null {
+  const value = (h: HandCard) =>
+    -jumpPenalty(top, h.card) * 100 +
+    (isRedQueen(h.card) ? 150 : 0) +
+    cardWeight(h.card);
+  return cards.reduce<HandCard | null>(
+    (best, h) => (best === null || value(h) > value(best) ? h : best),
+    null,
+  );
+}
+
+/**
+ * A grandmother at the table, played by the computer. She only sees her own view, so she
+ * can't cheat.
  *
  * - Playing: she puts down as many cards as she can, preferring to get rid of high spades and
  *   red queens (which make the next player draw) and saving black queens (jokers) for later.
- * - Jumping: she picks the card that costs the fewest penalty cards, preferring a red queen
- *   and otherwise the card that would weigh most in her hand.
+ * - Jumping: see bestJump.
+ * - Keeping a joker: when only a black queen fits and she still has plenty of cards, she jumps
+ *   instead, as long as that costs just one card.
  */
 export function chooseAction(view: GameView): Action | null {
   const options = view.options;
@@ -29,12 +46,8 @@ export function chooseAction(view: GameView): Action | null {
   if (!top || hand.length === 0) return null;
 
   if (options.kind === "jump") {
-    const value = (h: HandCard) =>
-      -jumpPenalty(top, h.card) * 100 +
-      (isRedQueen(h.card) ? 150 : 0) +
-      cardWeight(h.card);
-    const best = hand.reduce((a, b) => (value(b) > value(a) ? b : a));
-    return { type: "jump", cardId: best.id };
+    const jump = bestJump(top, hand);
+    return jump ? { type: "jump", cardId: jump.id } : null;
   }
 
   const score = (sequence: readonly HandCard[]) => {
@@ -49,5 +62,14 @@ export function chooseAction(view: GameView): Action | null {
   };
   const sequence = bestSequence(top, hand, score);
   if (sequence.length === 0) return null;
+
+  const onlyJokers = sequence.every((h) => isJoker(h.card));
+  if (options.canJump && onlyJokers && hand.length > 3) {
+    const others = hand.filter((h) => !options.startCards.includes(h.id));
+    const jump = bestJump(top, others);
+    if (jump && jumpPenalty(top, jump.card) === 1) {
+      return { type: "jump", cardId: jump.id };
+    }
+  }
   return { type: "play", cardIds: sequence.map((h) => h.id) };
 }

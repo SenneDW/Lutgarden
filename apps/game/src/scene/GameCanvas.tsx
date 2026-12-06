@@ -7,7 +7,8 @@ import {
 } from "@lutgarden/engine";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Vector3 } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
+import { playEffect, SHUFFLE_MS } from "../audio/effects";
 import {
   type Choreography,
   deal,
@@ -21,6 +22,7 @@ import {
   homeFan,
   layout,
   NARROW_ASPECT,
+  seatsOf,
   stackPose,
   type TableShape,
   tableShape,
@@ -31,6 +33,7 @@ import { ME, useGame } from "../game/store";
 import { Card3D } from "./Card3D";
 import { roundedFace, roundedSlab } from "./cardGeometry";
 import { MAT_RADIUS, matTexture, woodTexture } from "./cardTextures";
+import { type ScreenSpot, useSeatSpots } from "./seatSpots";
 import { useReducedMotion } from "./useReducedMotion";
 
 const BACKGROUND = "#21140b";
@@ -38,7 +41,21 @@ const MAT_THICKNESS = 0.03;
 /** How fast the camera glides between the home screen and the table (per second). */
 const CAMERA_RATE = 2.6;
 
-function cameraSpot(aspect: number, home: boolean) {
+/**
+ * Room kept free at the bottom of the screen for the turn message and its buttons (px): one row
+ * on a wide screen, the message above the buttons on a phone.
+ */
+const FOOTER_BAND = { wide: 64, narrow: 124 };
+
+interface CameraSpot {
+  position: Vector3;
+  look: Vector3;
+  /** How far the picture is pushed up (px), to clear the band at the bottom. */
+  shift: number;
+}
+
+function cameraSpot(width: number, height: number, home: boolean): CameraSpot {
+  const aspect = width / height;
   const narrow = aspect < NARROW_ASPECT;
   if (home && narrow) {
     // The menu fills the top of a phone; look past the deck so it sits low on the screen.
@@ -47,6 +64,7 @@ function cameraSpot(aspect: number, home: boolean) {
     return {
       look,
       position: look.clone().add(new Vector3(0, 6.6 * d, 6.4 * d)),
+      shift: 0,
     };
   }
   if (home) {
@@ -56,31 +74,44 @@ function cameraSpot(aspect: number, home: boolean) {
     return {
       look,
       position: look.clone().add(new Vector3(0.7, 5.6 * d, 5.4 * d)),
+      shift: 0,
     };
   }
-  // Keep the whole table in view, from wide screens down to a phone held upright.
-  const d = narrow ? Math.max(1, 0.7 / aspect) : Math.max(1, 1.45 / aspect);
+  // Keep the whole table in view, from wide screens down to a phone held upright, in the space
+  // above the band: frame it as if the screen ended there, then push the picture up into it.
+  const band = narrow ? FOOTER_BAND.narrow : FOOTER_BAND.wide;
+  const free = Math.max(height / 2, height - band);
+  const fit = width / free;
+  const d =
+    (narrow ? Math.max(1, 0.7 / fit) : Math.max(1, 1.45 / fit)) *
+    (height / free);
   return {
     // On a tall screen, aim a little further back so the table sits lower and fills it.
     look: new Vector3(0, 0, narrow ? -0.6 : 0.45),
     position: new Vector3(0, 7.6 * d, 5.6 * d),
+    shift: (height - free) / 2,
   };
 }
 
 /** Glides the camera between the home screen and the table; on the home screen it drifts. */
 function CameraRig({ home }: { home: boolean }) {
   const camera = useThree((s) => s.camera);
-  const aspect = useThree((s) => s.size.width / s.size.height);
+  const width = useThree((s) => s.size.width);
+  const height = useThree((s) => s.size.height);
   const invalidate = useThree((s) => s.invalidate);
   const reducedMotion = useReducedMotion();
-  const spot = useMemo(() => cameraSpot(aspect, home), [aspect, home]);
-  const current = useRef<{ position: Vector3; look: Vector3 } | null>(null);
+  const spot = useMemo(
+    () => cameraSpot(width, height, home),
+    [width, height, home],
+  );
+  const current = useRef<CameraSpot | null>(null);
 
   useLayoutEffect(() => {
     if (!current.current || reducedMotion) {
       current.current = {
         position: spot.position.clone(),
         look: spot.look.clone(),
+        shift: spot.shift,
       };
     }
     invalidate();
@@ -92,12 +123,19 @@ function CameraRig({ home }: { home: boolean }) {
     const k = 1 - Math.exp(-Math.min(delta, 0.05) * CAMERA_RATE);
     c.position.lerp(spot.position, k);
     c.look.lerp(spot.look, k);
+    c.shift += (spot.shift - c.shift) * k;
     const settled =
       c.position.distanceToSquared(spot.position) < 1e-6 &&
-      c.look.distanceToSquared(spot.look) < 1e-6;
+      c.look.distanceToSquared(spot.look) < 1e-6 &&
+      Math.abs(c.shift - spot.shift) < 0.05;
     if (settled) {
       c.position.copy(spot.position);
       c.look.copy(spot.look);
+      c.shift = spot.shift;
+    }
+    // A lens shift: the picture moves up without the camera tilting.
+    if (camera instanceof PerspectiveCamera) {
+      camera.setViewOffset(width, height, 0, c.shift, width, height);
     }
 
     camera.position.copy(c.position);
@@ -258,6 +296,8 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
     const wait = stage.queens
       ? QUEENS_HOME_MS + (QUEENS.length - 1) * 70
       : duration(stage.moves);
+    // The deck is shuffled as the cards come together, ending as the dealing starts.
+    if (!reducedMotion) playEffect("shuffle", Math.max(0, wait - SHUFFLE_MS));
     const timer = setTimeout(
       () => {
         const game = useGame.getState();
@@ -349,12 +389,50 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
   );
 }
 
+function sameSpots(
+  a: Record<number, ScreenSpot>,
+  b: Record<number, ScreenSpot>,
+): boolean {
+  const keys = Object.keys(b);
+  if (Object.keys(a).length !== keys.length) return false;
+  return keys.every((k) => {
+    const p = a[Number(k)];
+    const q = b[Number(k)];
+    return p && q && p.x === q.x && p.y === q.y;
+  });
+}
+
+/** Works out where each grandmother's name tag goes on the screen, as the camera moves. */
+function SeatTracker({ shape }: { shape: TableShape }) {
+  const view = useGame((s) => s.view);
+  const seats = seatsOf(view, shape);
+  const point = useMemo(() => new Vector3(), []);
+
+  useFrame(({ camera, size }) => {
+    camera.updateMatrixWorld();
+    const spots: Record<number, ScreenSpot> = {};
+    for (const [player, seat] of seats) {
+      point.set(seat.tag[0], 0, seat.tag[1]).project(camera);
+      spots[player] = {
+        x: Math.round(((point.x + 1) / 2) * size.width),
+        y: Math.round(((1 - point.y) / 2) * size.height),
+      };
+    }
+    if (!sameSpots(useSeatSpots.getState().spots, spots)) {
+      useSeatSpots.setState({ spots });
+    }
+  });
+  useEffect(() => () => useSeatSpots.setState({ spots: {} }), []);
+  return null;
+}
+
 function Scene({ home }: { home: boolean }) {
   const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
   const shape = tableShape(narrow);
   return (
     <>
       <CameraRig home={home} />
+      {!home && <SeatTracker shape={shape} />}
       <Table shape={shape} />
       <Cards home={home} shape={shape} />
     </>

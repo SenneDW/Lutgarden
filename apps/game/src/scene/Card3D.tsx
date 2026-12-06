@@ -1,6 +1,7 @@
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Euler, type Group, Quaternion, Vector3 } from "three";
+import { playCardMove } from "../audio/effects";
 import { FLIGHT_MS } from "../game/choreography";
 import { CARD_THICKNESS, type CardPose, type Vec3 } from "../game/layout";
 import { bodyGeometry, faceGeometry } from "./cardGeometry";
@@ -125,23 +126,32 @@ export function Card3D({
       flight.current = null;
       return;
     }
+    // Only real trips make a sound: not the hand shuffling up a little after a play.
+    const flip = angle > 1.6;
+    const heard = distance > 0.6 || flip;
     if (reducedMotion) {
       from.pos.copy(toPos);
       from.quat.copy(toQuat);
       flight.current = null;
+      if (heard) playCardMove(0, 0);
       invalidate();
       return;
     }
     const travelArc = distance > 0.6 ? Math.min(0.5, 0.1 + distance * 0.07) : 0;
+    const duration = Math.min(
+      FLIGHT_MS,
+      MIN_FLIGHT_MS + distance * 75 + angle * 45,
+    );
     flight.current = {
       fromPos: from.pos.clone(),
       fromQuat: from.quat.clone(),
       toPos,
       toQuat,
       start: performance.now() + delay,
-      duration: Math.min(FLIGHT_MS, MIN_FLIGHT_MS + distance * 75 + angle * 45),
-      arc: Math.max(travelArc, angle > 1.6 ? FLIP_ARC : 0),
+      duration,
+      arc: Math.max(travelArc, flip ? FLIP_ARC : 0),
     };
+    if (heard) playCardMove(delay, duration);
     invalidate();
   }, [px, py, pz, rx, ry, rz]);
 

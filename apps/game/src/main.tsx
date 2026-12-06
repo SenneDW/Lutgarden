@@ -6,10 +6,15 @@ import "@fontsource/reenie-beanie/400.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { followGame } from "./audio/gameSounds";
+import { initSound } from "./audio/sound";
 import "./index.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");
+
+initSound();
+followGame();
 
 /**
  * The cards are drawn on a canvas, which only uses a font that has already loaded. Wait for

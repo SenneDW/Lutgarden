@@ -1,4 +1,4 @@
-import { isRedQueen, standardDeck } from "./deck";
+import { isJoker, isRedQueen, standardDeck } from "./deck";
 import { canOpen, isValidSequence } from "./moves";
 import { shuffle } from "./random";
 import { jumpPenalty } from "./ranks";
@@ -134,8 +134,17 @@ export function turnOptions(state: GameState, player: number): TurnOptions {
   const top = topCard(state);
   const hand = state.players[player]?.hand ?? [];
   const startCards = hand.filter((id) => canOpen(top, cardOf(state, id)));
-  if (startCards.length > 0) return { kind: "play", startCards };
-  return state.phase === "opening" ? { kind: "pass" } : { kind: "jump" };
+  // Who can open must open, even with a queen; who can't open passes.
+  if (state.phase === "opening") {
+    return startCards.length > 0
+      ? { kind: "play", startCards, canJump: false }
+      : { kind: "pass" };
+  }
+  if (startCards.length === 0) return { kind: "jump" };
+  // When only black queens fit, a player may jump with another card to keep her for later.
+  const onlyJokers = startCards.every((id) => isJoker(cardOf(state, id)));
+  const canJump = onlyJokers && hand.some((id) => !startCards.includes(id));
+  return { kind: "play", startCards, canJump };
 }
 
 /**
@@ -278,8 +287,12 @@ export function applyAction(
     }
 
     case "jump": {
-      if (options.kind !== "jump") return illegal;
       if (!hand.includes(action.cardId)) return illegal;
+      const keepsQueen =
+        options.kind === "play" &&
+        options.canJump &&
+        !options.startCards.includes(action.cardId);
+      if (options.kind !== "jump" && !keepsQueen) return illegal;
       const card = cardOf(state, action.cardId);
       const penalty = jumpPenalty(topCard(state), card);
       const placed = removeFromHand(state, player, [action.cardId]);

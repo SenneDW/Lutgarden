@@ -1,6 +1,6 @@
 import { createGame, viewFor } from "@lutgarden/engine";
 import { describe, expect, it } from "vitest";
-import { jitter, layout } from "./layout";
+import { jitter, layout, seatsOf, tableShape } from "./layout";
 
 const view = viewFor(createGame({ seed: 11, playerNames: ["You", "Bot"] }), 0);
 
@@ -11,13 +11,32 @@ describe("layout", () => {
   });
 
   it.each([
-    false,
-    true,
-  ])("puts no two cards in the same spot (narrow: %s)", (narrow) => {
-    const spots = [...layout(view, narrow).values()].map((p) =>
+    [2, false],
+    [2, true],
+    [3, false],
+    [3, true],
+    [4, false],
+    [4, true],
+  ])("puts no two cards in the same spot (%i players, narrow: %s)", (count, narrow) => {
+    const names = ["You", "Lutgarde", "Annie", "Janine"].slice(0, count);
+    const game = viewFor(createGame({ seed: 11, playerNames: names }), 0);
+    const poses = layout(game, narrow);
+    expect(poses.size).toBe(52);
+    const spots = [...poses.values()].map((p) =>
       p.position.map((n) => n.toFixed(4)).join(","),
     );
     expect(new Set(spots).size).toBe(spots.length);
+  });
+
+  it("seats the player after you on your left, then round the table", () => {
+    const names = ["You", "Lutgarde", "Annie", "Janine"];
+    const game = viewFor(createGame({ seed: 11, playerNames: names }), 0);
+    const seats = seatsOf(game, tableShape(false));
+    expect(seats.map(([player]) => player)).toEqual([1, 2, 3]);
+    const [left, across, right] = seats.map(([, seat]) => seat);
+    expect(left?.x).toBeLessThan(0);
+    expect(across?.x).toBe(0);
+    expect(right?.x).toBeGreaterThan(0);
   });
 
   it("shows your own hand face up and the opponent's face down", () => {

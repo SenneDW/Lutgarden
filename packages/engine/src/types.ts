@@ -52,7 +52,7 @@ export interface LastMove {
   kind: "play" | "jump" | "pass" | "redeal";
   /** Cards put on the discard pile, in order; the last one ended on top. */
   cards: Card[];
-  /** Penalty cards the player drew (after a jump). */
+  /** Penalty cards the player drew after a jump. */
   drew: number;
   /** Cards the next player had to draw because of red queens. */
   forced: { player: number; count: number } | null;
@@ -97,8 +97,10 @@ export interface GameState {
 
 /**
  * - play: one or more cards in order; the first must fit the top card, every next one must
- *   follow the card before it (same rank, or a straight step in the same suit).
- * - jump: one card that doesn't fit, only when nothing fits; costs penalty cards.
+ *   follow the card before it (same rank, or a straight step in the same suit; a step of two
+ *   only in the table card's suit).
+ * - jump: one card that doesn't fit, when nothing fits (or only a black queen does, to keep
+ *   her); costs penalty cards.
  * - pass: only while opening, when nothing fits.
  */
 export type Action =
@@ -113,10 +115,14 @@ export type ApplyResult =
 /** Why a move was refused. A code, not a message: the UI decides how to say it. */
 export type ApplyError = "game-over" | "not-your-turn" | "illegal-move";
 
-/** What a player can do right now. */
+/**
+ * What a player can do right now. `canJump` with "play": only black queens fit, so the player
+ * may jump with one of the other cards instead, to keep the queen for later (not while
+ * opening: who can open must open).
+ */
 export type TurnOptions =
   | { kind: "wait" }
-  | { kind: "play"; startCards: CardId[] }
+  | { kind: "play"; startCards: CardId[]; canJump: boolean }
   | { kind: "jump" }
   | { kind: "pass" };
 

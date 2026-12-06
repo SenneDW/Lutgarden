@@ -91,7 +91,7 @@ describe("createGame", () => {
 
 describe("playing cards", () => {
   it("puts the cards on the discard pile in order and passes the turn", () => {
-    const state = rigged({ hands: ["5c 5d 9s", "2h"], discard: "4h" });
+    const state = rigged({ hands: ["5c 5d 9s", "2h"], discard: "4c" });
     const next = act(state, 0, {
       type: "play",
       cardIds: idsOf(state, 0, "5c 5d"),
@@ -109,7 +109,7 @@ describe("playing cards", () => {
   });
 
   it("refuses a card that doesn't fit", () => {
-    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4h" });
+    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4c" });
     const result = applyAction(state, 0, {
       type: "play",
       cardIds: idsOf(state, 0, "9s"),
@@ -118,7 +118,7 @@ describe("playing cards", () => {
   });
 
   it("refuses cards the player doesn't hold, or the same card twice", () => {
-    const state = rigged({ hands: ["5c", "5d"], discard: "4h" });
+    const state = rigged({ hands: ["5c", "5d"], discard: "4c" });
     const theirs = idsOf(state, 1, "5d");
     const mine = idsOf(state, 0, "5c");
     expect(applyAction(state, 0, { type: "play", cardIds: theirs }).ok).toBe(
@@ -130,7 +130,7 @@ describe("playing cards", () => {
   });
 
   it("refuses a move out of turn", () => {
-    const state = rigged({ hands: ["5c", "5d"], discard: "4h" });
+    const state = rigged({ hands: ["5c", "5d"], discard: "4c" });
     const result = applyAction(state, 1, {
       type: "play",
       cardIds: idsOf(state, 1, "5d"),
@@ -139,10 +139,11 @@ describe("playing cards", () => {
   });
 
   it("refuses a jump or a pass while a card fits", () => {
-    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4h" });
+    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4c" });
     expect(turnOptions(state, 0)).toEqual({
       kind: "play",
       startCards: idsOf(state, 0, "5c"),
+      canJump: false,
     });
     const [nine] = idsOf(state, 0, "9s");
     expect(
@@ -152,11 +153,96 @@ describe("playing cards", () => {
   });
 });
 
+describe("jumping to keep a black queen", () => {
+  it("is allowed when only a black queen fits", () => {
+    const state = rigged({ hands: ["Qc 9c", "2h"], discard: "4c", draw: "8d" });
+    expect(turnOptions(state, 0)).toEqual({
+      kind: "play",
+      startCards: idsOf(state, 0, "Qc"),
+      canJump: true,
+    });
+    const [nine] = idsOf(state, 0, "9c");
+    const next = act(state, 0, { type: "jump", cardId: nine as string });
+    expect(handOf(next, 0)).toEqual(cards("Qc 8d"));
+    expect(topOf(next)).toEqual(cards("9c")[0]);
+    expect(next.lastMove).toMatchObject({ player: 0, kind: "jump", drew: 1 });
+  });
+
+  it("is not a jump with the queen herself", () => {
+    const state = rigged({ hands: ["Qc 9c", "2h"], discard: "4c", draw: "8d" });
+    const [queen] = idsOf(state, 0, "Qc");
+    expect(
+      applyAction(state, 0, { type: "jump", cardId: queen as string }).ok,
+    ).toBe(false);
+  });
+
+  it("is not allowed while another card fits", () => {
+    const state = rigged({ hands: ["5c Qc 9s", "2h"], discard: "4c" });
+    expect(turnOptions(state, 0)).toMatchObject({ canJump: false });
+    const [nine] = idsOf(state, 0, "9s");
+    expect(
+      applyAction(state, 0, { type: "jump", cardId: nine as string }).ok,
+    ).toBe(false);
+  });
+
+  it("doesn't count a red queen: she is an ordinary card", () => {
+    const state = rigged({ hands: ["Qh 9s", "2h"], discard: "Jh" });
+    expect(turnOptions(state, 0)).toMatchObject({ canJump: false });
+  });
+
+  it("is not allowed while opening: who can open must, even with a queen", () => {
+    const state = rigged({
+      hands: ["Qc 9s", "2h"],
+      discard: "4c",
+      draw: "8d",
+      phase: "opening",
+    });
+    expect(turnOptions(state, 0)).toMatchObject({
+      kind: "play",
+      canJump: false,
+    });
+    const [nine] = idsOf(state, 0, "9s");
+    expect(
+      applyAction(state, 0, { type: "jump", cardId: nine as string }).ok,
+    ).toBe(false);
+  });
+
+  it("is what a grandmother does when the jump costs one card", () => {
+    const state = rigged({
+      hands: ["2h", "Qc 9c 2d 3d"],
+      discard: "4c",
+      draw: "8d",
+    });
+    const view = viewFor({ ...state, current: 1 }, 1);
+    const [nine] = idsOf(state, 1, "9c");
+    expect(chooseAction(view)).toEqual({ type: "jump", cardId: nine });
+  });
+
+  it("is not what she does when the jump would cost more: she lays the queen", () => {
+    const state = rigged({
+      hands: ["2h", "Qc 9s 2d 3d"],
+      discard: "4c",
+      draw: "8d",
+    });
+    const view = viewFor({ ...state, current: 1 }, 1);
+    expect(chooseAction(view)).toEqual({
+      type: "play",
+      cardIds: idsOf(state, 1, "Qc"),
+    });
+  });
+
+  it("leaves a grandmother who can't play to jump", () => {
+    const state = rigged({ hands: ["2h", "10c"], discard: "4c", draw: "8d" });
+    const view = viewFor({ ...state, current: 1 }, 1);
+    expect(chooseAction(view)).toMatchObject({ type: "jump" });
+  });
+});
+
 describe("opening", () => {
   it("lets a player who can't open pass instead of jumping", () => {
     const state = rigged({
       hands: ["9s Kd", "5c"],
-      discard: "4h",
+      discard: "4c",
       phase: "opening",
     });
     expect(turnOptions(state, 0)).toEqual({ kind: "pass" });
@@ -169,7 +255,7 @@ describe("opening", () => {
   it("deals the round again when nobody could open", () => {
     const state = rigged({
       hands: ["9s Kd", "10c Jc"],
-      discard: "4h",
+      discard: "4c",
       draw: "2c 3c 4c",
       phase: "opening",
       round: 2,
@@ -187,7 +273,7 @@ describe("opening", () => {
   });
 
   it("refuses a pass once the opening is over", () => {
-    const state = rigged({ hands: ["9s", "5c"], discard: "4h" });
+    const state = rigged({ hands: ["9s", "5c"], discard: "4c" });
     expect(applyAction(state, 0, { type: "pass" }).ok).toBe(false);
   });
 });
@@ -221,7 +307,7 @@ describe("jumping", () => {
   });
 
   it("is only allowed when nothing fits", () => {
-    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4h" });
+    const state = rigged({ hands: ["5c 9s", "2h"], discard: "4c" });
     const [id] = idsOf(state, 0, "9s");
     expect(
       applyAction(state, 0, { type: "jump", cardId: id as string }).ok,
@@ -280,7 +366,7 @@ describe("red queens", () => {
   it("count as a jump card too", () => {
     const state = rigged({
       hands: ["Qd 9s", "2c"],
-      discard: "4h",
+      discard: "4c",
       draw: "3c 4c 5c 6c 7c",
     });
     const [id] = idsOf(state, 0, "Qd");
@@ -293,7 +379,7 @@ describe("end of a round", () => {
   it("scores the cards left in hand when a player goes out", () => {
     const state = rigged({
       hands: ["5c 5d", "7h 3s 2s As"],
-      discard: "4h",
+      discard: "4c",
     });
     const next = act(state, 0, {
       type: "play",
@@ -350,7 +436,7 @@ describe("end of a round", () => {
   it("plays on while every player stays under 100 points", () => {
     const state = rigged({
       hands: ["5c", "7h 3s 2s As"],
-      discard: "4h",
+      discard: "4c",
       round: 6,
       scores: [40, 71],
     });
@@ -365,7 +451,7 @@ describe("end of a round", () => {
   it("ends the match once a player reaches 100 points", () => {
     const state = rigged({
       hands: ["5c", "7h 3s 2s As"],
-      discard: "4h",
+      discard: "4c",
       round: 6,
       scores: [40, 72],
     });
@@ -390,7 +476,7 @@ describe("viewFor", () => {
   });
 
   it("shows every hand once the round is scored", () => {
-    const state = rigged({ hands: ["5c", "2c 3c"], discard: "4h" });
+    const state = rigged({ hands: ["5c", "2c 3c"], discard: "4c" });
     const next = act(state, 0, {
       type: "play",
       cardIds: idsOf(state, 0, "5c"),
@@ -406,10 +492,16 @@ describe("viewFor", () => {
   });
 });
 
-describe("full matches between two computer players", () => {
-  it("always ends, with only legal moves and all 52 cards kept", () => {
+describe("full matches between computer players", () => {
+  it.each([
+    2, 3, 4,
+  ])("always ends with %i players, with only legal moves and all 52 cards kept", (count) => {
+    const playerNames = ["You", "Lutgarde", "Annie", "Lilianne"].slice(
+      0,
+      count,
+    );
     for (let seed = 1; seed <= 20; seed++) {
-      let state = createGame({ seed, playerNames: names });
+      let state = createGame({ seed, playerNames });
       let steps = 0;
       while (state.phase !== "match-over") {
         if (state.phase === "round-over") {

@@ -1,17 +1,23 @@
 import { isJoker, sameCard, standardDeck } from "./deck";
 import { rankStep } from "./ranks";
-import type { Card, CardId } from "./types";
+import type { Card, CardId, Suit } from "./types";
 
 /**
  * Which card sequences a player may put down in one turn.
  *
- * - The first card must fit the top of the discard pile: one rank up or down in any suit, or
- *   up to two ranks up or down in the same suit. Ranks wrap (K → A → 2).
- * - Every next card follows the card before it, either as a double (same rank) or as a
- *   straight step (same suit, one or two ranks on). A straight keeps one direction.
+ * - The first card must have the suit of the top of the discard pile (the table card) and be
+ *   one or two ranks up or down from it. Ranks wrap (K → A → 2). Or it has the table card's
+ *   rank: a double on the table card, which changes the suit. A turn that opens that way goes
+ *   on with doubles only: a straight is only for a turn that starts in the table card's suit.
+ * - Every next card follows the card before it, either as a double (same rank, which may
+ *   change the suit) or as a straight step (same suit, one rank on). A step of two ranks is
+ *   only allowed in the table card's suit. A straight only goes up: the first card may be
+ *   lower than the table card, but every step after it is a higher card.
  * - A black queen is a joker: it stands in for whichever card of its own suit would fit at
  *   that spot. The queen of spades is any spade, the queen of clubs any club; neither can
- *   stand in for a red card.
+ *   stand in for a red card. While she stands in for another card she can't be part of a
+ *   double, so a straight through her stays in her suit (Q♠ K♦ A♦ is not allowed). As a
+ *   queen she still doubles with another queen.
  */
 
 /** Where a sequence stands after a card: the card it counts as and the straight's direction. */
@@ -19,34 +25,58 @@ interface Position {
   card: Card;
   /** -1 down, 1 up, 0 when no straight is under way. */
   direction: -1 | 0 | 1;
+  /** A black queen counts as another card here. */
+  standIn: boolean;
+  /** The turn opened with a double on the table card, so only doubles may follow. */
+  doublesOnly: boolean;
 }
 
 const EVERY_CARD = standardDeck();
 
 function key(p: Position): string {
-  return `${p.card.suit}${p.card.rank}${p.direction}`;
+  return `${p.card.suit}${p.card.rank}${p.direction}${p.standIn}${p.doublesOnly}`;
 }
 
 /** The first card of a turn, played on the top of the discard pile. */
-function opens(top: Card, card: Card): Position | null {
+function opens(top: Card, card: Card, standIn: boolean): Position | null {
+  if (card.rank === top.rank) {
+    // A double on the table card. Like any double it needs a real card: a joker can't.
+    if (standIn || card.suit === top.suit) return null;
+    return { card, direction: 0, standIn, doublesOnly: true };
+  }
+  if (card.suit !== top.suit) return null;
   const step = rankStep(top.rank, card.rank);
   if (step === 0) return null;
-  if (card.suit === top.suit) {
-    return { card, direction: step > 0 ? 1 : -1 };
-  }
-  return Math.abs(step) === 1 ? { card, direction: 0 } : null;
+  return {
+    card,
+    direction: step > 0 ? 1 : -1,
+    standIn,
+    doublesOnly: false,
+  };
 }
 
-/** A later card of the same turn, played after `from`. */
-function follows(from: Position, card: Card): Position | null {
+/** A later card of the same turn, played after `from` on a table card of `tableSuit`. */
+function follows(
+  from: Position,
+  card: Card,
+  tableSuit: Suit,
+  standIn: boolean,
+): Position | null {
   if (sameCard(from.card, card)) return null;
-  if (card.rank === from.card.rank) return { card, direction: 0 };
+  if (card.rank === from.card.rank) {
+    // A double needs two real cards of that rank: a stand-in joker can't change the suit.
+    if (from.standIn || standIn) return null;
+    return { card, direction: 0, standIn, doublesOnly: from.doublesOnly };
+  }
+  // After a double on the table card the suit has changed: no straight in this turn.
+  if (from.doublesOnly) return null;
   if (card.suit !== from.card.suit) return null;
   const step = rankStep(from.card.rank, card.rank);
   if (step === 0) return null;
-  const direction = step > 0 ? 1 : -1;
-  if (from.direction !== 0 && from.direction !== direction) return null;
-  return { card, direction };
+  if (Math.abs(step) === 2 && card.suit !== tableSuit) return null;
+  // A straight only goes up, and never turns: after a lower first card, only a double goes on.
+  if (step < 0 || from.direction < 0) return null;
+  return { card, direction: 1, standIn, doublesOnly: false };
 }
 
 /** The cards a card can count as: a joker stands in for any card of its own suit. */
@@ -60,12 +90,13 @@ function advance(top: Card, from: Position[] | null, card: Card): Position[] {
   const options = standIns(card);
   const result = new Map<string, Position>();
   for (const option of options) {
+    const standIn = !sameCard(option, card);
     if (from === null) {
-      const p = opens(top, option);
+      const p = opens(top, option, standIn);
       if (p) result.set(key(p), p);
     } else {
       for (const position of from) {
-        const p = follows(position, option);
+        const p = follows(position, option, top.suit, standIn);
         if (p) result.set(key(p), p);
       }
     }
