@@ -7,6 +7,7 @@ import {
   SCORE_LIMIT,
   standardDeck,
   startNextRound,
+  timeOut,
   turnOptions,
   viewFor,
 } from "./game";
@@ -654,5 +655,52 @@ describe("full matches between computer players", () => {
       }
       expect(state.scores.some((s) => s >= SCORE_LIMIT)).toBe(true);
     }
+  });
+});
+
+describe("timeOut, when the hourglass runs out at a table with other people", () => {
+  it("makes the player take one card, and passes the turn", () => {
+    const state = rigged({
+      hands: ["9s 5c", "2h 3h"],
+      discard: "4c",
+      draw: "6d 7d",
+    });
+    const result = timeOut(state, 0);
+    if (!result.ok) throw new Error(result.error);
+    const next = result.state;
+    expect(handOf(next, 0)).toEqual(cards("9s 5c 7d"));
+    expect(next.current).toBe(1);
+    expect(next.lastMove).toMatchObject({
+      player: 0,
+      kind: "timeout",
+      drew: 1,
+    });
+    expect(topOf(next)).toEqual(cards("4c")[0]);
+  });
+
+  it("counts as passing while opening, and deals again when nobody opened", () => {
+    const state = rigged({
+      hands: ["9s", "2h"],
+      discard: "4c",
+      draw: "6d 7d 8d 9d 10d",
+      phase: "opening",
+    });
+    const first = timeOut(state, 0);
+    if (!first.ok) throw new Error(first.error);
+    expect(first.state.phase).toBe("opening");
+    expect(first.state.current).toBe(1);
+    expect(first.state.openingPasses).toBe(1);
+    expect(first.state.lastMove?.kind).toBe("timeout");
+
+    const second = applyAction(first.state, 1, { type: "pass" });
+    if (!second.ok) throw new Error(second.error);
+    expect(second.state.lastMove?.kind).toBe("redeal");
+  });
+
+  it("only times out the player whose turn it is, while the round is on", () => {
+    const state = rigged({ hands: ["9s", "2h"], discard: "4c", draw: "6d" });
+    expect(timeOut(state, 1)).toEqual({ ok: false, error: "not-your-turn" });
+    const over = { ...state, phase: "round-over" as const };
+    expect(timeOut(over, 0)).toEqual({ ok: false, error: "game-over" });
   });
 });

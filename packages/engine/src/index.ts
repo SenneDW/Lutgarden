@@ -10,6 +10,7 @@ export {
   SCORE_LIMIT,
   standardDeck,
   startNextRound,
+  timeOut,
   turnOptions,
   viewFor,
 } from "./game";

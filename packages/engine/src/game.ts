@@ -333,39 +333,62 @@ export function applyAction(
         ? state.phase === "opening"
         : options.kind === "pass";
       if (!passing) return illegal;
-      const count = state.players.length;
-      const passes = state.openingPasses + 1;
-      const lastMove: LastMove = {
-        player,
-        kind: "pass",
-        cards: [],
-        drew: 0,
-        forced: null,
-      };
-      // Nobody could open: the same dealer deals the round again.
-      if (passes >= count) {
-        const redealt = deal(state, state.dealer, state.round);
-        return {
-          ok: true,
-          state: {
-            ...redealt,
-            turn: state.turn + 1,
-            lastMove: { ...lastMove, kind: "redeal" },
-          },
-        };
-      }
       return {
         ok: true,
-        state: {
-          ...state,
-          openingPasses: passes,
-          current: (player + 1) % count,
-          turn: state.turn + 1,
-          lastMove,
-        },
+        state: passOpening(state, player, {
+          player,
+          kind: "pass",
+          cards: [],
+          drew: 0,
+          forced: null,
+        }),
       };
     }
   }
+}
+
+/** A pass while opening. When nobody could open, the same dealer deals the round again. */
+function passOpening(
+  state: GameState,
+  player: number,
+  lastMove: LastMove,
+): GameState {
+  const count = state.players.length;
+  const passes = state.openingPasses + 1;
+  if (passes >= count) {
+    const redealt = deal(state, state.dealer, state.round);
+    return {
+      ...redealt,
+      turn: state.turn + 1,
+      lastMove: { ...lastMove, kind: "redeal" },
+    };
+  }
+  return {
+    ...state,
+    openingPasses: passes,
+    current: (player + 1) % count,
+    turn: state.turn + 1,
+    lastMove,
+  };
+}
+
+/**
+ * The hourglass ran out, at a table with other people: the player takes one card from the draw
+ * pile and the turn passes. While opening, that counts as passing. Only the table server calls
+ * this; it is not an action a player can send.
+ */
+export function timeOut(state: GameState, player: number): ApplyResult {
+  if (!inProgress(state)) return { ok: false, error: "game-over" };
+  if (state.current !== player) return { ok: false, error: "not-your-turn" };
+  const { state: drawn, drawn: count } = drawCards(state, player, 1);
+  const move = { kind: "timeout" as const, cards: [], drew: count };
+  if (state.phase === "opening") {
+    return {
+      ok: true,
+      state: passOpening(drawn, player, { ...move, player, forced: null }),
+    };
+  }
+  return { ok: true, state: finishTurn(drawn, player, move) };
 }
 
 export function viewFor(state: GameState, me: number): GameView {

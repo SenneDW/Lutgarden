@@ -48,11 +48,14 @@ export type Phase = "opening" | "playing" | "round-over" | "match-over";
 /** What the last turn did, so the UI can tell the players. All of it is public. */
 export interface LastMove {
   player: number;
-  /** "redeal": nobody could open, so the cards were dealt again; `player` passed last. */
-  kind: "play" | "jump" | "pass" | "redeal";
+  /**
+   * "redeal": nobody could open, so the cards were dealt again; `player` passed last.
+   * "timeout": at a table with other people the hourglass ran out, so the player took a card.
+   */
+  kind: "play" | "jump" | "pass" | "redeal" | "timeout";
   /** Cards put on the discard pile, in order; the last one ended on top. */
   cards: Card[];
-  /** Penalty cards the player drew after a jump. */
+  /** Penalty cards the player drew after a jump, or the card taken after a timeout. */
   drew: number;
   /**
    * The player put down cards that didn't fit, in a game where nobody checks a move before it
@@ -102,8 +105,8 @@ export interface GameState {
 
 /**
  * - play: one or more cards in order; the first must fit the top card, every next one must
- *   follow the card before it (same rank, or a straight step in the same suit; a step of two
- *   only in the table card's suit).
+ *   follow the card before it (same rank, or a straight step of one or two ranks; a straight
+ *   stays in the table card's suit).
  * - jump: one card that doesn't fit, when nothing fits (or only a black queen does, to keep
  *   her); costs penalty cards.
  * - pass: only while opening, when nothing fits.
