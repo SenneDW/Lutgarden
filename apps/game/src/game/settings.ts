@@ -2,9 +2,10 @@ import { create } from "zustand";
 import type { HandSort } from "./layout";
 
 /**
- * How much the game helps you. Standard lifts the cards that fit and greys out the rest, and
- * says when nothing fits. Hard shows none of that, like at a real table: put down cards that
- * aren't allowed and you get them back.
+ * How much the game helps you. "standard" (shown as Makkelijk) lifts the cards that fit and
+ * greys out the rest, and says when nothing fits. "hard" (shown as Standaard, the default)
+ * shows none of that, like at a real table. The codes stay as they were, so saved games and
+ * tables keep their meaning; only the names the player sees changed.
  */
 export type Level = "standard" | "hard";
 
@@ -22,20 +23,26 @@ interface Settings extends Saved {
 }
 
 const KEY = "lutgarden:settings";
+/**
+ * Version 2 made "hard" the default. A level saved before that was mostly the old default,
+ * not a choice, so it is ignored once and everyone starts on the new default.
+ */
+const VERSION = 2;
 const DEFAULTS: Saved = {
   thinking: true,
-  level: "standard",
+  level: "hard",
   handSort: "suit",
 };
 
 function load(): Saved {
   try {
-    const saved = JSON.parse(
-      localStorage.getItem(KEY) ?? "{}",
-    ) as Partial<Saved>;
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<
+      Saved & { v: number }
+    >;
     return {
       thinking: saved.thinking !== false,
-      level: saved.level === "hard" ? "hard" : "standard",
+      level:
+        saved.v === VERSION && saved.level === "standard" ? "standard" : "hard",
       handSort: saved.handSort === "rank" ? "rank" : "suit",
     };
   } catch {
@@ -54,7 +61,10 @@ export const useSettings = create<Settings>((set, get) => ({
 
 useSettings.subscribe(({ thinking, level, handSort }) => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ thinking, level, handSort }));
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ v: VERSION, thinking, level, handSort }),
+    );
   } catch {
     // Storage blocked: the choice holds until the page closes.
   }

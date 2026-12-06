@@ -230,19 +230,19 @@ function RulesContent() {
         </Example>
       </Section>
 
-      <Section title="Standaard of moeilijk">
+      <Section title="Standaard of makkelijk">
         <p>
-          Bij <strong>Standaard</strong> helpt het spel je: de kaarten die
-          passen, komen omhoog, en de rest wordt grijs. Past er niets, dan zegt
-          het spel dat je moet springen.
+          Bij <strong>Standaard</strong> speel je zoals aan een echte tafel. Je
+          kiest zelf je kaarten en zegt zelf of je legt of springt, en het spel
+          zegt ook niet of je kan openen. Een fout is een fout: leg je kaarten
+          die niet passen, dan spring je met de eerste kaart die je koos en neem
+          je de strafkaarten die bij die sprong horen. De andere kaarten hou je.
         </p>
         <p>
-          Bij <strong>Moeilijk</strong> zie je dat niet, zoals aan een echte
-          tafel. Je kiest zelf je kaarten en zegt zelf of je legt of springt, en
-          het spel zegt ook niet of je kan openen. Een fout is een fout: leg je
-          kaarten die niet passen, dan spring je met de eerste kaart die je koos
-          en neem je de strafkaarten die bij die sprong horen. De andere kaarten
-          hou je. Je kiest het niveau bij de instellingen (het tandwiel).
+          Bij <strong>Makkelijk</strong> helpt het spel je: de kaarten die
+          passen, komen omhoog, en de rest wordt grijs. Past er niets, dan zegt
+          het spel dat je moet springen. Je kiest het niveau bij de instellingen
+          (het tandwiel).
         </p>
       </Section>
 

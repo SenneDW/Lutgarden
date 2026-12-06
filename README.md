@@ -4,6 +4,10 @@ A card game in the browser, with simple 3D cards. You play against one, two or t
 café's grandmothers (Lutgarde, Annie, Lilianne and Janine, played by the computer); beat all
 four to win. Playing against other people comes later.
 
+There are two levels, chosen under the gear icon. **Standaard** (the default) plays like a real
+table: no help, and a mistake costs you. **Makkelijk** lifts the cards that fit, greys out the
+rest and says when you have to jump.
+
 The rules are in `packages/engine`; the players read them in the game (`apps/game/src/ui/RulesDialog.tsx`).
 
 ## Run it
@@ -25,8 +29,10 @@ apps/game/         Vite + React + React Three Fiber; deployed on Vercel (Root Di
 - **The engine owns the truth.** `createGame`, `applyAction(state, player, action)`,
   `turnOptions` and `viewFor(state, player)` are pure functions on a plain JSON `GameState`.
   Shuffling uses a seeded generator stored in the state, so every game can be replayed.
-  Hard mode passes `{ unchecked: true }` to `applyAction`: nothing is checked beforehand, and
-  cards that don't fit become a jump with the first of them.
+  On Standaard (level code `hard`) the game passes `{ unchecked: true }` to `applyAction`:
+  nothing is checked beforehand, and cards that don't fit become a jump with the first of them.
+  Makkelijk keeps the older code `standard`, so saved games and tables keep their meaning; see
+  `apps/game/src/game/settings.ts`.
 - **The UI only draws a view.** `viewFor` hides other players' hands and the draw pile. Card ids
   say nothing about the card, so hidden cards can still be animated. A multiplayer server can
   later run the same engine and send each player their own view.
@@ -34,6 +40,9 @@ apps/game/         Vite + React + React Three Fiber; deployed on Vercel (Root Di
   per card; each card springs towards its pose. New animations are mostly a change in `layout`.
 - **Menus and text are HTML** on top of the 3D canvas (`apps/game/src/ui`).
 - **Saving** goes through `apps/game/src/game/save.ts` (localStorage).
+- **Link previews.** `apps/game/index.html` has the Open Graph tags; the picture,
+  `apps/game/public/og-image.jpg` (1200 × 630), is made by `bun scripts/og-image.ts` in
+  `apps/game` from the café art in `scripts/og/hero.svg` (it needs Chrome and ffmpeg).
 
 ## Sound
 

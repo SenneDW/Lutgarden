@@ -79,17 +79,17 @@ function Switch({
 const LEVELS: { level: Level; label: string; hint: string }[] = [
   {
     level: "standard",
-    label: "Standaard",
+    label: "Makkelijk",
     hint: "Je ziet welke kaarten passen",
   },
   {
     level: "hard",
-    label: "Moeilijk",
+    label: "Standaard",
     hint: "Geen hulp, zoals aan een echte tafel",
   },
 ];
 
-/** Standard or hard: two radio buttons side by side, drawn as one switch with two halves. */
+/** Makkelijk or Standaard: two radio buttons side by side, drawn as one switch with two halves. */
 function LevelChoice() {
   const level = useSettings((s) => s.level);
   const setLevel = useSettings((s) => s.setLevel);
