@@ -212,30 +212,16 @@ function RulesContent() {
           <Chip rank="A" suit="♣" />
           <Chip rank="2" suit="♣" />
         </Example>
-
-        <h4 className="pt-1 font-semibold">5. Combineren</h4>
         <p>
-          Een straat combineer je <strong>alleen met hetzelfde symbool</strong>:
-          stappen van één en twee door elkaar mag, maar een kaart in een ander
-          symbool of een andere kleur niet. Na een straat leg je dus geen dubbel
-          meer, en na een dubbel geen straat.
+          Na een straat leg je geen dubbel meer: dat zou van symbool wisselen.
         </p>
-        <RuleExample move={RULE_EXAMPLES.combine}>
-          Op <Chip rank="4" suit="♣" /> leg je de straat{" "}
-          <Chip rank="5" suit="♣" />
-          <Chip rank="6" suit="♣" />
-          <Chip rank="7" suit="♣" />. <Chip rank="7" suit="♦" /> mag er niet
-          meer bij: ander symbool.
-        </RuleExample>
         <Example>
           op <Chip rank="4" suit="♣" /> mag <Chip rank="5" suit="♣" />
           <Chip rank="6" suit="♣" />
-          <Chip rank="8" suit="♣" />. Maar <Chip rank="5" suit="♣" />
+          <Chip rank="7" suit="♣" />, maar <Chip rank="5" suit="♣" />
           <Chip rank="6" suit="♣" />
           <Chip rank="7" suit="♣" />
-          <Chip rank="7" suit="♦" /> mag niet, en <Chip rank="5" suit="♣" />
-          <Chip rank="5" suit="♦" />
-          <Chip rank="6" suit="♦" /> ook niet: een straat blijft in klaveren.
+          <Chip rank="7" suit="♦" /> niet.
         </Example>
       </Section>
 
