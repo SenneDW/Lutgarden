@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="Lutgarden: een kaartspel van vroeger. Jij tegen de oma's van het café, met kaarten op een groene kaartmat in een bruin café.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="Lutgarden. Jij tegen de oma's van het café, met kaarten op een groene kaartmat in een bruin café.">
   <!-- Lutgarden in its own café style; colours from the game. An SVG in an <img> loads no web
        fonts, so each style names the game's font first and falls back to system fonts. -->
   <style>
@@ -98,11 +98,11 @@
       <circle cx="296" cy="28" r="6" fill="#a08c68"/>
       <circle cx="294.5" cy="26.5" r="2" fill="#d8c8a4" opacity=".7"/>
       <g fill="#f4f1e8" text-anchor="middle" filter="url(#chalk)">
-        <text class="pencil" x="296" y="124" font-size="32" opacity=".78">Een kaartspel van vroeger</text>
+        <text class="pencil" x="296" y="124" font-size="32" opacity=".78">Alleen of samen aan tafel</text>
         <text class="chalk" x="296" y="210" font-size="86" textLength="380" lengthAdjust="spacingAndGlyphs">Lutgarden</text>
         <path d="M196 238C246 234 340 235 396 237" fill="none" stroke="#f4f1e8" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
         <text class="serif" x="296" y="282" font-size="24" opacity=".88">Jij tegen de oma's van het café</text>
-        <text class="chalk" x="296" y="322" font-size="22" letter-spacing=".5" opacity=".92">Lutgarde · Annie · Lilianne · Janine</text>
+        <text class="chalk" x="296" y="322" font-size="22" letter-spacing=".5" opacity=".92">Lut · Annie · Lilianne · Janine</text>
       </g>
     </g>
     <!-- The green card mat with its cream line. -->
