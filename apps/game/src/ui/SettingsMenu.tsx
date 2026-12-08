@@ -3,6 +3,7 @@ import { type SoundKind, useSound } from "../audio/settings";
 import { type Level, useSettings } from "../game/settings";
 import { useGame } from "../game/store";
 import { GearIcon } from "./icons";
+import { LEVELS } from "./levels";
 import { chalkboard, outlineButton } from "./styles";
 
 const SOUNDS: { kind: SoundKind; label: string; hint: string }[] = [
@@ -76,22 +77,9 @@ function Switch({
   );
 }
 
-const LEVELS: { level: Level; label: string; hint: string }[] = [
-  {
-    level: "standard",
-    label: "Makkelijk",
-    hint: "Je ziet welke kaarten passen",
-  },
-  {
-    level: "hard",
-    label: "Standaard",
-    hint: "Geen hulp, zoals aan een echte tafel",
-  },
-];
-
 /** At a table its own level counts, chosen when it was opened. */
 function TableLevel({ level }: { level: Level }) {
-  const choice = LEVELS.find((l) => l.level === level) ?? LEVELS[0];
+  const choice = LEVELS.find((l) => l.value === level) ?? LEVELS[0];
   return (
     <div className="px-2 py-1.5">
       <RowText
@@ -108,7 +96,7 @@ function LevelChoice() {
   const setLevel = useSettings((s) => s.setLevel);
   const clearSelection = useGame((s) => s.clearSelection);
   const name = useId();
-  const current = LEVELS.find((l) => l.level === level) ?? LEVELS[0];
+  const current = LEVELS.find((l) => l.value === level) ?? LEVELS[0];
 
   const choose = (next: Level) => {
     if (next === level) return;
@@ -124,15 +112,15 @@ function LevelChoice() {
         <legend className="sr-only">Niveau</legend>
         {LEVELS.map((l) => (
           <label
-            key={l.level}
-            className={`flex min-h-9 cursor-pointer items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${level === l.level ? "bg-beermat text-maroon" : "text-chalk hover:bg-chalk/10"}`}
+            key={l.value}
+            className={`flex min-h-9 cursor-pointer items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${level === l.value ? "bg-beermat text-maroon" : "text-chalk hover:bg-chalk/10"}`}
           >
             <input
               type="radio"
               name={name}
-              value={l.level}
-              checked={level === l.level}
-              onChange={() => choose(l.level)}
+              value={l.value}
+              checked={level === l.value}
+              onChange={() => choose(l.value)}
               className="sr-only"
             />
             {l.label}

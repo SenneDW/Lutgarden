@@ -11,67 +11,17 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useSettings } from "../game/settings";
 import { rememberName, savedName, useTables } from "../game/tables";
 import { chalkLink } from "./HangingBoard";
+import { LEVELS } from "./levels";
+import { Segmented } from "./Segmented";
 import { StrengthChoice } from "./StrengthChoice";
 import { outlineButton, primaryButton } from "./styles";
 
 const SEATS = [2, 3, 4] as const;
-/** The level codes keep their old names: "hard" is Standaard (see game/settings.ts). */
-const LEVELS: { value: Level; label: string }[] = [
-  { value: "standard", label: "Makkelijk" },
-  { value: "hard", label: "Standaard" },
-];
 
 /** A text field, as tall as the buttons (no margin of its own, so it lines up beside one). */
 const field =
   "pointer-events-auto block min-h-11 w-full rounded-md border-2 border-chalk/50 bg-wood-dark/30 px-3 py-1.5 font-body text-[17px] text-chalk placeholder:text-chalk/45 focus-visible:border-chalk focus-visible:outline-none";
 const label = "block text-left font-body text-sm font-bold text-chalk";
-
-/** A choice of a few options, drawn as one switch with a part per option. */
-function Segmented<T extends string | number>({
-  legend,
-  options,
-  value,
-  onChange,
-}: {
-  legend: string;
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  const name = useId();
-  return (
-    <fieldset className="mt-3 text-left short:mt-2">
-      <legend className="sr-only">{legend}</legend>
-      {/* The name sits beside the switch, so each choice takes one line. */}
-      <div className="flex items-center gap-3">
-        <span aria-hidden="true" className={`${label} w-16 shrink-0`}>
-          {legend}
-        </span>
-        <div
-          className="grid flex-1 gap-1 rounded-md border-2 border-chalk/40 p-0.5"
-          style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
-        >
-          {options.map((option) => (
-            <label
-              key={option.value}
-              className={`pointer-events-auto flex min-h-9 cursor-pointer items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${value === option.value ? "bg-beermat text-maroon" : "text-chalk hover:bg-chalk/10"}`}
-            >
-              <input
-                type="radio"
-                name={name}
-                value={option.value}
-                checked={value === option.value}
-                onChange={() => onChange(option.value)}
-                className="sr-only"
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
-      </div>
-    </fieldset>
-  );
-}
 
 /**
  * Playing together: your name, then a new table or the code of someone else's. With a code in
@@ -187,6 +137,7 @@ export function TogetherPanel({
         options={LEVELS}
         value={level}
         onChange={setLevel}
+        hint={LEVELS.find((l) => l.value === level)?.hint}
       />
       <div className="mt-3 short:mt-2">
         <StrengthChoice
