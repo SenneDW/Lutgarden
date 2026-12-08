@@ -182,12 +182,12 @@ export function HomeScreen({
   return (
     <div className={boardLayer}>
       <HangingBoard labelledBy="home-title" leaving={leaving}>
-        <p className="font-pencil text-2xl text-chalk/75">
+        <p className="font-pencil text-2xl text-chalk/75 short:hidden">
           Een kaartspel van vroeger
         </p>
         <h1
           id="home-title"
-          className="font-chalk text-5xl leading-tight text-chalk sm:text-6xl"
+          className="font-chalk text-5xl leading-tight text-chalk sm:text-6xl sm:short:text-5xl"
         >
           Lutgarden
         </h1>
@@ -255,7 +255,7 @@ export function HomeScreen({
           </>
         )}
       </HangingBoard>
-      <p className="absolute right-0 bottom-3 left-0 animate-fade-in text-center text-xs text-cream/60 [animation-delay:600ms]">
+      <p className="absolute right-0 bottom-3 left-0 animate-fade-in text-center text-xs text-cream/60 [animation-delay:600ms] lg:right-6 lg:left-auto">
         Je spel wordt bewaard in deze browser.
       </p>
       <div className="absolute top-3 right-3 flex animate-fade-in gap-2 sm:top-6 sm:right-6">

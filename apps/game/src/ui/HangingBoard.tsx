@@ -24,7 +24,7 @@ export function HangingBoard({
         aria-hidden="true"
         viewBox="0 0 100 24"
         preserveAspectRatio="none"
-        className="mx-auto block h-7 w-1/2"
+        className="mx-auto block h-7 w-1/2 short:h-4"
       >
         <polyline
           points="2,24 50,3 98,24"
@@ -39,7 +39,7 @@ export function HangingBoard({
         className="absolute top-0 left-1/2 size-3 -translate-x-1/2 rounded-full bg-[#a08c68] shadow-[0_1px_2px_rgb(0_0_0/0.6)]"
       />
       <div
-        className={`${chalkboard} pointer-events-auto border-8 px-6 pt-4 pb-6 text-center sm:px-8 sm:border-[10px]`}
+        className={`${chalkboard} pointer-events-auto border-8 px-6 pt-4 pb-6 text-center sm:px-8 sm:border-[10px] short:pb-4`}
       >
         {children}
       </div>
@@ -49,14 +49,14 @@ export function HangingBoard({
 
 /** The layer the board hangs in: centred on a phone, to the left on a wide screen. */
 export const boardLayer =
-  "pointer-events-none absolute inset-0 flex justify-center overflow-y-auto p-4 pt-14 pb-10 sm:items-center sm:justify-start sm:p-10 lg:pl-20";
+  "pointer-events-none absolute inset-0 flex justify-center overflow-y-auto p-4 pt-14 pb-10 sm:items-center sm:justify-start sm:p-10 lg:pl-20 sm:short:py-2";
 
 /** A thin chalk line between the title and what follows. */
 export function ChalkRule() {
   return (
     <div
       aria-hidden="true"
-      className="mx-auto my-3 h-0.5 w-2/3 rounded-full bg-chalk/25"
+      className="mx-auto my-3 h-0.5 w-2/3 rounded-full bg-chalk/25 short:my-2"
     />
   );
 }

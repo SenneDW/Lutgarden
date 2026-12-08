@@ -40,28 +40,34 @@ function Segmented<T extends string | number>({
 }) {
   const name = useId();
   return (
-    <fieldset className="mt-3 text-left">
-      <legend className={label}>{legend}</legend>
-      <div
-        className="mt-1 grid gap-1 rounded-md border-2 border-chalk/40 p-0.5"
-        style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
-      >
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={`pointer-events-auto flex min-h-9 cursor-pointer items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${value === option.value ? "bg-beermat text-maroon" : "text-chalk hover:bg-chalk/10"}`}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="sr-only"
-            />
-            {option.label}
-          </label>
-        ))}
+    <fieldset className="mt-3 text-left short:mt-2">
+      <legend className="sr-only">{legend}</legend>
+      {/* The name sits beside the switch, so each choice takes one line. */}
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className={`${label} w-16 shrink-0`}>
+          {legend}
+        </span>
+        <div
+          className="grid flex-1 gap-1 rounded-md border-2 border-chalk/40 p-0.5"
+          style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
+        >
+          {options.map((option) => (
+            <label
+              key={option.value}
+              className={`pointer-events-auto flex min-h-9 cursor-pointer items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${value === option.value ? "bg-beermat text-maroon" : "text-chalk hover:bg-chalk/10"}`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={value === option.value}
+                onChange={() => onChange(option.value)}
+                className="sr-only"
+              />
+              {option.label}
+            </label>
+          ))}
+        </div>
       </div>
     </fieldset>
   );
@@ -133,7 +139,7 @@ export function TogetherPanel({
   };
 
   const joinForm = (
-    <form onSubmit={joinTable} className="mt-4 text-left">
+    <form onSubmit={joinTable} className="mt-4 text-left short:mt-3">
       <label htmlFor={ids.code} className={label}>
         {urlCode
           ? "Je bent uitgenodigd aan tafel"
@@ -164,8 +170,8 @@ export function TogetherPanel({
   );
 
   const newTable = (
-    <div className="mt-4">
-      <p className={label}>
+    <div className="mt-4 short:mt-3">
+      <p className={`${label} ${urlCode ? "" : "short:hidden"}`}>
         {urlCode ? "Of open een nieuwe tafel" : "Een nieuwe tafel"}
       </p>
       <Segmented
@@ -180,23 +186,19 @@ export function TogetherPanel({
         value={level}
         onChange={setLevel}
       />
-      <div className="mt-3">
+      <div className="mt-3 short:mt-2">
         <StrengthChoice
           legend="Niveau van de oma's"
           showLegend
           value={strength}
           onChange={setStrength}
         />
-        <p className="text-left font-body text-xs text-chalk/70 text-pretty">
-          Voor de oma's die lege stoelen vullen, of je plaats overnemen als je
-          wegvalt.
-        </p>
       </div>
       <button
         type="button"
         onClick={openTable}
         disabled={busy}
-        className={`${urlCode ? outlineButton : primaryButton} mt-4 w-full disabled:opacity-60`}
+        className={`${urlCode ? outlineButton : primaryButton} mt-4 w-full short:mt-3 disabled:opacity-60`}
       >
         {busy ? "Even geduld…" : "Open een tafel"}
       </button>
@@ -212,7 +214,7 @@ export function TogetherPanel({
       >
         Samen spelen
       </h2>
-      <p className="mt-1 font-body text-[15px] leading-snug text-chalk/80 text-pretty">
+      <p className="mt-1 font-body text-[15px] leading-snug text-chalk/80 text-pretty short:hidden">
         Speel met anderen aan één tafel, elk op je eigen toestel. Lege stoelen
         vul je met oma's.
       </p>

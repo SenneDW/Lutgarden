@@ -30,23 +30,26 @@ function Invite({ code }: { code: string }) {
   };
 
   return (
-    <div className="mt-3 rounded-md border-2 border-dashed border-chalk/35 px-3 py-2.5">
+    <div className="mt-3 rounded-md border-2 border-dashed border-chalk/35 px-3 py-2.5 short:mt-2 short:py-1.5">
       <p className="font-body text-sm text-chalk/80">
         Nodig anderen uit met de code of de link:
       </p>
-      <p className="mt-1 font-chalk text-4xl tracking-[0.2em] text-chalk">
-        {code}
-      </p>
-      <p className="mt-1 font-body text-sm break-all text-chalk/75 select-all">
-        {link}
-      </p>
-      <button
-        type="button"
-        onClick={copy}
-        className={`${outlineButton} mt-2 w-full`}
-      >
-        {copied ? "Link gekopieerd" : "Kopieer de link"}
-      </button>
+      {/* On a low screen the link hides and the button sits beside the code. */}
+      <div className="short:flex short:flex-wrap short:items-center short:justify-between short:gap-x-3">
+        <p className="mt-1 font-chalk text-4xl short:text-3xl tracking-[0.2em] text-chalk">
+          {code}
+        </p>
+        <p className="mt-1 font-body text-sm break-all text-chalk/75 select-all short:hidden">
+          {link}
+        </p>
+        <button
+          type="button"
+          onClick={copy}
+          className={`${outlineButton} mt-2 w-full whitespace-nowrap short:mt-1 short:w-auto`}
+        >
+          {copied ? "Link gekopieerd" : "Kopieer de link"}
+        </button>
+      </div>
       <span className="sr-only" aria-live="polite">
         {copied ? "De link is gekopieerd." : ""}
       </span>
@@ -69,7 +72,7 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
     <button
       type="button"
       onClick={leave}
-      className={`${outlineButton} mt-3 w-full`}
+      className={`${outlineButton} mt-3 w-full short:mt-2`}
     >
       Verlaat de tafel
     </button>
@@ -108,12 +111,15 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
           {/* An older table server sends no strength: its grandmothers play Moeilijk. */}
           {STRENGTH_LABELS[table.strength ?? DEFAULT_STRENGTH].toLowerCase()}
         </p>
-        <ol aria-label="Stoelen" className="mt-3 space-y-1 text-left">
+        <ol
+          aria-label="Stoelen"
+          className="mt-3 space-y-1 text-left short:mt-2 short:space-y-0"
+        >
           {table.chairs.map((chair, i) => (
             <li
               // biome-ignore lint/suspicious/noArrayIndexKey: chairs never move.
               key={i}
-              className="flex items-baseline justify-between gap-3 border-b border-dashed border-chalk/20 py-1"
+              className="flex items-baseline justify-between gap-3 border-b border-dashed border-chalk/20 py-1 short:py-0.5"
             >
               <span
                 className={`font-chalk text-xl ${chair.kind === "empty" ? "text-chalk/45" : "text-chalk"}`}
@@ -134,7 +140,7 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
         </ol>
         <Invite code={table.code} />
         {isHost ? (
-          <div className="mt-4">
+          <div className="mt-4 short:mt-3">
             {empty > 0 && (
               <label className="pointer-events-auto flex min-h-11 cursor-pointer items-center gap-3 text-left font-body text-[15px] text-chalk">
                 <input
@@ -161,7 +167,7 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
             )}
           </div>
         ) : (
-          <p className="mt-4 font-body text-[15px] text-chalk/85 text-pretty">
+          <p className="mt-4 short:mt-3 font-body text-[15px] text-chalk/85 text-pretty">
             {host === null
               ? "Wachten tot het spel begint"
               : `Wachten tot ${chairName(table, host)} het spel start`}
@@ -180,10 +186,12 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
   return (
     <div className={boardLayer}>
       <HangingBoard labelledBy="table-title">
-        <p className="font-pencil text-2xl text-chalk/75">Samen spelen</p>
+        <p className="font-pencil text-2xl text-chalk/75 short:hidden">
+          Samen spelen
+        </p>
         <h1
           id="table-title"
-          className="font-chalk text-4xl leading-tight text-chalk sm:text-5xl"
+          className="font-chalk text-4xl leading-tight text-chalk sm:text-5xl sm:short:text-4xl"
         >
           Aan tafel
         </h1>

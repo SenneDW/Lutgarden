@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* A screen that is low for its width, like a laptop: the boards tighten up so they fit without
+   scrolling. */
+@custom-variant short (@media (max-height: 880px));
+
 /* Bruin café: a wooden table, a chalkboard, beer mats and an old deck of cards. */
 @theme {
   --color-wood: #4a2f1e;
