@@ -75,6 +75,101 @@ function ageing(ctx: CanvasRenderingContext2D, seed: number) {
   ctx.restore();
 }
 
+/**
+ * Use on top of a finished card: years of play at a café table. The edges are rubbed brown and
+ * chipped pale, the corners are dirty where thumbs hold the card, there is a smudge here and
+ * there, and many cards have a crease. Strong enough to see at the size a card is played.
+ * Different per card.
+ */
+function wear(ctx: CanvasRenderingContext2D, seed: number) {
+  const rnd = random(seed * 31 + 5);
+  ctx.save();
+
+  // Dirty corners, where the card is held.
+  for (const [x, y] of [
+    [0, 0],
+    [WIDTH, 0],
+    [0, HEIGHT],
+    [WIDTH, HEIGHT],
+  ] as const) {
+    const grime = ctx.createRadialGradient(x, y, 0, x, y, 160 + rnd() * 70);
+    grime.addColorStop(0, `rgba(110, 78, 40, ${0.13 + rnd() * 0.06})`);
+    grime.addColorStop(1, "rgba(110, 78, 40, 0)");
+    ctx.fillStyle = grime;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  }
+
+  // A brown, uneven rim where the edges have rubbed against the deck and the table.
+  const edge = (along: number, depth: number, size: number, side: number) => {
+    if (side === 0) return [along * WIDTH, depth, size];
+    if (side === 1) return [along * WIDTH, HEIGHT - depth, size];
+    if (side === 2) return [depth, along * HEIGHT, size];
+    return [WIDTH - depth, along * HEIGHT, size];
+  };
+  for (let i = 0; i < 450; i++) {
+    const [x, y, r] = edge(rnd(), rnd() ** 2 * 22, 3 + rnd() * 9, i % 4) as [
+      number,
+      number,
+      number,
+    ];
+    ctx.fillStyle = `rgba(120, 88, 50, ${0.03 + rnd() * 0.06})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Pale chips where the surface has worn off, most of them near the corners.
+  for (let i = 0; i < 80; i++) {
+    const along =
+      rnd() < 0.6 ? (rnd() < 0.5 ? rnd() ** 2 : 1 - rnd() ** 2) : rnd();
+    const [x, y, r] = edge(
+      along,
+      rnd() ** 2 * 10,
+      1.5 + rnd() * 3.5,
+      i % 4,
+    ) as [number, number, number];
+    ctx.fillStyle = `rgba(255, 253, 244, ${0.3 + rnd() * 0.3})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * (1 + rnd() * 2), r, rnd() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // A smudge or two: a grubby thumb, a drop of beer.
+  const smudges = Math.floor(rnd() * 2);
+  for (let i = 0; i < smudges; i++) {
+    const x = WIDTH * (0.15 + rnd() * 0.7);
+    const y = HEIGHT * (0.1 + rnd() * 0.8);
+    const r = 35 + rnd() * 55;
+    const smudge = ctx.createRadialGradient(x, y, 0, x, y, r);
+    smudge.addColorStop(0, `rgba(120, 90, 50, ${0.06 + rnd() * 0.05})`);
+    smudge.addColorStop(1, "rgba(120, 90, 50, 0)");
+    ctx.fillStyle = smudge;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // Sometimes a crease: a dark fold line with a pale ridge beside it.
+  if (rnd() < 0.4) {
+    const fromLeft = rnd() < 0.5;
+    const y1 = HEIGHT * (0.15 + rnd() * 0.7);
+    const y2 = y1 + (rnd() - 0.5) * HEIGHT * 0.5;
+    const x1 = fromLeft ? 0 : WIDTH * (0.2 + rnd() * 0.3);
+    const x2 = fromLeft ? WIDTH * (0.5 + rnd() * 0.5) : WIDTH;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(85, 60, 35, 0.18)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255, 253, 244, 0.3)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 + 3.5);
+    ctx.lineTo(x2, y2 + 3.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 /** Suit symbols in a unit box (-0.5…0.5), drawn at a given centre and height. */
 function suitPath(ctx: CanvasRenderingContext2D, suit: Suit) {
   ctx.beginPath();
@@ -322,6 +417,7 @@ export function drawFace(ctx: CanvasRenderingContext2D, card: Card) {
       drawPip(ctx, card.suit, x, y, 96, y > MID_Y + 1);
     }
   }
+  wear(ctx, card.rank * 4 + card.suit.charCodeAt(0));
 }
 
 const faceCache = new Map<string, CanvasTexture>();
@@ -383,6 +479,8 @@ export function backTexture(): CanvasTexture {
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  wear(ctx, 99);
 
   backCache = texture(el);
   return backCache;
