@@ -284,15 +284,14 @@ describe("opening", () => {
     });
     let next = act(state, 0, { type: "pass" });
     next = act(next, 1, { type: "pass" });
-    expect(next.phase).toBe("playing");
-    expect(next.current).toBe(0);
-    expect(next.lastMove).toMatchObject({ player: 1, kind: "pass" });
-    expect(turnOptions(next, 0)).toEqual({ kind: "jump" });
-    expect(applyAction(next, 0, { type: "pass" }).ok).toBe(false);
-    const [nine] = idsOf(next, 0, "9s");
-    const jumped = act(next, 0, { type: "jump", cardId: nine as string });
-    expect(jumped.lastMove).toMatchObject({ player: 0, kind: "jump" });
-    expect(jumped.lastMove?.drew).toBeGreaterThan(0);
+    expect(next.phase).toBe("opening");
+    expect(next.dealer).toBe(state.dealer);
+    expect(next.current).toBe(state.starter);
+    expect(next.openingPasses).toBe(0);
+    expect(next.players.every((p) => p.hand.length === HAND_SIZE)).toBe(true);
+    expect(next.scores).toEqual(state.scores);
+    expect(allCardIds(next)).toHaveLength(52);
+    expect(next.lastMove).toMatchObject({ player: 1, kind: "redeal" });
   });
 
   it("refuses a pass once the opening is over", () => {

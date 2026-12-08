@@ -7,6 +7,7 @@ import {
   createGame,
   type GameState,
   type GameView,
+  isValidSequence,
   type LastMove,
   type Strength,
   startNextRound,
@@ -87,13 +88,19 @@ interface GameStore {
     action: Action,
     options?: ApplyOptions,
   ) => ApplyError | null;
+  /**
+   * Your last try to open was refused: the cards you chose don't fit the start card. Cleared as
+   * soon as you change your choice.
+   */
+  openingRefused: boolean;
   /** Chooses a hand card, or takes it back. */
   toggleCard: (id: CardId) => void;
   clearSelection: () => void;
   /**
    * Puts the chosen cards down: a play, or a jump with the one chosen card. In standard mode
    * the game knows which one it is. In hard mode you say so (`jump`) and nothing is checked
-   * beforehand: cards that don't fit become a jump with the first of them.
+   * beforehand: cards that don't fit become a jump with the first of them. Except while
+   * opening: then only cards that fit go down, and other cards are refused.
    */
   playSelection: (jump?: boolean) => ApplyError | null;
   pass: () => ApplyError | null;
@@ -133,6 +140,7 @@ function withState(state: GameState) {
     state,
     view: viewFor(state, ME),
     selected: [],
+    openingRefused: false,
     recent: recentOf(state),
   };
 }
@@ -175,13 +183,20 @@ export const useGame = create<GameStore>((set, get) => ({
   },
   toggleCard: (id) => {
     const { view, selected } = get();
-    set({ selected: toggleSelection(view, selected, id, isHard()) });
+    set({
+      selected: toggleSelection(view, selected, id, isHard()),
+      openingRefused: false,
+    });
   },
-  clearSelection: () => set({ selected: [] }),
+  clearSelection: () => set({ selected: [], openingRefused: false }),
   playSelection: (jump) => {
     const { view, selected } = get();
     if (selected.length === 0) return "illegal-move";
     const jumping = isHard() ? jump === true : isJump(view, selected);
+    if (!jumping && !opens(view, selected)) {
+      set({ openingRefused: true });
+      return "illegal-move";
+    }
     return move(
       jumping
         ? { type: "jump", cardId: selected[0] as CardId }
@@ -275,3 +290,17 @@ useGame.subscribe((store, before) => {
     useProgress.getState().record(beatenIn(store.view));
   }
 });
+
+/**
+ * Whether these cards may go down now, as far as the opening goes: while opening only cards
+ * that fit the start card, in that order. Outside the opening anything goes (a mistake there is
+ * a jump), so this is true.
+ */
+function opens(view: GameView, selected: readonly CardId[]): boolean {
+  if (view.phase !== "opening") return true;
+  const top = view.discardPile.at(-1)?.face;
+  const hand = view.players[view.me]?.hand ?? [];
+  const cards = selected.map((id) => hand.find((c) => c.id === id)?.face);
+  if (!top || cards.some((c) => !c)) return false;
+  return isValidSequence(top, cards as NonNullable<(typeof cards)[number]>[]);
+}

@@ -128,8 +128,8 @@ export type ApplyError = "game-over" | "not-your-turn" | "illegal-move";
 /**
  * How a move is checked. By default a move the rules don't allow is refused. `unchecked` plays
  * like a real table, where nobody stops you or tells you what you could have done:
- * - cards that don't fit are a mistake, and a mistake is a jump with the first of them (also
- *   while opening, which ends the opening);
+ * - cards that don't fit are a mistake, and a mistake is a jump with the first of them (but
+ *   not while opening: there cards that don't fit are refused, and who can't open passes);
  * - a jump is allowed even when a card fits, and a pass even when you could open.
  */
 export interface ApplyOptions {

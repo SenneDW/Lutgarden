@@ -303,7 +303,8 @@ export function applyAction(
       const fits =
         options.kind === "play" && isValidSequence(topCard(state), cards);
       if (!fits) {
-        if (!unchecked) return illegal;
+        // While opening only cards that fit go down: who can't open, passes. No jump, no penalty.
+        if (!unchecked || state.phase === "opening") return illegal;
         // A mistake is a mistake: the first card goes down as a jump, the rest stay in hand.
         return { ok: true, state: jumpWith(state, player, first, true) };
       }

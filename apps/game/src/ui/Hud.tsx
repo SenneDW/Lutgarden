@@ -121,8 +121,21 @@ function lastMoveText(move: LastMove): ReactNode {
  * The turn message in hard mode: what you chose and what you can do with it, but never which
  * cards fit or whether any does.
  */
-function hardStatusText(view: GameView, selected: string[]): ReactNode {
+function hardStatusText(
+  view: GameView,
+  selected: string[],
+  refused: boolean,
+): ReactNode {
   const chosen = selectedCards(view, selected);
+  if (refused && chosen.length > 0) {
+    return (
+      <>
+        <CardChips cards={chosen} /> {chosen.length === 1 ? "past" : "passen"}{" "}
+        niet op de startkaart. Kies andere kaarten, of pas als je niet kan
+        openen.
+      </>
+    );
+  }
   if (chosen.length === 0) {
     return view.phase === "opening"
       ? "Jij mag openen: kies je kaarten, of pas als je niet kan openen."
@@ -150,6 +163,7 @@ function statusText(
   selected: string[],
   dealing: boolean,
   hard: boolean,
+  refused = false,
 ): ReactNode {
   if (dealing) {
     return (
@@ -171,7 +185,7 @@ function statusText(
     );
   }
 
-  if (hard) return hardStatusText(view, selected);
+  if (hard) return hardStatusText(view, selected, refused);
 
   if (options.kind === "pass") {
     return "Geen enkele kaart past op de startkaart: geef de beurt door.";
@@ -268,13 +282,14 @@ function TurnControls() {
   const playSelection = useGame((s) => s.playSelection);
   const clearSelection = useGame((s) => s.clearSelection);
   const pass = useGame((s) => s.pass);
+  const refused = useGame((s) => s.openingRefused);
   const hard = useHard();
   const dealing = useMotion((s) => s.dealing);
   const kind = dealing ? "wait" : view.options.kind;
   const jumping = isJump(view, selected);
   const statusKey = dealing
     ? "deal"
-    : `${view.turn}-${kind}-${Math.min(selected.length, 2)}`;
+    : `${view.turn}-${kind}-${Math.min(selected.length, 2)}-${refused}`;
   // Hard mode doesn't say whether you can open: passing is always offered while opening.
   const canPass = hard
     ? kind !== "wait" && view.phase === "opening" && selected.length === 0
@@ -289,7 +304,7 @@ function TurnControls() {
           className={`${chalkboard} max-w-xl border-[5px] px-4 py-1.5 text-center font-chalk text-[15px] leading-snug text-chalk text-balance sm:text-[17px]`}
         >
           <span key={statusKey} className="inline-block animate-fade-in">
-            {statusText(view, selected, dealing, hard)}
+            {statusText(view, selected, dealing, hard, refused)}
           </span>
         </p>
       </div>

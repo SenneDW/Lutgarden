@@ -253,6 +253,9 @@ function RulesContent() {
           zegt ook niet of je kan openen. Een fout is een fout: leg je kaarten
           die niet passen, dan spring je met de eerste kaart die je koos en neem
           je de strafkaarten die bij die sprong horen. De andere kaarten hou je.
+          Alleen bij het openen kan je geen fout maken: dan leg je enkel kaarten
+          die op de startkaart passen, en kan je niet openen, dan pas je. Een
+          zwarte dame opent op een startkaart van haar eigen symbool.
         </p>
         <p>
           Bij <strong>Makkelijk</strong> helpt het spel je: de kaarten die
