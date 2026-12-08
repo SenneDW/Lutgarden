@@ -253,9 +253,9 @@ describe("opening", () => {
     expect(handOf(next, 0)).toEqual(cards("9s Kd"));
   });
 
-  it("deals the round again when nobody could open", () => {
+  it("deals the round again when nobody at a table of four could open", () => {
     const state = rigged({
-      hands: ["9s Kd", "10c Jc"],
+      hands: ["9s Kd", "10c Jc", "8h 9h", "Qd 2s"],
       discard: "4c",
       draw: "2c 3c 4c",
       phase: "opening",
@@ -263,6 +263,8 @@ describe("opening", () => {
     });
     let next = act(state, 0, { type: "pass" });
     next = act(next, 1, { type: "pass" });
+    next = act(next, 2, { type: "pass" });
+    next = act(next, 3, { type: "pass" });
     expect(next.phase).toBe("opening");
     expect(next.round).toBe(2);
     expect(next.dealer).toBe(state.dealer);
@@ -270,7 +272,27 @@ describe("opening", () => {
     expect(next.openingPasses).toBe(0);
     expect(next.players.every((p) => p.hand.length === HAND_SIZE)).toBe(true);
     expect(allCardIds(next)).toHaveLength(52);
-    expect(next.lastMove).toMatchObject({ player: 1, kind: "redeal" });
+    expect(next.lastMove).toMatchObject({ player: 3, kind: "redeal" });
+  });
+
+  it("makes the first player jump when nobody of two or three could open", () => {
+    const state = rigged({
+      hands: ["9s Kd", "10c Jc"],
+      discard: "4c",
+      draw: "2d 3d 6d 7d",
+      phase: "opening",
+    });
+    let next = act(state, 0, { type: "pass" });
+    next = act(next, 1, { type: "pass" });
+    expect(next.phase).toBe("playing");
+    expect(next.current).toBe(0);
+    expect(next.lastMove).toMatchObject({ player: 1, kind: "pass" });
+    expect(turnOptions(next, 0)).toEqual({ kind: "jump" });
+    expect(applyAction(next, 0, { type: "pass" }).ok).toBe(false);
+    const [nine] = idsOf(next, 0, "9s");
+    const jumped = act(next, 0, { type: "jump", cardId: nine as string });
+    expect(jumped.lastMove).toMatchObject({ player: 0, kind: "jump" });
+    expect(jumped.lastMove?.drew).toBeGreaterThan(0);
   });
 
   it("refuses a pass once the opening is over", () => {
@@ -680,7 +702,7 @@ describe("timeOut, when the hourglass runs out at a table with other people", ()
 
   it("counts as passing while opening, and deals again when nobody opened", () => {
     const state = rigged({
-      hands: ["9s", "2h"],
+      hands: ["9s", "2h", "8h", "Kd"],
       discard: "4c",
       draw: "6d 7d 8d 9d 10d",
       phase: "opening",
@@ -692,9 +714,10 @@ describe("timeOut, when the hourglass runs out at a table with other people", ()
     expect(first.state.openingPasses).toBe(1);
     expect(first.state.lastMove?.kind).toBe("timeout");
 
-    const second = applyAction(first.state, 1, { type: "pass" });
-    if (!second.ok) throw new Error(second.error);
-    expect(second.state.lastMove?.kind).toBe("redeal");
+    let next = act(first.state, 1, { type: "pass" });
+    next = act(next, 2, { type: "pass" });
+    next = act(next, 3, { type: "pass" });
+    expect(next.lastMove?.kind).toBe("redeal");
   });
 
   it("only times out the player whose turn it is, while the round is on", () => {

@@ -59,12 +59,22 @@ function RulesContent() {
           De startspeler moet een kaart leggen die op de startkaart past: één
           hoger of lager in elk symbool, twee hoger of lager in hetzelfde
           symbool, of met dezelfde waarde (zie <em>Jouw beurt</em>). Lukt dat
-          niet, dan krijgt de volgende speler de kans, en zo verder tot iemand
-          kan openen. Wie kan openen, moet openen, ook met een dame.
+          niet, dan past hij en krijgt de volgende speler de kans, en zo verder
+          tot iemand kan openen. Wie kan openen, moet openen, ook met een dame.
         </p>
+        <Example>
+          op <Chip rank="4" suit="♥" /> mag <Chip rank="3" suit="♥" />,{" "}
+          <Chip rank="5" suit="♥" />, <Chip rank="3" suit="♠" /> of{" "}
+          <Chip rank="5" suit="♦" />, en ook <Chip rank="4" suit="♣" />. Op{" "}
+          <Chip rank="D" suit="♦" /> mag <Chip rank="H" suit="♥" /> of{" "}
+          <Chip rank="B" suit="♣" />.
+        </Example>
         <p>
-          Kan niemand een geldige kaart leggen, dan deelt dezelfde deler
-          opnieuw.
+          Kan niemand openen? Speel je <strong>met vier</strong>, dan deelt
+          dezelfde deler opnieuw. Speel je met twee of drie, dan moet de
+          startspeler <strong>springen</strong> en strafkaarten nemen (zie{" "}
+          <em>Springen</em>). Daarna speelt iedereen gewoon verder op zijn
+          kaart.
         </p>
       </Section>
 
