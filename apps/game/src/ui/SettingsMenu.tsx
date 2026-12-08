@@ -172,7 +172,7 @@ function SoundSettings() {
       <div
         id={listId}
         hidden={!open}
-        className="ml-2 border-l-2 border-chalk/25 pl-2"
+        className="mt-1.5 ml-2 border-l-2 border-chalk/25 pl-2"
       >
         {SOUNDS.map((sound) => (
           <Switch

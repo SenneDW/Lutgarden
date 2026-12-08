@@ -1,3 +1,4 @@
+import { create } from "zustand";
 import { getAudio, unlockAudio } from "./context";
 import { startMusic } from "./music";
 import { loadCardSounds } from "./recordings";
@@ -27,20 +28,55 @@ function apply(settings: SoundSettings) {
 }
 
 /**
- * Sets up sound once, at start: it begins with the first click or key press (browsers don't
- * allow sound before that), pauses while the tab is hidden and follows the sound settings.
+ * Whether the browser has let sound play yet. Stays true once it has, also while the tab is
+ * hidden and the sound paused, so the "Geluid aan" button doesn't come back.
+ */
+export const useAudioUnlocked = create<{ unlocked: boolean }>(() => ({
+  unlocked: false,
+}));
+
+/**
+ * Starts sound now. Call it from a click or key press, or when the browser already allows
+ * sound without one (see {@link autoplayAllowed}).
+ */
+export function startSound() {
+  const first = getAudio() === null;
+  const g = unlockAudio();
+  if (!first || !g) return;
+  const sync = () => {
+    if (g.ctx.state === "running")
+      useAudioUnlocked.setState({ unlocked: true });
+  };
+  g.ctx.addEventListener("statechange", sync);
+  sync();
+  void loadCardSounds(g);
+  apply(useSound.getState());
+}
+
+/**
+ * Chrome and Firefox can tell whether this page may play sound before any click, for example
+ * for players whose browser already trusts the site. Safari can't, and then it's no.
+ */
+function autoplayAllowed(): boolean {
+  const nav = navigator as Navigator & {
+    getAutoplayPolicy?: (type: "audiocontext") => string;
+  };
+  try {
+    return nav.getAutoplayPolicy?.("audiocontext") === "allowed";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sets up sound once, at start: right away when the browser allows it, otherwise with the
+ * first click or key press. It pauses while the tab is hidden and follows the sound settings.
  */
 export function initSound() {
-  const wake = () => {
-    const first = getAudio() === null;
-    const g = unlockAudio();
-    if (!first || !g) return;
-    void loadCardSounds(g);
-    apply(useSound.getState());
-  };
+  if (autoplayAllowed()) startSound();
   // On touch screens only the end of a tap counts as a gesture, so listen to both.
   for (const type of ["pointerdown", "pointerup", "keydown"]) {
-    window.addEventListener(type, wake, { capture: true });
+    window.addEventListener(type, startSound, { capture: true });
   }
   document.addEventListener("visibilitychange", () => {
     const g = getAudio();

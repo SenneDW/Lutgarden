@@ -11,6 +11,7 @@ import { codeFromUrl, TABLES_URL } from "../game/tables";
 import { useReducedMotion } from "../scene/useReducedMotion";
 import { boardLayer, ChalkRule, chalkLink, HangingBoard } from "./HangingBoard";
 import { SettingsMenu } from "./SettingsMenu";
+import { SoundButton } from "./SoundButton";
 import { outlineButton, primaryButton } from "./styles";
 import { TogetherPanel } from "./TogetherPanel";
 
@@ -114,11 +115,9 @@ function ChooseOpponents({
 /** The start screen: a chalkboard menu hanging above the café table with the deck on it. */
 export function HomeScreen({
   onOpenRules,
-  onOpenCards,
   onOpenPrivacy,
 }: {
   onOpenRules: () => void;
-  onOpenCards: () => void;
   onOpenPrivacy: () => void;
 }) {
   const view = useGame((s) => s.view);
@@ -227,22 +226,13 @@ export function HomeScreen({
                   Samen spelen
                 </button>
               )}
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={onOpenRules}
-                  className={outlineButton}
-                >
-                  Spelregels
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenCards}
-                  className={outlineButton}
-                >
-                  Alle kaarten
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={onOpenRules}
+                className={outlineButton}
+              >
+                Spelregels
+              </button>
             </div>
           </>
         )}
@@ -250,7 +240,8 @@ export function HomeScreen({
       <p className="absolute right-0 bottom-3 left-0 animate-fade-in text-center text-xs text-cream/60 [animation-delay:600ms]">
         Je spel wordt bewaard in deze browser.
       </p>
-      <div className="absolute top-3 right-3 animate-fade-in sm:top-6 sm:right-6">
+      <div className="absolute top-3 right-3 flex animate-fade-in gap-2 sm:top-6 sm:right-6">
+        <SoundButton />
         <SettingsMenu />
       </div>
     </div>
