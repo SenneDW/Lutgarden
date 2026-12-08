@@ -54,7 +54,7 @@ function RulesContent() {
         </ul>
       </Section>
 
-      <Section title="Als niemand kan starten">
+      <Section title="Openen">
         <p>
           De startspeler moet een kaart leggen die op de startkaart past: één
           hoger of lager in elk symbool, twee hoger of lager in hetzelfde
