@@ -280,6 +280,36 @@ function jumpWith(
   });
 }
 
+/** How many of these cards, from the first, fit on the discard pile as one play. */
+function fittingCount(
+  state: GameState,
+  options: TurnOptions,
+  ids: readonly CardId[],
+): number {
+  if (options.kind !== "play") return 0;
+  const top = topCard(state);
+  const cards = ids.map((id) => cardOf(state, id));
+  let count = 0;
+  while (
+    count < cards.length &&
+    isValidSequence(top, cards.slice(0, count + 1))
+  ) {
+    count++;
+  }
+  return count;
+}
+
+/** Puts these cards down as a play: they fit, in this order. */
+function playCards(
+  state: GameState,
+  player: number,
+  ids: readonly CardId[],
+): GameState {
+  const cards = ids.map((id) => cardOf(state, id));
+  const s = removeFromHand(state, player, ids);
+  return finishTurn(s, player, { kind: "play", cards, drew: 0 });
+}
+
 export function applyAction(
   state: GameState,
   player: number,
@@ -299,24 +329,30 @@ export function applyAction(
       if (first === undefined) return illegal;
       if (new Set(ids).size !== ids.length) return illegal;
       if (!ids.every((id) => hand.includes(id))) return illegal;
-      const cards = ids.map((id) => cardOf(state, id));
-      const fits =
-        options.kind === "play" && isValidSequence(topCard(state), cards);
-      if (!fits) {
-        // While opening only cards that fit go down: who can't open, passes. No jump, no penalty.
-        if (!unchecked || state.phase === "opening") return illegal;
-        // A mistake is a mistake: the first card goes down as a jump, the rest stay in hand.
-        return { ok: true, state: jumpWith(state, player, first, true) };
+      const fitting = fittingCount(state, options, ids);
+      if (fitting === ids.length) {
+        return { ok: true, state: playCards(state, player, ids) };
       }
-      const s = removeFromHand(state, player, ids);
-      return {
-        ok: true,
-        state: finishTurn(s, player, { kind: "play", cards, drew: 0 }),
-      };
+      // While opening only cards that fit go down: who can't open, passes. No jump, no penalty.
+      if (!unchecked || state.phase === "opening") return illegal;
+      // As at a real table, the cards go down one by one: those that fit are a play, and the
+      // first one that doesn't goes back in your hand with the rest. Only when the very first
+      // card doesn't fit is it a jump, with the penalty cards that go with it.
+      if (fitting > 0) {
+        return {
+          ok: true,
+          state: playCards(state, player, ids.slice(0, fitting)),
+        };
+      }
+      return { ok: true, state: jumpWith(state, player, first, true) };
     }
 
     case "jump": {
       if (!hand.includes(action.cardId)) return illegal;
+      // A card that fits is a play, whatever you call it: no penalty cards for a good move.
+      if (fittingCount(state, options, [action.cardId]) === 1) {
+        return { ok: true, state: playCards(state, player, [action.cardId]) };
+      }
       const keepsQueen =
         options.kind === "play" &&
         options.canJump &&

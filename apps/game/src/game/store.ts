@@ -98,11 +98,12 @@ interface GameStore {
   clearSelection: () => void;
   /**
    * Puts the chosen cards down: a play, or a jump with the one chosen card. In standard mode
-   * the game knows which one it is. In hard mode you say so (`jump`) and nothing is checked
-   * beforehand: cards that don't fit become a jump with the first of them. Except while
-   * opening: then only cards that fit go down, and other cards are refused.
+   * the game knows which one it is beforehand. In hard mode, as at a real table, you just put
+   * them down and the rules decide: cards that fit are a play, and only when the first card
+   * doesn't fit is it a jump (see `applyAction`). Except while opening: then only cards that
+   * fit go down, and other cards are refused.
    */
-  playSelection: (jump?: boolean) => ApplyError | null;
+  playSelection: () => ApplyError | null;
   pass: () => ApplyError | null;
   nextRound: () => void;
   /** A new game against the same grandmothers. */
@@ -189,10 +190,10 @@ export const useGame = create<GameStore>((set, get) => ({
     });
   },
   clearSelection: () => set({ selected: [], openingRefused: false }),
-  playSelection: (jump) => {
+  playSelection: () => {
     const { view, selected } = get();
     if (selected.length === 0) return "illegal-move";
-    const jumping = isHard() ? jump === true : isJump(view, selected);
+    const jumping = !isHard() && isJump(view, selected);
     if (!jumping && !opens(view, selected)) {
       set({ openingRefused: true });
       return "illegal-move";

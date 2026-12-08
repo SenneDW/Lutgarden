@@ -247,13 +247,15 @@ function RulesContent() {
       <Section title="Standaard of makkelijk">
         <p>
           Bij <strong>Standaard</strong> speel je zoals aan een echte tafel. Je
-          kiest zelf je kaarten en zegt zelf of je legt of springt, en het spel
-          zegt ook niet of je kan openen. Een fout is een fout: leg je kaarten
-          die niet passen, dan spring je met de eerste kaart die je koos en neem
-          je de strafkaarten die bij die sprong horen. De andere kaarten hou je.
-          Alleen bij het openen kan je geen fout maken: dan leg je enkel kaarten
-          die op de startkaart passen, en kan je niet openen, dan pas je. Een
-          zwarte dame opent op een startkaart van haar eigen symbool.
+          kiest zelf je kaarten en legt ze neer, en het spel zegt niet welke
+          passen of of je kan openen. Leggen en springen is hetzelfde: past je
+          kaart, dan is het een gewone zet, zonder strafkaarten. Leg je er meer,
+          dan blijven de kaarten liggen die op elkaar volgen, en de rest neem je
+          terug. Past je eerste kaart niet, dan spring je ermee en neem je de
+          strafkaarten die bij die sprong horen. Alleen bij het openen kan je
+          geen fout maken: dan leg je enkel kaarten die op de startkaart passen,
+          en kan je niet openen, dan pas je. Een zwarte dame opent op een
+          startkaart van haar eigen symbool.
         </p>
         <p>
           Bij <strong>Makkelijk</strong> helpt het spel je: de kaarten die

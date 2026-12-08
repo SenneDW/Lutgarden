@@ -169,12 +169,17 @@ describe("jumping to keep a black queen", () => {
     expect(next.lastMove).toMatchObject({ player: 0, kind: "jump", drew: 1 });
   });
 
-  it("is not a jump with the queen herself", () => {
+  it("is not a jump with the queen herself: she fits, so she is played", () => {
     const state = rigged({ hands: ["Qc 9c", "2h"], discard: "4c", draw: "8d" });
     const [queen] = idsOf(state, 0, "Qc");
-    expect(
-      applyAction(state, 0, { type: "jump", cardId: queen as string }).ok,
-    ).toBe(false);
+    const result = applyAction(state, 0, {
+      type: "jump",
+      cardId: queen as string,
+    });
+    if (!result.ok) throw new Error(result.error);
+    const next = result.state;
+    expect(next.lastMove).toMatchObject({ kind: "play", drew: 0 });
+    expect(handOf(next, 0)).toEqual(cards("9c"));
   });
 
   it("is not allowed while another card fits", () => {
@@ -389,7 +394,7 @@ describe("unchecked moves, as at a real table", () => {
     expect(next.current).toBe(1);
   });
 
-  it("is a jump too when only a later card doesn't follow", () => {
+  it("plays the cards that fit and gives back the rest when a later card doesn't follow", () => {
     const state = rigged({
       hands: ["5c 3d", "2h"],
       discard: "4c",
@@ -400,8 +405,21 @@ describe("unchecked moves, as at a real table", () => {
       cardIds: idsOf(state, 0, "5c 3d"),
     });
     expect(topOf(next)).toEqual(cards("5c")[0]);
-    expect(next.lastMove).toMatchObject({ kind: "jump", drew: 1 });
-    expect(handOf(next, 0)).toEqual(cards("3d 7d"));
+    expect(next.lastMove).toMatchObject({ kind: "play", drew: 0 });
+    expect(handOf(next, 0)).toEqual(cards("3d"));
+  });
+
+  it("plays a card that fits when you call it a jump: no penalty for a good move", () => {
+    const state = rigged({
+      hands: ["5c 9s", "2h"],
+      discard: "4c",
+      draw: "6d 7d",
+    });
+    const [five] = idsOf(state, 0, "5c");
+    const next = done(state, { type: "jump", cardId: five as string });
+    expect(topOf(next)).toEqual(cards("5c")[0]);
+    expect(next.lastMove).toMatchObject({ kind: "play", drew: 0 });
+    expect(handOf(next, 0)).toEqual(cards("9s"));
   });
 
   it("plays cards that fit as usual", () => {

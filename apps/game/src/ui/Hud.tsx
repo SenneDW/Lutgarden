@@ -94,7 +94,7 @@ function lastMoveText(move: LastMove): ReactNode {
     );
   } else {
     const [card] = move.cards;
-    // A mistake in hard mode: cards that didn't fit became a jump with the first of them.
+    // A mistake in hard mode: the first card didn't fit, so it became a jump.
     text = (
       <>
         {move.mistake && "Dat paste niet: "}
@@ -144,8 +144,8 @@ function hardStatusText(
   if (chosen.length === 1 && view.phase === "playing") {
     return (
       <>
-        Je kiest <CardChips cards={chosen} />. Leg hem op de stapel, spring
-        ermee, of kies nog een kaart.
+        Je kiest <CardChips cards={chosen} />. Leg hem op de stapel, of kies nog
+        een kaart. Past hij niet, dan spring je ermee.
       </>
     );
   }
@@ -323,22 +323,13 @@ function TurnControls() {
             <>
               <button
                 type="button"
-                onClick={() => playSelection(false)}
+                onClick={() => playSelection()}
                 className={primaryButton}
               >
                 {jumping && !hard
                   ? "Spring"
                   : `Leg ${cardsWord(selected.length)}`}
               </button>
-              {hard && selected.length === 1 && view.phase === "playing" && (
-                <button
-                  type="button"
-                  onClick={() => playSelection(true)}
-                  className={outlineButton}
-                >
-                  Spring
-                </button>
-              )}
               <button
                 type="button"
                 onClick={clearSelection}

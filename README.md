@@ -52,8 +52,9 @@ apps/tables/       the table server: a Cloudflare Worker with one Durable Object
   `turnOptions` and `viewFor(state, player)` are pure functions on a plain JSON `GameState`.
   Shuffling uses a seeded generator stored in the state, so every game can be replayed.
   On Standaard (level code `hard`) the game passes `{ unchecked: true }` to `applyAction`:
-  nothing is checked beforehand, and cards that don't fit become a jump with the first of them.
-  Except while opening: there cards that don't fit are refused.
+  nothing is checked beforehand. Playing and jumping are one action, as at a real table: the
+  cards that fit go down as a play (the rest go back in the hand), and only a first card that
+  doesn't fit is a jump. Except while opening: there cards that don't fit are refused.
   Makkelijk keeps the older code `standard`, so saved games and tables keep their meaning; see
   `apps/game/src/game/settings.ts`.
 - **The UI only draws a view.** `viewFor` hides other players' hands and the draw pile. Card ids
