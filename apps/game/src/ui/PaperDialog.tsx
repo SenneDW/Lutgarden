@@ -49,7 +49,8 @@ export function PaperDialog({
       aria-labelledby={titleId}
       className={`m-auto max-h-[90dvh] ${wide ? "w-[min(60rem,calc(100%-1rem))]" : "w-[min(42rem,calc(100%-2rem))]"} overflow-hidden rounded-md border-[6px] border-frame bg-card p-0 text-ink shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-[2px]`}
     >
-      <div className="flex max-h-[90dvh] flex-col select-text">
+      {/* The frame takes 2 × 6 px of the dialog's height: without it, the footer is cut off. */}
+      <div className="flex max-h-[calc(90dvh-12px)] flex-col select-text">
         <header className="flex items-center justify-between gap-4 border-b-[6px] border-frame bg-chalkboard px-5 py-3 text-chalk sm:px-7">
           <div>
             <p className="font-pencil text-2xl leading-none text-chalk/70">
