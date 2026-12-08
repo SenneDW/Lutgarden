@@ -418,8 +418,12 @@ function RulesContent() {
         </p>
         <p>
           Elke oma die na het spel meer strafpunten heeft dan jij, heb je
-          verslagen. Versla Lut, Annie, Lilianne en Janine alle vier: één voor
-          één, of met meer tegelijk aan tafel.
+          verslagen. Versla ze alle vier: één voor één, of met meer tegelijk aan
+          tafel. Tegen één oma speelt ze op haar eigen niveau: Janine makkelijk,
+          Lilianne gemiddeld, Annie moeilijk en Lut als grootmeester, de
+          eindbaas. Speel je met meer oma's tegelijk, dan kies je zelf hoe goed
+          ze spelen. Ze zien alleen hun eigen kaarten, net als jij: de kaarten
+          worden eerlijk gedeeld, dus geluk speelt altijd mee.
         </p>
       </Section>
 

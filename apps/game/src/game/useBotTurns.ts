@@ -18,7 +18,8 @@ export function useBotTurns({ paused = false } = {}): void {
     const inProgress = state.phase === "opening" || state.phase === "playing";
     if (paused || dealing || !inProgress || state.current === ME) return;
     const player = state.current;
-    const action = chooseAction(viewFor(state, player));
+    const strength = useGame.getState().strength;
+    const action = chooseAction(viewFor(state, player), { strength });
     if (!action) return;
     const settle = Math.max(0, useMotion.getState().settledAt - Date.now());
     const think = thinkingTime(action, useSettings.getState().thinking);

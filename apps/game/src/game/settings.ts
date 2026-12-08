@@ -1,3 +1,4 @@
+import { STRENGTHS, type Strength } from "@lutgarden/engine";
 import { create } from "zustand";
 import type { HandSort } from "./layout";
 
@@ -14,11 +15,14 @@ interface Saved {
   thinking: boolean;
   level: Level;
   handSort: HandSort;
+  /** How well the grandmothers play at a table with more than one of them. */
+  strength: Strength;
 }
 
 interface Settings extends Saved {
   toggleThinking: () => void;
   setLevel: (level: Level) => void;
+  setStrength: (strength: Strength) => void;
   toggleHandSort: () => void;
 }
 
@@ -32,7 +36,12 @@ const DEFAULTS: Saved = {
   thinking: true,
   level: "hard",
   handSort: "suit",
+  strength: "medium",
 };
+
+function isStrength(value: unknown): value is Strength {
+  return (STRENGTHS as readonly unknown[]).includes(value);
+}
 
 function load(): Saved {
   try {
@@ -44,6 +53,7 @@ function load(): Saved {
       level:
         saved.v === VERSION && saved.level === "standard" ? "standard" : "hard",
       handSort: saved.handSort === "rank" ? "rank" : "suit",
+      strength: isStrength(saved.strength) ? saved.strength : DEFAULTS.strength,
     };
   } catch {
     return DEFAULTS;
@@ -55,15 +65,16 @@ export const useSettings = create<Settings>((set, get) => ({
   ...load(),
   toggleThinking: () => set({ thinking: !get().thinking }),
   setLevel: (level) => set({ level }),
+  setStrength: (strength) => set({ strength }),
   toggleHandSort: () =>
     set({ handSort: get().handSort === "suit" ? "rank" : "suit" }),
 }));
 
-useSettings.subscribe(({ thinking, level, handSort }) => {
+useSettings.subscribe(({ thinking, level, handSort, strength }) => {
   try {
     localStorage.setItem(
       KEY,
-      JSON.stringify({ v: VERSION, thinking, level, handSort }),
+      JSON.stringify({ v: VERSION, thinking, level, handSort, strength }),
     );
   } catch {
     // Storage blocked: the choice holds until the page closes.

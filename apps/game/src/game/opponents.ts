@@ -1,9 +1,43 @@
-import type { GameView } from "@lutgarden/engine";
+import type { GameView, Strength } from "@lutgarden/engine";
 import { create } from "zustand";
 
-/** The four grandmothers of the café. Beat each of them to win the game. */
-export const GRANDMOTHERS = ["Lut", "Annie", "Lilianne", "Janine"] as const;
+/**
+ * The four grandmothers of the café, from the easiest to beat to the hardest. Beat each of
+ * them to win the game; Lut, the grandmaster, comes last.
+ */
+export const GRANDMOTHERS = ["Janine", "Lilianne", "Annie", "Lut"] as const;
 export type Grandmother = (typeof GRANDMOTHERS)[number];
+
+/** How well each grandmother plays when you play her one to one. */
+export const STRENGTH_OF: Record<Grandmother, Strength> = {
+  Janine: "easy",
+  Lilianne: "medium",
+  Annie: "hard",
+  Lut: "master",
+};
+
+/** The strengths as the player sees them. */
+export const STRENGTH_LABELS: Record<Strength, string> = {
+  easy: "Makkelijk",
+  medium: "Gemiddeld",
+  hard: "Moeilijk",
+  master: "Grootmeester",
+};
+
+/**
+ * How well the grandmothers in a game play: one alone plays at her own strength; at a table
+ * with more of them they all play at the strength you chose.
+ */
+export function strengthFor(
+  opponents: readonly string[],
+  chosen: Strength,
+): Strength {
+  const [only] = opponents;
+  if (opponents.length === 1 && only !== undefined && isGrandmother(only)) {
+    return STRENGTH_OF[only];
+  }
+  return chosen;
+}
 
 /** At most this many grandmothers at the table at once, so four players with you. */
 export const MAX_OPPONENTS = 3;

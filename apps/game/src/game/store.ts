@@ -8,12 +8,13 @@ import {
   type GameState,
   type GameView,
   type LastMove,
+  type Strength,
   startNextRound,
   viewFor,
 } from "@lutgarden/engine";
 import { create } from "zustand";
-import { beatenIn, useProgress } from "./opponents";
-import { loadGame, saveGame } from "./save";
+import { beatenIn, strengthFor, useProgress } from "./opponents";
+import { loadGame, loadStrength, saveGame, saveStrength } from "./save";
 import { isJump, toggleSelection } from "./selection";
 import { type Level, useSettings } from "./settings";
 
@@ -62,6 +63,8 @@ function withMove(
 interface GameStore {
   /** Your game against the grandmothers here; it stays as it was while you play at a table. */
   state: GameState;
+  /** How well the grandmothers play in that game. */
+  strength: Strength;
   /** What the table shows: your game here, or your view of the game at a table. */
   view: GameView;
   /** Playing here against the grandmothers, or at a table with other people. */
@@ -97,8 +100,11 @@ interface GameStore {
   nextRound: () => void;
   /** A new game against the same grandmothers. */
   rematch: () => void;
-  /** Leaves the home screen: with the game you were playing (null), or a new one. */
-  startGame: (opponents: readonly string[] | null) => void;
+  /**
+   * Leaves the home screen: with the game you were playing (null), or a new one. `strength`
+   * counts when more than one grandmother sits at the table; one alone plays at her own.
+   */
+  startGame: (opponents: readonly string[] | null, strength?: Strength) => void;
   goHome: () => void;
   /**
    * Shows what the table sent: your view of its game, or null while it waits for players (or
@@ -118,6 +124,9 @@ let sendToTable: ((action: Action) => void) | null = null;
 
 const saved = loadGame();
 const initial = saved ?? freshGame(["Lut"]);
+/** A game saved before the strengths: each grandmother alone at her own, more at "hard". */
+const initialStrength =
+  (saved && loadStrength()) ?? strengthFor(opponentsOf(initial), "hard");
 
 function withState(state: GameState) {
   return {
@@ -146,6 +155,7 @@ const sameView = (a: GameView, b: GameView) =>
 
 export const useGame = create<GameStore>((set, get) => ({
   ...withState(initial),
+  strength: initialStrength,
   mode: "local",
   tableLevel: null,
   screen: "home",
@@ -189,9 +199,14 @@ export const useGame = create<GameStore>((set, get) => ({
       ...withState(freshGame(opponentsOf(get().state))),
       dealId: get().dealId + 1,
     }),
-  startGame: (opponents) =>
+  startGame: (opponents, strength = "medium") =>
     set({
-      ...(opponents ? withState(freshGame(opponents)) : { selected: [] }),
+      ...(opponents
+        ? {
+            ...withState(freshGame(opponents)),
+            strength: strengthFor(opponents, strength),
+          }
+        : { selected: [] }),
       screen: "game",
       resumable: true,
       dealId: get().dealId + 1,
@@ -248,7 +263,10 @@ function move(action: Action): ApplyError | null {
 
 useGame.subscribe((store, before) => {
   // Only your own game is saved, and only when it changed (not for a table's views).
-  if (store.state !== before.state) saveGame(store.state);
+  if (store.state !== before.state) {
+    saveGame(store.state);
+    saveStrength(store.strength);
+  }
   // A match just ended: every grandmother with more penalty points than you is beaten.
   if (
     store.state.phase === "match-over" &&

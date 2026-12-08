@@ -1,4 +1,4 @@
-import type { GameState } from "@lutgarden/engine";
+import { type GameState, STRENGTHS, type Strength } from "@lutgarden/engine";
 import { currentName } from "./opponents";
 
 /**
@@ -27,6 +27,29 @@ export function loadGame(): GameState | null {
       name: currentName(p.name),
     }));
     return { ...state, players } as GameState;
+  } catch {
+    return null;
+  }
+}
+
+/** How well the grandmothers play in the saved game, kept next to it. */
+const STRENGTH_KEY = "lutgarden:save:strength";
+
+export function saveStrength(strength: Strength): void {
+  try {
+    localStorage.setItem(STRENGTH_KEY, strength);
+  } catch {
+    // As above: the game still works.
+  }
+}
+
+/** Null for a game saved before the grandmothers had strengths. */
+export function loadStrength(): Strength | null {
+  try {
+    const saved = localStorage.getItem(STRENGTH_KEY);
+    return (STRENGTHS as readonly (string | null)[]).includes(saved)
+      ? (saved as Strength)
+      : null;
   } catch {
     return null;
   }

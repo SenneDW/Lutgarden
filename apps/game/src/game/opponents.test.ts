@@ -6,6 +6,8 @@ import {
   GRANDMOTHERS,
   MAX_OPPONENTS,
   randomOpponents,
+  STRENGTH_OF,
+  strengthFor,
 } from "./opponents";
 
 function finished(scores: number[]): GameView {
@@ -53,5 +55,29 @@ describe("beatenIn", () => {
   it("counts nobody before the match is over", () => {
     const view = finished([10, 120]);
     expect(beatenIn({ ...view, phase: "round-over" })).toEqual([]);
+  });
+});
+
+describe("strengthFor", () => {
+  it("lets a grandmother alone play at her own strength, Lut as the grandmaster", () => {
+    expect(strengthFor(["Janine"], "hard")).toBe("easy");
+    expect(strengthFor(["Lut"], "easy")).toBe("master");
+  });
+
+  it("uses the chosen strength when more grandmothers sit at the table", () => {
+    expect(strengthFor(["Lut", "Janine"], "easy")).toBe("easy");
+    expect(strengthFor(["Annie", "Lilianne", "Janine"], "master")).toBe(
+      "master",
+    );
+  });
+
+  it("goes from easy to master in the order the grandmothers are listed", () => {
+    expect(GRANDMOTHERS.map((g) => STRENGTH_OF[g])).toEqual([
+      "easy",
+      "medium",
+      "hard",
+      "master",
+    ]);
+    expect(GRANDMOTHERS.at(-1)).toBe("Lut");
   });
 });

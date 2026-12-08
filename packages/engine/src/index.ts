@@ -1,4 +1,4 @@
-export { chooseAction } from "./bot";
+export { type BotOptions, chooseAction, STRENGTHS, type Strength } from "./bot";
 export { isJoker, isRedQueen, sameCard } from "./deck";
 export {
   applyAction,

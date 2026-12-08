@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { STRENGTHS, type Strength } from "@lutgarden/engine";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   GRANDMOTHERS,
   type Grandmother,
   MAX_OPPONENTS,
   randomOpponents,
+  STRENGTH_LABELS,
+  STRENGTH_OF,
   useProgress,
 } from "../game/opponents";
+import { useSettings } from "../game/settings";
 import { opponentsOf, useGame } from "../game/store";
 import { codeFromUrl, TABLES_URL } from "../game/tables";
 import { useReducedMotion } from "../scene/useReducedMotion";
@@ -52,22 +56,58 @@ function Progress({ beaten }: { beaten: readonly Grandmother[] }) {
   );
 }
 
-/** Choosing whom to play: one grandmother, or two or three of them picked at random. */
+/**
+ * How well the grandmothers play at a table with more of them: the four levels written in
+ * chalk, the chosen one underlined.
+ */
+function StrengthChoice() {
+  const strength = useSettings((s) => s.strength);
+  const setStrength = useSettings((s) => s.setStrength);
+  const name = useId();
+  return (
+    <fieldset className="flex flex-wrap justify-center gap-x-1">
+      <legend className="sr-only">Hoe goed spelen de oma's?</legend>
+      {STRENGTHS.map((s) => (
+        <label
+          key={s}
+          className={`flex min-h-9 cursor-pointer items-center rounded px-1.5 font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${strength === s ? "text-chalk underline decoration-2 underline-offset-4" : "text-chalk/60 hover:text-chalk"}`}
+        >
+          <input
+            type="radio"
+            name={name}
+            value={s}
+            checked={strength === s}
+            onChange={() => setStrength(s)}
+            className="sr-only"
+          />
+          {STRENGTH_LABELS[s]}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/**
+ * Choosing whom to play: one grandmother, each at her own strength from Janine (easy) to Lut
+ * (the grandmaster), or two or three of them picked at random, at the strength you choose.
+ * A grandmother you beat is crossed out, as on the home screen.
+ */
 function ChooseOpponents({
   beaten,
   onChoose,
   onBack,
 }: {
   beaten: readonly Grandmother[];
-  onChoose: (opponents: readonly string[]) => void;
+  onChoose: (opponents: readonly string[], strength?: Strength) => void;
   onBack: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const more = Array.from({ length: MAX_OPPONENTS - 1 }, (_, i) => i + 2);
+  const strength = useSettings((s) => s.strength);
 
   return (
-    <div className="mt-4 animate-fade-in">
+    <div className="mt-3 animate-fade-in">
       <h2
         ref={heading}
         tabIndex={-1}
@@ -75,37 +115,46 @@ function ChooseOpponents({
       >
         Tegen wie speel je?
       </h2>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        {GRANDMOTHERS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            onClick={() => onChoose([name])}
-            className={`${outlineButton} flex-col gap-0 py-1.5`}
-          >
-            <span className="font-chalk text-xl font-normal">{name}</span>
-            <span className="text-xs font-normal text-cream/70">
-              {beaten.includes(name) ? "verslagen" : "nog te verslaan"}
-            </span>
-          </button>
-        ))}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {GRANDMOTHERS.map((name) => {
+          const done = beaten.includes(name);
+          return (
+            <button
+              key={name}
+              type="button"
+              onClick={() => onChoose([name])}
+              className={`${outlineButton} flex-col gap-0 py-1`}
+            >
+              <span
+                className={`font-chalk text-xl font-normal ${done ? "line-through decoration-2 opacity-60" : ""}`}
+              >
+                {name}
+              </span>
+              <span className="text-xs font-normal text-cream/75">
+                {STRENGTH_LABELS[STRENGTH_OF[name]]}
+                {done && <span className="sr-only"> (verslagen)</span>}
+              </span>
+            </button>
+          );
+        })}
       </div>
-      <p className="mt-4 font-body text-sm text-chalk/75 text-pretty">
-        Of speel met meer oma's aan tafel, willekeurig gekozen:
+      <p className="mt-3 font-body text-sm text-chalk/75">
+        Of met meer oma's tegelijk:
       </p>
-      <div className="mt-2 grid grid-cols-2 gap-3">
+      <StrengthChoice />
+      <div className="mt-1 grid grid-cols-2 gap-2">
         {more.map((count) => (
           <button
             key={count}
             type="button"
-            onClick={() => onChoose(randomOpponents(count))}
+            onClick={() => onChoose(randomOpponents(count), strength)}
             className={outlineButton}
           >
             {count} oma's
           </button>
         ))}
       </div>
-      <button type="button" onClick={onBack} className={`${chalkLink} mt-2`}>
+      <button type="button" onClick={onBack} className={`${chalkLink} mt-1`}>
         Terug
       </button>
     </div>
@@ -138,17 +187,18 @@ export function HomeScreen({
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const canResume = resumable && view.phase !== "match-over";
+  const strength = useGame((s) => s.strength);
   const against = joinNames(opponentsOf(state));
 
   /** Starts the game you were playing (null), or a new one against these grandmothers. */
-  const start = (opponents: readonly string[] | null) => {
+  const start = (opponents: readonly string[] | null, strength?: Strength) => {
     if (leaving) return;
     if (reducedMotion) {
-      startGame(opponents);
+      startGame(opponents, strength);
       return;
     }
     setLeaving(true);
-    timer.current = setTimeout(() => startGame(opponents), LEAVE_MS);
+    timer.current = setTimeout(() => startGame(opponents, strength), LEAVE_MS);
   };
   const back = () => {
     const from = panel;
@@ -172,11 +222,7 @@ export function HomeScreen({
         </h1>
         <ChalkRule />
         {panel === "choose" && (
-          <ChooseOpponents
-            beaten={beaten}
-            onChoose={(opponents) => start(opponents)}
-            onBack={back}
-          />
+          <ChooseOpponents beaten={beaten} onChoose={start} onBack={back} />
         )}
         {panel === "together" && (
           <TogetherPanel
@@ -202,7 +248,8 @@ export function HomeScreen({
                 >
                   Verder spelen
                   <span className="font-pencil text-[22px] leading-none font-normal text-pencil">
-                    Ronde {view.round} · tegen {against}
+                    Ronde {view.round} · tegen {against} ·{" "}
+                    {STRENGTH_LABELS[strength].toLowerCase()}
                   </span>
                 </button>
               )}
