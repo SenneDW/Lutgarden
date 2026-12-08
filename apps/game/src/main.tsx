@@ -3,6 +3,7 @@ import "@fontsource/alegreya/400-italic.css";
 import "@fontsource/alegreya/700.css";
 import "@fontsource/fredericka-the-great/400.css";
 import "@fontsource/reenie-beanie/400.css";
+import { Analytics } from "@vercel/analytics/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -38,6 +39,8 @@ fontsReady().then(() => {
   createRoot(root).render(
     <StrictMode>
       <App />
+      {/* Vercel Web Analytics: counts visits and pages, without cookies. */}
+      <Analytics />
     </StrictMode>,
   );
 });

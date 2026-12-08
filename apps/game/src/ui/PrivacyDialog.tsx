@@ -47,6 +47,11 @@ export function PrivacyDialog({
           Speel je alleen tegen de oma's, dan blijft alles in je browser: je
           spel, je instellingen en welke oma's je al versloeg.
         </p>
+        <p>
+          We tellen bezoeken anoniem met Vercel Web Analytics: hoeveel mensen
+          Lutgarden openen en welke pagina's, zonder cookies en zonder te weten
+          wie je bent.
+        </p>
       </div>
     </PaperDialog>
   );
