@@ -1,5 +1,5 @@
-import { STRENGTHS, type Strength } from "@lutgarden/engine";
-import { useEffect, useId, useRef, useState } from "react";
+import type { Strength } from "@lutgarden/engine";
+import { useEffect, useRef, useState } from "react";
 import {
   GRANDMOTHERS,
   type Grandmother,
@@ -16,6 +16,7 @@ import { useReducedMotion } from "../scene/useReducedMotion";
 import { boardLayer, ChalkRule, chalkLink, HangingBoard } from "./HangingBoard";
 import { SettingsMenu } from "./SettingsMenu";
 import { SoundButton } from "./SoundButton";
+import { StrengthChoice } from "./StrengthChoice";
 import { outlineButton, primaryButton } from "./styles";
 import { TogetherPanel } from "./TogetherPanel";
 
@@ -57,37 +58,6 @@ function Progress({ beaten }: { beaten: readonly Grandmother[] }) {
 }
 
 /**
- * How well the grandmothers play at a table with more of them: the four levels written in
- * chalk, the chosen one underlined.
- */
-function StrengthChoice() {
-  const strength = useSettings((s) => s.strength);
-  const setStrength = useSettings((s) => s.setStrength);
-  const name = useId();
-  return (
-    <fieldset className="flex flex-wrap justify-center gap-x-1">
-      <legend className="sr-only">Hoe goed spelen de oma's?</legend>
-      {STRENGTHS.map((s) => (
-        <label
-          key={s}
-          className={`flex min-h-9 cursor-pointer items-center rounded px-1.5 font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${strength === s ? "text-chalk underline decoration-2 underline-offset-4" : "text-chalk/60 hover:text-chalk"}`}
-        >
-          <input
-            type="radio"
-            name={name}
-            value={s}
-            checked={strength === s}
-            onChange={() => setStrength(s)}
-            className="sr-only"
-          />
-          {STRENGTH_LABELS[s]}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-/**
  * Choosing whom to play: one grandmother, each at her own strength from Janine (easy) to Lut
  * (the grandmaster), or two or three of them picked at random, at the strength you choose.
  * A grandmother you beat is crossed out, as on the home screen.
@@ -105,6 +75,7 @@ function ChooseOpponents({
   useEffect(() => heading.current?.focus(), []);
   const more = Array.from({ length: MAX_OPPONENTS - 1 }, (_, i) => i + 2);
   const strength = useSettings((s) => s.strength);
+  const setStrength = useSettings((s) => s.setStrength);
 
   return (
     <div className="mt-3 animate-fade-in">
@@ -141,7 +112,7 @@ function ChooseOpponents({
       <p className="mt-3 font-body text-sm text-chalk/75">
         Of met meer oma's tegelijk:
       </p>
-      <StrengthChoice />
+      <StrengthChoice value={strength} onChange={setStrength} />
       <div className="mt-1 grid grid-cols-2 gap-2">
         {more.map((count) => (
           <button

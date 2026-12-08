@@ -1,4 +1,4 @@
-import { STRENGTHS, type Strength } from "@lutgarden/engine";
+import type { Strength } from "@lutgarden/engine";
 import {
   CODE_LENGTH,
   cleanCode,
@@ -8,10 +8,10 @@ import {
   NAME_MIN,
 } from "@lutgarden/table";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { STRENGTH_LABELS } from "../game/opponents";
 import { useSettings } from "../game/settings";
 import { savedName, useTables } from "../game/tables";
 import { chalkLink } from "./HangingBoard";
+import { StrengthChoice } from "./StrengthChoice";
 import { outlineButton, primaryButton } from "./styles";
 
 const SEATS = [2, 3, 4] as const;
@@ -20,10 +20,6 @@ const LEVELS: { value: Level; label: string }[] = [
   { value: "standard", label: "Makkelijk" },
   { value: "hard", label: "Standaard" },
 ];
-const STRENGTH_OPTIONS = STRENGTHS.map((value) => ({
-  value,
-  label: STRENGTH_LABELS[value],
-}));
 
 /** A text field, as tall as the buttons (no margin of its own, so it lines up beside one). */
 const field =
@@ -36,11 +32,8 @@ function Segmented<T extends string | number>({
   options,
   value,
   onChange,
-  columns = options.length,
 }: {
   legend: string;
-  /** Options per row; all on one row by default. */
-  columns?: number;
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
@@ -51,7 +44,7 @@ function Segmented<T extends string | number>({
       <legend className={label}>{legend}</legend>
       <div
         className="mt-1 grid gap-1 rounded-md border-2 border-chalk/40 p-0.5"
-        style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
+        style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
       >
         {options.map((option) => (
           <label
@@ -187,13 +180,18 @@ export function TogetherPanel({
         value={level}
         onChange={setLevel}
       />
-      <Segmented
-        legend="Niveau van de oma's"
-        options={STRENGTH_OPTIONS}
-        columns={2}
-        value={strength}
-        onChange={setStrength}
-      />
+      <div className="mt-3">
+        <StrengthChoice
+          legend="Niveau van de oma's"
+          showLegend
+          value={strength}
+          onChange={setStrength}
+        />
+        <p className="text-left font-body text-xs text-chalk/70 text-pretty">
+          Voor de oma's die lege stoelen vullen, of je plaats overnemen als je
+          wegvalt.
+        </p>
+      </div>
       <button
         type="button"
         onClick={openTable}
