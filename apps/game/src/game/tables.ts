@@ -75,6 +75,15 @@ function savePlayer(player: Player) {
 /** The name you used last time, to fill in for you. */
 export const savedName = () => loadPlayer()?.name ?? "";
 
+/**
+ * Keeps the name you chose for next time, as soon as you use it to open or join a table: also
+ * when the table can't be reached, so you don't have to type it again.
+ */
+export function rememberName(name: string): void {
+  const player = loadPlayer() ?? { key: newKey(), name, table: null };
+  savePlayer({ ...player, name });
+}
+
 /** The invite code in the address (/t/KLAVR), if there is one. */
 export function codeFromUrl(): string | null {
   const match = /^\/t\/([A-Za-z]+)\/?$/.exec(window.location.pathname);

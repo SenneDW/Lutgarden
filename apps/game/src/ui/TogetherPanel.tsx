@@ -9,7 +9,7 @@ import {
 } from "@lutgarden/table";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useSettings } from "../game/settings";
-import { savedName, useTables } from "../game/tables";
+import { rememberName, savedName, useTables } from "../game/tables";
 import { chalkLink } from "./HangingBoard";
 import { StrengthChoice } from "./StrengthChoice";
 import { outlineButton, primaryButton } from "./styles";
@@ -111,6 +111,8 @@ export function TogetherPanel({
     if (!clean) {
       setHint(`Kies een naam van ${NAME_MIN} tot ${NAME_MAX} tekens.`);
       nameField.current?.focus();
+    } else {
+      rememberName(clean);
     }
     return clean;
   };
