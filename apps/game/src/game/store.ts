@@ -50,13 +50,16 @@ function recentOf(game: GameState | GameView): RecentMove[] {
   return game.lastMove ? [{ turn: game.turn, move: game.lastMove }] : [];
 }
 
-/** After a move: everything since your own turn, one move per other player. */
+/**
+ * After a move: the last two rounds of moves. At your turn you see what the others did since
+ * your turn before last, and your own move in between: every note stays for two of your turns.
+ */
 function withMove(
   recent: RecentMove[],
   game: GameState | GameView,
 ): RecentMove[] {
   if (!game.lastMove) return [];
-  const keep = Math.max(1, game.players.length - 1);
+  const keep = Math.max(1, 2 * game.players.length - 1);
   const before = game.lastMove.kind === "redeal" ? [] : recent;
   return [...before, { turn: game.turn, move: game.lastMove }].slice(-keep);
 }
@@ -78,7 +81,7 @@ interface GameStore {
   resumable: boolean;
   /** Goes up by one whenever the cards are dealt (again), so the table can show it. */
   dealId: number;
-  /** The moves since your last turn, oldest first, so you can follow every grandmother. */
+  /** The moves of the last two rounds, oldest first, so you can follow every grandmother. */
   recent: RecentMove[];
   /** The cards you have chosen to put down, in order. */
   selected: CardId[];

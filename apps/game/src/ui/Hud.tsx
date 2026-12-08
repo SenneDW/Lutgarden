@@ -815,6 +815,17 @@ function PhoneMenu({
 }
 
 /** Everything that isn't on the table: plain HTML on top of the 3D view. */
+/**
+ * How a note about an earlier move looks: on a phone only the newest shows; the rest of this
+ * round is a little faded, and the round before more, so the newest stand out.
+ */
+function noteFade(index: number, count: number, players: number): string {
+  if (index === count - 1) return "";
+  return index < count - players
+    ? "hidden opacity-60 sm:block"
+    : "hidden opacity-80 sm:block";
+}
+
 export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
   const view = useGame((s) => s.view);
   const recent = useGame((s) => s.recent);
@@ -895,7 +906,7 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
               {recent.map(({ turn, move }, i) => (
                 <li
                   key={turn}
-                  className={`max-w-xs animate-slip-in rounded-sm bg-beermat px-3 py-1.5 text-sm leading-snug text-ink shadow-[0_2px_6px_rgb(0_0_0/0.4)] text-pretty sm:max-w-sm ${i % 2 === 0 ? "-rotate-1" : "rotate-[0.6deg]"} ${i < recent.length - 1 ? "hidden opacity-80 sm:block" : ""}`}
+                  className={`max-w-xs animate-slip-in rounded-sm bg-beermat px-3 py-1.5 text-sm leading-snug text-ink shadow-[0_2px_6px_rgb(0_0_0/0.4)] text-pretty sm:max-w-sm ${i % 2 === 0 ? "-rotate-1" : "rotate-[0.6deg]"} ${noteFade(i, recent.length, view.players.length)}`}
                 >
                   {lastMoveText(move)}
                 </li>
