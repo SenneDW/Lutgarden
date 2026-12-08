@@ -132,11 +132,20 @@ describe("isValidSequence", () => {
     expect(valid("6c", "7c 9c 10c Jc Kc")).toBe(true);
   });
 
-  it("lets a straight only go up", () => {
-    // The queen of clubs on the table, then J♣ 10♣ 9♣: a straight going down.
-    expect(valid("Qc", "Jc 10c 9c")).toBe(false);
-    expect(valid("10s", "9s 7s 5s 4s")).toBe(false);
+  it("lets a straight run up or down from the table card", () => {
     expect(valid("8c", "9c 10c Jc")).toBe(true);
+    // The queen of clubs on the table, then J♣ 10♣ 9♣: a straight going down.
+    expect(valid("Qc", "Jc 10c 9c")).toBe(true);
+    expect(valid("10s", "9s 7s 5s 4s")).toBe(true);
+    // Down past the ace to the king.
+    expect(valid("3c", "2c Ac Kc")).toBe(true);
+  });
+
+  it("never lets a straight turn", () => {
+    // Down to J♣, then back up to K♣: the straight no longer starts at the table card.
+    expect(valid("Qc", "Jc Kc")).toBe(false);
+    expect(valid("7c", "6c 8c")).toBe(false);
+    expect(valid("7c", "8c 9c 8c")).toBe(false);
   });
 
   it("still allows one lower card, and a double after it", () => {
@@ -144,8 +153,6 @@ describe("isValidSequence", () => {
     expect(valid("5c", "4c 4d")).toBe(true);
     expect(valid("5c", "4c 4d 5d")).toBe(false);
     expect(valid("5c", "4c 4d 3d")).toBe(false);
-    // A lower first card can't turn into a straight going up either.
-    expect(valid("7c", "6c 8c")).toBe(false);
   });
 
   it("lets a straight go round from king to ace", () => {

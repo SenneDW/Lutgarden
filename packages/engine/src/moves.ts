@@ -11,9 +11,9 @@ import type { Card, CardId, Suit } from "./types";
  * - Every next card follows the card before it, either as a double (same rank, another suit)
  *   or as a straight step (one or two ranks on). A straight always stays in the table card's
  *   suit and is never combined with a double: after a first card in another suit or after a
- *   double, only doubles follow, and after a straight step no double follows. A straight only
- *   goes up: the first card may be lower than the table card, but every step after it is a
- *   higher card.
+ *   double, only doubles follow, and after a straight step no double follows. A straight
+ *   starts at the table card and runs one way from it: up when the first card is higher,
+ *   down when it is lower. It never turns.
  * - A black queen is a joker: it stands in for whichever card of its own suit would fit at
  *   that spot. The queen of spades is any spade, the queen of clubs any club; neither can
  *   stand in for a red card. While she stands in for another card she can't be part of a
@@ -79,9 +79,10 @@ function follows(
   if (card.suit !== tableSuit || from.card.suit !== tableSuit) return null;
   const step = rankStep(from.card.rank, card.rank);
   if (step === 0) return null;
-  // A straight only goes up, and never turns: after a lower first card, only a double goes on.
-  if (step < 0 || from.direction < 0) return null;
-  return { card, direction: 1, standIn, phase: "straight" };
+  // A straight runs on from the table card the way its first card went, and never turns.
+  const direction = step > 0 ? 1 : -1;
+  if (direction !== from.direction) return null;
+  return { card, direction, standIn, phase: "straight" };
 }
 
 /** The cards a card can count as: a joker stands in for any card of its own suit. */

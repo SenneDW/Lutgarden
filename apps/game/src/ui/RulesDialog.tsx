@@ -175,27 +175,24 @@ function RulesContent() {
           Je mag een opeenvolgende reeks leggen in het symbool van de kaart die
           bovenaan lag, zo lang als je zelf kunt. Ook je eerste kaart heeft dan
           dat symbool. Een straat blijft{" "}
-          <strong>altijd in hetzelfde symbool</strong> en gaat{" "}
-          <strong>altijd omhoog</strong>, nooit omlaag.
+          <strong>altijd in hetzelfde symbool</strong> en{" "}
+          <strong>begint bij de kaart die bovenaan lag</strong>. Van daar ga je
+          omhoog of omlaag, maar je keert niet om.
         </p>
         <RuleExample move={RULE_EXAMPLES.straight}>
           Op <Chip rank="4" suit="♥" /> leg je <Chip rank="5" suit="♥" />
           <Chip rank="6" suit="♥" />
           <Chip rank="7" suit="♥" />: een straat, telkens één hoger.
         </RuleExample>
-        <Example>
-          ligt er <Chip rank="4" suit="♥" />, dan mag je{" "}
-          <Chip rank="5" suit="♥" />
-          <Chip rank="6" suit="♥" />
-          <Chip rank="7" suit="♥" /> in één beurt afleggen. Ligt er{" "}
-          <Chip rank="D" suit="♣" />, dan mag <Chip rank="B" suit="♣" /> wel
-          (één lager).
-        </Example>
         <RuleExample move={RULE_EXAMPLES.straightDown}>
-          <Wrong /> <Chip rank="B" suit="♣" />
+          Op <Chip rank="D" suit="♣" /> leg je <Chip rank="B" suit="♣" />
           <Chip rank="10" suit="♣" />
-          <Chip rank="9" suit="♣" /> op <Chip rank="D" suit="♣" />: een straat
-          gaat nooit omlaag.
+          <Chip rank="9" suit="♣" />: een straat omlaag mag ook.
+        </RuleExample>
+        <RuleExample move={RULE_EXAMPLES.straightTurn}>
+          <Wrong /> <Chip rank="B" suit="♣" />
+          <Chip rank="H" suit="♣" /> op <Chip rank="D" suit="♣" />: eerst omlaag
+          en dan weer omhoog mag niet.
         </RuleExample>
         <p>
           In een straat mag je ook telkens twee verder gaan, en stappen van één

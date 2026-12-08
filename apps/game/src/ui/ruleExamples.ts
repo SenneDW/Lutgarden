@@ -83,7 +83,7 @@ export const RULE_EXAMPLES = {
   twoOn: move("7♣", "4♥ 9♣ 2♦ 10♠", "9♣"),
   /** A double on the table card changes the suit. */
   double: move("7♥", "7♣ 8♣ 7♦ 2♠", "7♣ 7♦"),
-  /** A straight, always going up. */
+  /** A straight going up from the table card. */
   straight: move("4♥", "5♥ 6♥ 7♥ 10♣ 2♦", "5♥ 6♥ 7♥"),
   /** In the table card's suit a straight may also take steps of two. */
   stepOfTwo: move("6♣", "8♣ 9♣ B♣ 3♦", "8♣ 9♣ B♣"),
@@ -103,8 +103,10 @@ export const RULE_EXAMPLES = {
   }),
   /** A straight after a first card in another suit. */
   straightOtherSuit: move("4♥", "5♣ 6♣ 2♦", "5♣ 6♣", { wrong: 1 }),
-  /** A straight going down. */
-  straightDown: move("D♣", "9♣ 10♣ B♣ 3♦", "B♣ 10♣ 9♣", { wrong: 1 }),
+  /** A straight going down from the table card. */
+  straightDown: move("D♣", "9♣ 10♣ B♣ 3♦", "B♣ 10♣ 9♣"),
+  /** A straight that turns: down first, then back up. */
+  straightTurn: move("D♣", "B♣ H♣ 3♦", "B♣ H♣", { wrong: 1 }),
 } satisfies Record<string, RuleMove>;
 
 /** Penalty cards the player draws after the move: only after a jump. */
