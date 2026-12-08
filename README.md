@@ -5,9 +5,18 @@ café's grandmothers (Lut, Annie, Lilianne and Janine, played by the computer); 
 four to win. Or play together at one table, each on your own device: open a table under
 **Samen spelen** and send the others its code or link (see [docs/multiplayer.md](docs/multiplayer.md)).
 
-There are two levels, chosen under the gear icon. **Standaard** (the default) plays like a real
-table: no help, and a mistake costs you. **Makkelijk** lifts the cards that fit, greys out the
-rest and says when you have to jump.
+The grandmothers play at four levels. One to one, each has her own: Janine plays **Makkelijk**,
+Lilianne **Gemiddeld**, Annie **Moeilijk** and Lut **Grootmeester**, the final boss. With two or
+three grandmothers at the table you choose the level for all of them. None of them cheats: each
+sees only her own view of the game, so the deal is fair and luck still counts.
+
+Opening works the same on every level: only cards that fit the start card go down (a black queen
+opens on a start card of her own suit), and who can't open passes. When nobody can open, the
+same dealer deals again, whatever the number of players.
+
+For your own play there are two levels, chosen under the gear icon. **Standaard** (the default)
+plays like a real table: no help, and a mistake costs you. **Makkelijk** lifts the cards that
+fit, greys out the rest and says when you have to jump.
 
 The rules are in `packages/engine`; the players read them in the game (`apps/game/src/ui/RulesDialog.tsx`).
 
@@ -44,6 +53,7 @@ apps/tables/       the table server: a Cloudflare Worker with one Durable Object
   Shuffling uses a seeded generator stored in the state, so every game can be replayed.
   On Standaard (level code `hard`) the game passes `{ unchecked: true }` to `applyAction`:
   nothing is checked beforehand, and cards that don't fit become a jump with the first of them.
+  Except while opening: there cards that don't fit are refused.
   Makkelijk keeps the older code `standard`, so saved games and tables keep their meaning; see
   `apps/game/src/game/settings.ts`.
 - **The UI only draws a view.** `viewFor` hides other players' hands and the draw pile. Card ids
@@ -51,6 +61,9 @@ apps/tables/       the table server: a Cloudflare Worker with one Durable Object
   later run the same engine and send each player their own view.
 - **Animation follows layout.** `apps/game/src/game/layout.ts` turns a view into a target pose
   per card; each card springs towards its pose. New animations are mostly a change in `layout`.
+- **The grandmothers** are in `packages/engine/src/bot.ts`: `chooseAction` gets only a
+  `GameView` and a strength (`easy`, `medium`, `hard`, `master`). Who plays at which level is in
+  `apps/game/src/game/opponents.ts`.
 - **Menus and text are HTML** on top of the 3D canvas (`apps/game/src/ui`).
 - **Saving** goes through `apps/game/src/game/save.ts` (localStorage).
 - **Link previews.** `apps/game/index.html` has the Open Graph tags; the picture,
@@ -80,8 +93,8 @@ apps/tables/       the table server: a Cloudflare Worker with one Durable Object
 
 - **The tabletop** is [Wood Table 001](https://polyhaven.com/a/wood_table_001) by Dimitrios
   Savva and Rico Cilliers on Poly Haven (CC0): the 2K colour map, toned down to a less red brown
-  and saved smaller as `apps/game/src/scene/pub-table.jpg`. The cards, the mat and the floor are drawn in the
-  browser.
+  and saved smaller as `apps/game/src/scene/pub-table.jpg`. The cards (worn like an old café
+  deck), the mat and the floor are drawn in the browser (`apps/game/src/scene/cardTextures.ts`).
 
 ## Licence
 
