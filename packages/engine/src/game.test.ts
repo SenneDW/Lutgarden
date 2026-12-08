@@ -275,7 +275,7 @@ describe("opening", () => {
     expect(next.lastMove).toMatchObject({ player: 3, kind: "redeal" });
   });
 
-  it("makes the first player jump when nobody of two or three could open", () => {
+  it("also deals again when nobody at a table of two could open: nobody jumps", () => {
     const state = rigged({
       hands: ["9s Kd", "10c Jc"],
       discard: "4c",
@@ -452,20 +452,45 @@ describe("unchecked moves, as at a real table", () => {
     expect(handOf(next, 0)).toEqual(cards("5c 9s"));
   });
 
-  it("turns a wrong opening into a jump, which ends the opening", () => {
+  it("refuses cards that don't fit while opening: no jump and no penalty cards", () => {
     const state = rigged({
       hands: ["5c 9s", "2h"],
       discard: "4c",
       draw: "6d 7d",
       phase: "opening",
     });
-    const next = done(state, {
+    const result = tryMove(state, {
       type: "play",
       cardIds: idsOf(state, 0, "9s"),
     });
+    expect(result).toEqual({ ok: false, error: "illegal-move" });
+    // A card that fits still opens.
+    const next = done(state, { type: "play", cardIds: idsOf(state, 0, "5c") });
     expect(next.phase).toBe("playing");
-    expect(topOf(next)).toEqual(cards("9s")[0]);
-    expect(next.lastMove).toMatchObject({ kind: "jump", mistake: true });
+    expect(handOf(next, 0)).toEqual(cards("9s"));
+  });
+
+  it("lets a black queen open on a start card of her own suit, and only there", () => {
+    const spades = rigged({
+      hands: ["Qs 9h", "2h"],
+      discard: "5s",
+      phase: "opening",
+    });
+    const opened = done(spades, {
+      type: "play",
+      cardIds: idsOf(spades, 0, "Qs"),
+    });
+    expect(topOf(opened)).toEqual(cards("Qs")[0]);
+    expect(opened.lastMove).toMatchObject({ kind: "play" });
+
+    const clubs = rigged({
+      hands: ["Qc 9h", "2h"],
+      discard: "5s",
+      phase: "opening",
+    });
+    expect(
+      tryMove(clubs, { type: "play", cardIds: idsOf(clubs, 0, "Qc") }).ok,
+    ).toBe(false);
   });
 
   it("still refuses a jump while opening and a pass after it", () => {

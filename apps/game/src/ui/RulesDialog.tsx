@@ -70,11 +70,9 @@ function RulesContent() {
           <Chip rank="B" suit="♣" />.
         </Example>
         <p>
-          Kan niemand openen? Speel je <strong>met vier</strong>, dan deelt
-          dezelfde deler opnieuw. Speel je met twee of drie, dan moet de
-          startspeler <strong>springen</strong> en strafkaarten nemen (zie{" "}
-          <em>Springen</em>). Daarna speelt iedereen gewoon verder op zijn
-          kaart.
+          Kan niemand openen? Dan deelt dezelfde deler opnieuw, met hoeveel je
+          ook speelt. Niemand krijgt strafkaarten voor een spel dat niemand kon
+          openen.
         </p>
       </Section>
 

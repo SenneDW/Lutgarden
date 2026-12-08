@@ -348,13 +348,9 @@ export function applyAction(
   }
 }
 
-/** At a table this full, a round nobody could open is dealt again. */
-const REDEAL_PLAYERS = 4;
-
 /**
- * A pass while opening. Everyone gets one chance to open. When nobody could, a table of four
- * deals the round again; with fewer players the opening is over and the first player, who
- * still has nothing that fits, has to jump and take penalty cards.
+ * A pass while opening. Everyone gets one chance to open. When nobody could, the same dealer
+ * deals the round again, at any table: nobody takes penalty cards for a deal nobody could open.
  */
 function passOpening(
   state: GameState,
@@ -363,22 +359,12 @@ function passOpening(
 ): GameState {
   const count = state.players.length;
   const passes = state.openingPasses + 1;
-  if (passes >= count && count >= REDEAL_PLAYERS) {
+  if (passes >= count) {
     const redealt = deal(state, state.dealer, state.round);
     return {
       ...redealt,
       turn: state.turn + 1,
       lastMove: { ...lastMove, kind: "redeal" },
-    };
-  }
-  if (passes >= count) {
-    return {
-      ...state,
-      phase: "playing",
-      openingPasses: passes,
-      current: (player + 1) % count,
-      turn: state.turn + 1,
-      lastMove,
     };
   }
   return {
