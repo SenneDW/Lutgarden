@@ -253,6 +253,10 @@ export function HomeScreen({
         )}
       </HangingBoard>
       <p className="absolute right-0 bottom-3 left-0 animate-fade-in text-center text-xs text-cream/60 [animation-delay:600ms] lg:right-6 lg:left-auto">
+        {/* The game is still being worked on: say so, quietly, next to the line about saving. */}
+        <span className="mr-2 inline-block rounded-full border border-cream/40 px-2 py-px align-middle text-[10px] font-bold tracking-wider text-cream/80 uppercase">
+          Beta
+        </span>
         Je spel wordt bewaard in deze browser.
       </p>
       <div className="absolute top-3 right-3 flex animate-fade-in gap-2 sm:top-6 sm:right-6">
