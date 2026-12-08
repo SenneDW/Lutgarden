@@ -182,9 +182,6 @@ export function HomeScreen({
   return (
     <div className={boardLayer}>
       <HangingBoard labelledBy="home-title" leaving={leaving}>
-        <p className="font-pencil text-2xl text-chalk/75 short:hidden">
-          Een kaartspel van vroeger
-        </p>
         <h1
           id="home-title"
           className="font-chalk text-5xl leading-tight text-chalk sm:text-6xl sm:short:text-5xl"
