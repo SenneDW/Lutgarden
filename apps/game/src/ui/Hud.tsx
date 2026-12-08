@@ -3,6 +3,7 @@ import {
   isRedQueen,
   jumpPenalty,
   type LastMove,
+  MAX_ROUND_POINTS,
   RED_QUEEN_DRAW,
 } from "@lutgarden/engine";
 import { type ReactNode, useId } from "react";
@@ -592,6 +593,12 @@ function RoundSummary() {
               <td className="py-0.5 font-bold">{p.name}</td>
               <td className="py-0.5 text-right font-pencil text-[28px] leading-none text-pencil">
                 +{result.points[i] ?? 0}
+                {(result.points[i] ?? 0) >= MAX_ROUND_POINTS && (
+                  // One round never costs more: say so, or a capped hand looks wrongly counted.
+                  <span className="ml-1 align-middle font-body text-xs text-ink/60">
+                    max
+                  </span>
+                )}
               </td>
               <td className="py-0.5 text-right font-pencil text-[36px] leading-none text-ink">
                 <Total score={p.score} points={result.points[i] ?? 0} />

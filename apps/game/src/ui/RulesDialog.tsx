@@ -441,15 +441,19 @@ function RulesContent() {
           <li>Elke gewone kaart telt voor 1 punt.</li>
           <li>
             Schoppenkaarten tellen voor hun waarde: <Chip rank="A" suit="♠" /> =
-            1 punt (tenzij jullie iets anders afspreken),{" "}
-            <Chip rank="5" suit="♠" /> = 5 punten, <Chip rank="10" suit="♠" /> =
-            10 punten, <Chip rank="B" suit="♠" /> = 11,{" "}
-            <Chip rank="D" suit="♠" /> = 12 en <Chip rank="H" suit="♠" /> = 13
-            punten.
+            1 punt, <Chip rank="5" suit="♠" /> = 5 punten,{" "}
+            <Chip rank="10" suit="♠" /> = 10 punten. Ook{" "}
+            <Chip rank="B" suit="♠" />, <Chip rank="D" suit="♠" /> en{" "}
+            <Chip rank="H" suit="♠" /> tellen elk voor 10 punten.
           </li>
           <li>
             Heb je 2 of meer schoppen, dan verdubbelt je totaal voor elke
             schoppen vanaf de tweede.
+          </li>
+          <li>
+            Eén ronde kost je nooit meer dan <strong>50 strafpunten</strong>,
+            ook niet met veel schoppen. Zo beslist één slechte hand het spel
+            niet.
           </li>
         </ol>
         <table className="w-full overflow-hidden rounded-lg text-sm">
@@ -495,10 +499,14 @@ function RulesContent() {
           <Chip rank="A" suit="♠" /> over. Dat is 1 + 3 + 2 + 1 = 7 punten. Met
           3 schoppen verdubbel je twee keer: 7 × 2 × 2 = 28 strafpunten.
         </Example>
-        <p>
-          Wie na het afgesproken aantal rondes de laagste totaalscore heeft,
-          wint.
-        </p>
+        <Example>
+          je houdt <Chip rank="A" suit="♠" />
+          <Chip rank="2" suit="♠" />
+          <Chip rank="3" suit="♠" />
+          <Chip rank="4" suit="♠" /> over. Dat is 1 + 2 + 3 + 4 = 10 punten, met
+          4 schoppen × 8 = 80, maar meer dan 50 strafpunten kan niet: je krijgt
+          er 50.
+        </Example>
       </Section>
     </div>
   );

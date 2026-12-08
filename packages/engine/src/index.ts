@@ -23,5 +23,5 @@ export {
 } from "./moves";
 export { nextRandom, shuffle } from "./random";
 export { jumpPenalty, rankDistance, rankStep } from "./ranks";
-export { penaltyPoints } from "./score";
+export { MAX_ROUND_POINTS, penaltyPoints } from "./score";
 export * from "./types";
