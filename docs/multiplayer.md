@@ -17,8 +17,9 @@ nothing of it is built yet.
   `lutgarden.sennedewever.be/t/KLAVR`. The code always lets you straight in, whatever the access.
 - **Waiting.** The table waits for people. Whoever opened it (the host) starts when they want,
   and can fill the empty chairs with grandmothers. A table has 2, 3 or 4 chairs and plays
-  *Makkelijk* or *Standaard*, both chosen when it is opened. It can't start with fewer than two
-  at it (a grandmother counts).
+  *Makkelijk* or *Standaard*, both chosen when it is opened, as is how well the grandmothers play
+  (*Makkelijk*, *Gemiddeld*, *Moeilijk* or *Grootmeester*; tables opened before there was a
+  choice play *Moeilijk*). It can't start with fewer than two at it (a grandmother counts).
 - **The hourglass.** Every turn of a person lasts at most 120 seconds. The sand runs at the
   player whose turn it is, for everyone to see; the last 15 seconds stand out.
 - **Too late.** When the sand runs out, the player automatically takes one card from the draw
@@ -82,8 +83,8 @@ Only the table sees the full `GameState`. Each person gets `viewFor(state, chair
 the other hands, the draw pile and the random generator, as it does now. A person sends an
 action; the table checks it with `applyAction` (with `{ unchecked: true }` at a table on hard)
 and sends everyone their new view. Grandmothers' turns are played on the server with
-`chooseAction`. The hourglass is the server's alarm; the client only draws the deadline it gets,
-so a changed clock in a browser changes nothing.
+`chooseAction`, at the strength the table was opened with. The hourglass is the server's alarm;
+the client only draws the deadline it gets, so a changed clock in a browser changes nothing.
 
 ### Messages (JSON over one WebSocket per player)
 

@@ -1,4 +1,10 @@
-import { type Action, chooseAction, viewFor } from "@lutgarden/engine";
+import {
+  type Action,
+  applyAction,
+  chooseAction,
+  type Strength,
+  viewFor,
+} from "@lutgarden/engine";
 import { describe, expect, it } from "vitest";
 import {
   cleanCode,
@@ -6,6 +12,7 @@ import {
   makeCode,
   NEXT_ROUND_SECONDS,
   parseClientMessage,
+  parseNewTable,
   TURN_SECONDS,
 } from "./protocol";
 import {
@@ -38,14 +45,22 @@ function errorOf(state: TableState, event: TableEvent, now = T0) {
 }
 
 /** A table of `seats` with these people sitting down, in order. */
-function table(people: [string, string][], seats = 4): TableState {
-  let s = newTable("BCDFG", { seats, level: "standard" }, T0);
+function table(
+  people: [string, string][],
+  seats = 4,
+  strength: Strength = "hard",
+): TableState {
+  let s = newTable("BCDFG", { seats, level: "standard", strength }, T0);
   for (const [key, name] of people) s = step(s, { type: "hello", key, name });
   return s;
 }
 
-function started(people: [string, string][], fill = false): TableState {
-  const s = table(people);
+function started(
+  people: [string, string][],
+  fill = false,
+  strength: Strength = "hard",
+): TableState {
+  const s = table(people, 4, strength);
   return step(s, { type: "start", key: people[0]?.[0] ?? "", fill, seed: 7 });
 }
 
@@ -190,6 +205,26 @@ describe("playing", () => {
     expect(botAt).not.toBeNull();
     s = step(s, { type: "wake" }, botAt ?? 0);
     expect(s.game?.current).not.toBe(1);
+  });
+
+  it("lets the grandmothers play at the level the table was opened with", () => {
+    for (const strength of ["easy", "master"] as const) {
+      let s = started([[ANN, "Ann"]], true, strength);
+      s = step(s, { type: "action", key: ANN, action: legal(s) });
+      const game = s.game;
+      if (!game) throw new Error("no game");
+      const action = chooseAction(viewFor(game, 1), { strength });
+      if (!action) throw new Error("no move");
+      const expected = applyAction(game, 1, action);
+      s = step(s, { type: "wake" }, s.botAt ?? 0);
+      expect(expected.ok && expected.state).toEqual(s.game);
+      expect(viewOf(s, ANN, T0).strength).toBe(strength);
+    }
+  });
+
+  it("lets a table stored before the levels play on at Moeilijk", () => {
+    const { strength: _, ...stored } = started([[ANN, "Ann"]], true, "easy");
+    expect(viewOf(stored, ANN, T0).strength).toBe("hard");
   });
 
   it("makes a grandmother wait for the cards of the move before", () => {
@@ -441,6 +476,20 @@ describe("messages", () => {
     ).toBeNull();
     expect(
       parseClientMessage('{"type":"vote","kind":"win","yes":true}'),
+    ).toBeNull();
+  });
+
+  it("checks the settings for a new table, with Moeilijk for older games", () => {
+    expect(
+      parseNewTable({ seats: 3, level: "hard", strength: "master" }),
+    ).toEqual({ seats: 3, level: "hard", strength: "master" });
+    expect(parseNewTable({ seats: 2, level: "standard" })).toEqual({
+      seats: 2,
+      level: "standard",
+      strength: "hard",
+    });
+    expect(
+      parseNewTable({ seats: 2, level: "standard", strength: "cheat" }),
     ).toBeNull();
   });
 

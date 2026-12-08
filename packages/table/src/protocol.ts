@@ -1,4 +1,9 @@
-import type { Action, GameView } from "@lutgarden/engine";
+import {
+  type Action,
+  type GameView,
+  STRENGTHS,
+  type Strength,
+} from "@lutgarden/engine";
 
 /**
  * What the game and the table server say to each other: one WebSocket per player, JSON
@@ -47,6 +52,8 @@ export interface TableView {
   code: string;
   seats: number;
   level: Level;
+  /** How well the grandmothers at this table play. */
+  strength: Strength;
   phase: TablePhase;
   host: number | null;
   /** Your chair; null when you don't sit at this table. */
@@ -100,7 +107,15 @@ export type ServerMessage =
 export interface NewTable {
   seats: number;
   level: Level;
+  /**
+   * How well the grandmothers who fill empty chairs play, as the person who opens the table
+   * chose.
+   */
+  strength: Strength;
 }
+
+/** Tables opened before the grandmothers had levels: they played as "hard" (Moeilijk). */
+export const DEFAULT_STRENGTH: Strength = "hard";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -171,10 +186,11 @@ export function parseClientMessage(raw: string): ClientMessage | null {
 /** The settings for a new table, checked; null when they aren't valid. */
 export function parseNewTable(value: unknown): NewTable | null {
   if (!isRecord(value)) return null;
-  const { seats, level } = value;
+  const { seats, level, strength = DEFAULT_STRENGTH } = value;
   if (seats !== 2 && seats !== 3 && seats !== 4) return null;
   if (level !== "standard" && level !== "hard") return null;
-  return { seats, level };
+  if (!(STRENGTHS as readonly unknown[]).includes(strength)) return null;
+  return { seats, level, strength: strength as Strength };
 }
 
 /** A new invite code from random numbers (one per letter, 0 to 1). */

@@ -4,12 +4,14 @@ import {
   chooseAction,
   createGame,
   type GameState,
+  type Strength,
   startNextRound,
   timeOut,
   viewFor,
 } from "@lutgarden/engine";
 import {
   cleanName,
+  DEFAULT_STRENGTH,
   GRANDMOTHERS,
   type Level,
   MISSES_BEFORE_REPLACE,
@@ -53,6 +55,8 @@ export interface TableState {
   code: string;
   seats: number;
   level: Level;
+  /** How well the grandmothers play; missing in tables stored before they had levels. */
+  strength?: Strength;
   phase: TablePhase;
   host: number | null;
   chairs: Chair[];
@@ -114,7 +118,7 @@ const emptyChair = (): Chair => ({
 
 export function newTable(
   code: string,
-  { seats, level }: NewTable,
+  { seats, level, strength }: NewTable,
   now: number,
 ): TableState {
   return {
@@ -122,6 +126,7 @@ export function newTable(
     code,
     seats,
     level,
+    strength,
     phase: "waiting",
     host: null,
     chairs: Array.from({ length: seats }, emptyChair),
@@ -237,7 +242,9 @@ function botMove(state: TableState, now: number): TableState {
   const game = state.game;
   if (!inProgress(game)) return { ...state, botAt: null };
   const player = game.current;
-  const action = chooseAction(viewFor(game, player));
+  const action = chooseAction(viewFor(game, player), {
+    strength: state.strength ?? DEFAULT_STRENGTH,
+  });
   const played = action ? applyAction(game, player, action) : null;
   const result = played?.ok ? played : timeOut(game, player);
   if (!result.ok) return { ...state, botAt: null };
@@ -559,6 +566,7 @@ export function viewOf(
     code: state.code,
     seats: state.seats,
     level: state.level,
+    strength: state.strength ?? DEFAULT_STRENGTH,
     phase: state.phase,
     host: state.host,
     me,

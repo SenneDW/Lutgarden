@@ -1,4 +1,6 @@
+import { DEFAULT_STRENGTH } from "@lutgarden/table";
 import { type ReactNode, useEffect, useState } from "react";
+import { STRENGTH_LABELS } from "../game/opponents";
 import { tableLink, useTables } from "../game/tables";
 import { boardLayer, ChalkRule, chalkLink, HangingBoard } from "./HangingBoard";
 import { SettingsMenu } from "./SettingsMenu";
@@ -102,7 +104,9 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
     content = (
       <>
         <p className="font-body text-[15px] text-chalk/80">
-          {table.seats} stoelen · {LEVEL_NAMES[table.level]}
+          {table.seats} stoelen · {LEVEL_NAMES[table.level]} · oma's{" "}
+          {/* An older table server sends no strength: its grandmothers play Moeilijk. */}
+          {STRENGTH_LABELS[table.strength ?? DEFAULT_STRENGTH].toLowerCase()}
         </p>
         <ol aria-label="Stoelen" className="mt-3 space-y-1 text-left">
           {table.chairs.map((chair, i) => (

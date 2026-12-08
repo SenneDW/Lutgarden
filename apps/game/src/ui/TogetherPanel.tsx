@@ -1,3 +1,4 @@
+import { STRENGTHS, type Strength } from "@lutgarden/engine";
 import {
   CODE_LENGTH,
   cleanCode,
@@ -7,6 +8,8 @@ import {
   NAME_MIN,
 } from "@lutgarden/table";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { STRENGTH_LABELS } from "../game/opponents";
+import { useSettings } from "../game/settings";
 import { savedName, useTables } from "../game/tables";
 import { chalkLink } from "./HangingBoard";
 import { outlineButton, primaryButton } from "./styles";
@@ -17,6 +20,10 @@ const LEVELS: { value: Level; label: string }[] = [
   { value: "standard", label: "Makkelijk" },
   { value: "hard", label: "Standaard" },
 ];
+const STRENGTH_OPTIONS = STRENGTHS.map((value) => ({
+  value,
+  label: STRENGTH_LABELS[value],
+}));
 
 /** A text field, as tall as the buttons (no margin of its own, so it lines up beside one). */
 const field =
@@ -29,8 +36,11 @@ function Segmented<T extends string | number>({
   options,
   value,
   onChange,
+  columns = options.length,
 }: {
   legend: string;
+  /** Options per row; all on one row by default. */
+  columns?: number;
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
@@ -41,7 +51,7 @@ function Segmented<T extends string | number>({
       <legend className={label}>{legend}</legend>
       <div
         className="mt-1 grid gap-1 rounded-md border-2 border-chalk/40 p-0.5"
-        style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
+        style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}
       >
         {options.map((option) => (
           <label
@@ -85,6 +95,10 @@ export function TogetherPanel({
   const [name, setName] = useState(savedName);
   const [seats, setSeats] = useState<2 | 3 | 4>(4);
   const [level, setLevel] = useState<Level>("hard");
+  // The grandmothers at a table play at the level you last chose on the home screen.
+  const [strength, setStrength] = useState<Strength>(
+    () => useSettings.getState().strength,
+  );
   const [code, setCode] = useState(urlCode ?? "");
   const [hint, setHint] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -107,7 +121,7 @@ export function TogetherPanel({
     const clean = checkedName();
     if (clean) {
       setHint(null);
-      void open({ seats, level }, clean);
+      void open({ seats, level, strength }, clean);
     }
   };
 
@@ -172,6 +186,13 @@ export function TogetherPanel({
         options={LEVELS}
         value={level}
         onChange={setLevel}
+      />
+      <Segmented
+        legend="Niveau van de oma's"
+        options={STRENGTH_OPTIONS}
+        columns={2}
+        value={strength}
+        onChange={setStrength}
       />
       <button
         type="button"

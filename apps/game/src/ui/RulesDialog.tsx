@@ -423,8 +423,10 @@ function RulesContent() {
           tafel. Tegen één oma speelt ze op haar eigen niveau: Janine makkelijk,
           Lilianne gemiddeld, Annie moeilijk en Lut als grootmeester, de
           eindbaas. Speel je met meer oma's tegelijk, dan kies je zelf hoe goed
-          ze spelen. Ze zien alleen hun eigen kaarten, net als jij: de kaarten
-          worden eerlijk gedeeld, dus geluk speelt altijd mee.
+          ze spelen. Bij <em>Samen spelen</em> kiest wie de tafel opent hoe goed
+          de oma's aan die tafel spelen. Ze zien alleen hun eigen kaarten, net
+          als jij: de kaarten worden eerlijk gedeeld, dus geluk speelt altijd
+          mee.
         </p>
       </Section>
 
