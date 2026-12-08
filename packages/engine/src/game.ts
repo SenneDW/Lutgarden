@@ -269,13 +269,15 @@ function jumpWith(
   mistake: boolean,
 ): GameState {
   const card = cardOf(state, cardId);
-  const penalty = jumpPenalty(topCard(state), card);
+  const onto = topCard(state);
+  const penalty = jumpPenalty(onto, card);
   const placed = removeFromHand(state, player, [cardId]);
   const { state: s, drawn } = drawCards(placed, player, penalty);
   return finishTurn(s, player, {
     kind: "jump",
     cards: [card],
     drew: drawn,
+    onto,
     ...(mistake ? { mistake: true } : {}),
   });
 }

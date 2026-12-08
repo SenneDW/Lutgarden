@@ -47,3 +47,19 @@ export const SUIT_NAMES: Record<Suit, string> = {
 export function cardName(card: Card): string {
   return `${SUIT_NAMES[card.suit]} ${RANK_NAMES[card.rank]}`;
 }
+
+/**
+ * The ranks strictly between two cards, the short way round as a jump counts them (K → A → 2):
+ * from 4 to 10 that is 5, 6, 7, 8 and 9; from D to 2 it is H and A. When both ways are as long,
+ * it counts upward.
+ */
+export function ranksBetween(from: Rank, to: Rank): Rank[] {
+  const up = (to - from + 13) % 13;
+  const step = up <= 13 - up ? 1 : -1;
+  const steps = step === 1 ? up : 13 - up;
+  const ranks: Rank[] = [];
+  for (let i = 1; i < steps; i++) {
+    ranks.push((((from - 1 + step * i + 13) % 13) + 1) as Rank);
+  }
+  return ranks;
+}

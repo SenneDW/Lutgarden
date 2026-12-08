@@ -20,6 +20,7 @@ import { useTables } from "../game/tables";
 import { useSeatSpots } from "../scene/seatSpots";
 import { CardChip, CardChips } from "./CardChip";
 import { BookIcon, HomeIcon, MenuIcon } from "./icons";
+import { JumpReason } from "./JumpReason";
 import { ROW, SettingsMenu, SettingsPanel } from "./SettingsMenu";
 import {
   chalkboard,
@@ -100,9 +101,15 @@ function lastMoveText(move: LastMove): ReactNode {
         {move.mistake && "Dat paste niet: "}
         {move.mistake ? who.toLowerCase() : who} sprong met{" "}
         {card && <CardChip card={card} />}
-        {move.drew > 0
-          ? ` en trok ${cardsWord(move.drew, "strafkaart")}.`
-          : "; er waren geen kaarten meer om te trekken."}
+        {move.drew > 0 ? (
+          <>
+            {" "}
+            en trok {cardsWord(move.drew, "strafkaart")}
+            {card && move.onto && <JumpReason card={card} onto={move.onto} />}.
+          </>
+        ) : (
+          "; er waren geen kaarten meer om te trekken."
+        )}
       </>
     );
   }

@@ -62,6 +62,11 @@ export interface LastMove {
    * is made (`unchecked`): it became a jump with the first of them.
    */
   mistake?: boolean;
+  /**
+   * The card a jump landed on, so the reason for its penalty cards can be shown. Missing in
+   * games saved before it was kept.
+   */
+  onto?: Card;
   /** Cards the next player had to draw because of red queens. */
   forced: { player: number; count: number } | null;
 }
