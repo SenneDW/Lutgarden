@@ -49,7 +49,7 @@ export function HangingBoard({
 
 /** The layer the board hangs in: centred on a phone, to the left on a wide screen. */
 export const boardLayer =
-  "pointer-events-none absolute inset-0 flex justify-center overflow-y-auto p-4 pt-14 sm:items-center sm:justify-start sm:p-10 lg:pl-20";
+  "pointer-events-none absolute inset-0 flex justify-center overflow-y-auto p-4 pt-14 pb-10 sm:items-center sm:justify-start sm:p-10 lg:pl-20";
 
 /** A thin chalk line between the title and what follows. */
 export function ChalkRule() {
