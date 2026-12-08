@@ -28,7 +28,8 @@ export const GRANDMOTHERS = ["Lut", "Annie", "Lilianne", "Janine"] as const;
 export type Level = "standard" | "hard";
 /** waiting: for people to sit down. closed: the table is gone. */
 export type TablePhase = "waiting" | "playing" | "paused" | "closed";
-export type VoteKind = "pause" | "resume" | "replace";
+/** rematch: another match at this table, with the same people, after the last one ended. */
+export type VoteKind = "pause" | "resume" | "replace" | "rematch";
 
 export interface ChairView {
   /** A grandmother may play in a person's chair; then `name` is still that person's. */
@@ -79,6 +80,10 @@ export type ClientMessage =
   | { type: "action"; action: Action }
   | { type: "vote"; kind: VoteKind; yes: boolean }
   | { type: "ready" }
+  /** The host, after a match: back to the waiting room, where the table can be changed. */
+  | { type: "reopen" }
+  /** The host, in the waiting room: other settings for the table. */
+  | { type: "settings"; settings: NewTable }
   | { type: "leave" };
 
 /** Why the table refused something. A code: the game says it in Dutch. */
@@ -96,7 +101,9 @@ export type TableError =
   | "illegal-move"
   | "no-vote"
   | "bad-message"
-  | "too-fast";
+  | "too-fast"
+  /** Fewer chairs than there are people sitting at the table. */
+  | "seats-taken";
 
 export type ServerMessage =
   | { type: "table"; table: TableView }
@@ -170,12 +177,19 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case "vote":
       return (value.kind === "pause" ||
         value.kind === "resume" ||
-        value.kind === "replace") &&
+        value.kind === "replace" ||
+        value.kind === "rematch") &&
         typeof value.yes === "boolean"
         ? { type: "vote", kind: value.kind, yes: value.yes }
         : null;
     case "ready":
       return { type: "ready" };
+    case "reopen":
+      return { type: "reopen" };
+    case "settings": {
+      const settings = parseNewTable(value.settings);
+      return settings ? { type: "settings", settings } : null;
+    }
     case "leave":
       return { type: "leave" };
     default:

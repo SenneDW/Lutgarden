@@ -241,8 +241,10 @@ export const useGame = create<GameStore>((set, get) => ({
     const shown = before.mode === "table" && before.screen === "game";
     const prev = shown ? before.view : null;
     if (prev && sameView(prev, game)) return;
-    // A new round, or the first view of this table's game: the cards are dealt.
-    const newRound = !prev || game.round !== prev.round;
+    // A new round, a new match at the same table, or the first view of this table's game:
+    // the cards are dealt.
+    const newRound =
+      !prev || game.round !== prev.round || prev.phase === "match-over";
     const moved = prev !== null && game.turn !== prev.turn;
     const redealt = moved && game.lastMove?.kind === "redeal";
     let recent = before.recent;

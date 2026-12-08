@@ -20,7 +20,7 @@ const PROBLEMS: Record<TableProblem, string> = {
   closed: "De tafel is gesloten.",
   full: "Die tafel is al vol.",
   started: "Aan die tafel is het spel al begonnen.",
-  "not-host": "Alleen wie de tafel opende, kan het spel starten.",
+  "not-host": "Alleen wie de tafel opende, kan dat doen.",
   "too-few":
     "Je hebt minstens één medespeler nodig: wacht op iemand, of vul de stoelen met oma's.",
   "bad-name": "Kies een naam van 2 tot 16 tekens.",
@@ -32,6 +32,8 @@ const PROBLEMS: Record<TableProblem, string> = {
   "no-vote": "Die vraag is al beantwoord.",
   "bad-message": "Er ging iets mis. Probeer het opnieuw.",
   "too-fast": "Rustig aan: wacht even en probeer het opnieuw.",
+  "seats-taken":
+    "Zo weinig stoelen kan niet: er zitten al meer mensen aan tafel.",
   network:
     "De tafels zijn niet bereikbaar. Kijk je verbinding na en probeer het opnieuw.",
   busy: "Er is nu geen tafel vrij. Probeer het zo meteen opnieuw.",

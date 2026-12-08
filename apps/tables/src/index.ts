@@ -137,6 +137,16 @@ export class Table extends DurableObject<Env> {
       case "ready":
         await this.apply(ws, { type: "ready", key });
         return;
+      case "reopen":
+        await this.apply(ws, { type: "reopen", key });
+        return;
+      case "settings":
+        await this.apply(ws, {
+          type: "settings",
+          key,
+          settings: message.settings,
+        });
+        return;
       case "leave": {
         const left = await this.apply(ws, { type: "leave", key }, () => {
           ws.serializeAttachment({ key: null } satisfies Attachment);

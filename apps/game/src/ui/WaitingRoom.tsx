@@ -1,14 +1,94 @@
-import { DEFAULT_STRENGTH } from "@lutgarden/table";
+import {
+  DEFAULT_STRENGTH,
+  type NewTable,
+  type TableView,
+} from "@lutgarden/table";
 import { type ReactNode, useEffect, useState } from "react";
 import { STRENGTH_LABELS } from "../game/opponents";
 import { tableLink, useTables } from "../game/tables";
 import { boardLayer, ChalkRule, chalkLink, HangingBoard } from "./HangingBoard";
+import { LEVELS } from "./levels";
+import { Segmented } from "./Segmented";
 import { SettingsMenu } from "./SettingsMenu";
+import { StrengthChoice } from "./StrengthChoice";
 import { outlineButton, primaryButton } from "./styles";
 import { chairName } from "./TableBits";
 
-/** The level codes keep their old names: "hard" is Standaard (see game/settings.ts). */
-const LEVEL_NAMES = { standard: "Makkelijk", hard: "Standaard" } as const;
+const SEATS = [2, 3, 4] as const;
+
+/**
+ * How the table plays. Whoever opened it changes it here; the others see the settings, and
+ * each change as it is made.
+ */
+function TableSettings({
+  table,
+  isHost,
+}: {
+  table: TableView;
+  isHost: boolean;
+}) {
+  const send = useTables((s) => s.send);
+  // An older table server sends no strength: its grandmothers play Moeilijk.
+  const strength = table.strength ?? DEFAULT_STRENGTH;
+  const level = LEVELS.find((l) => l.value === table.level);
+
+  if (!isHost) {
+    const summary = `${table.seats} stoelen · ${level?.label ?? ""} · oma's ${STRENGTH_LABELS[strength].toLowerCase()}`;
+    return (
+      <div aria-live="polite">
+        {/* A new key on every change, so a change fades in where everyone can see it. */}
+        <p
+          key={summary}
+          className="animate-fade-in font-body text-[15px] text-chalk/80"
+        >
+          {summary}
+        </p>
+        {level && (
+          <p className="font-body text-xs text-chalk/65 text-pretty">
+            {level.hint}.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const change = (next: Partial<NewTable>) =>
+    send({
+      type: "settings",
+      settings: { seats: table.seats, level: table.level, strength, ...next },
+    });
+  const people = table.chairs.filter((c) => c.kind === "person").length;
+  return (
+    <div className="-mt-3 short:-mt-2">
+      <Segmented
+        legend="Stoelen"
+        options={SEATS.map((n) => ({
+          value: n,
+          label: `${n}`,
+          // Fewer chairs than people would leave someone standing.
+          disabled: n < people,
+        }))}
+        value={table.seats}
+        onChange={(seats) => change({ seats })}
+      />
+      <Segmented
+        legend="Niveau"
+        options={LEVELS}
+        value={table.level}
+        onChange={(next) => change({ level: next })}
+        hint={level?.hint}
+      />
+      <div className="mt-3 short:mt-2">
+        <StrengthChoice
+          legend="Niveau van de oma's"
+          showLegend
+          value={strength}
+          onChange={(next) => change({ strength: next })}
+        />
+      </div>
+    </div>
+  );
+}
 
 /** The link to the table, with a button that copies it. */
 function Invite({ code }: { code: string }) {
@@ -106,11 +186,7 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
     const enough = people + (fill ? empty : 0) >= 2;
     content = (
       <>
-        <p className="font-body text-[15px] text-chalk/80">
-          {table.seats} stoelen · {LEVEL_NAMES[table.level]} · oma's{" "}
-          {/* An older table server sends no strength: its grandmothers play Moeilijk. */}
-          {STRENGTH_LABELS[table.strength ?? DEFAULT_STRENGTH].toLowerCase()}
-        </p>
+        <TableSettings table={table} isHost={isHost} />
         <ol
           aria-label="Stoelen"
           className="mt-3 space-y-1 text-left short:mt-2 short:space-y-0"

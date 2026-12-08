@@ -84,6 +84,8 @@ export type TableEvent =
   | { type: "action"; key: string; action: Action }
   | { type: "vote"; key: string; kind: VoteKind; yes: boolean }
   | { type: "ready"; key: string }
+  | { type: "reopen"; key: string }
+  | { type: "settings"; key: string; settings: NewTable }
   | { type: "leave"; key: string }
   /** The alarm: whatever timer was due. */
   | { type: "wake" };
@@ -215,7 +217,14 @@ function afterMove(state: TableState, now: number): TableState {
     };
   }
   if (game.phase === "match-over") {
-    return { ...state, deadline: null, botAt: null, nextRoundAt: null };
+    // A question about someone who didn't respond no longer matters once the match is over.
+    return {
+      ...state,
+      deadline: null,
+      botAt: null,
+      nextRoundAt: null,
+      vote: null,
+    };
   }
   const move = game.lastMove;
   if (move?.kind === "redeal") return scheduleTurn(state, now, DEAL_MS);
@@ -232,6 +241,35 @@ function startRound(state: TableState, now: number): TableState {
       game: startNextRound(state.game),
       ready: [],
       nextRoundAt: null,
+    },
+    now,
+    DEAL_MS,
+  );
+}
+
+const matchOver = (state: TableState) =>
+  state.phase === "playing" && state.game?.phase === "match-over";
+
+/**
+ * Another match with the same chairs, once everyone said yes. The old game's random state,
+ * which no player sees, seeds the new shuffle.
+ */
+function rematch(state: TableState, now: number): TableState {
+  const old = state.game;
+  if (!old) return state;
+  const game = createGame({
+    seed: old.rng,
+    playerNames: state.chairs.map((c) => c.name),
+    scoreLimit: old.scoreLimit,
+  });
+  return scheduleTurn(
+    {
+      ...state,
+      game,
+      chairs: state.chairs.map((c) => ({ ...c, missed: 0 })),
+      ready: [],
+      nextRoundAt: null,
+      activeAt: now,
     },
     now,
     DEAL_MS,
@@ -276,13 +314,16 @@ function settleVote(state: TableState, now: number): TableState {
     (vote.kind === "replace" &&
       state.chairs[vote.about ?? -1]?.kind !== "person") ||
     (vote.kind === "pause" && state.phase !== "playing") ||
-    (vote.kind === "resume" && state.phase !== "paused");
+    (vote.kind === "resume" && state.phase !== "paused") ||
+    (vote.kind === "rematch" && !matchOver(state));
   const needed = voters(state, vote);
   if (stale || needed.length === 0) return { ...state, vote: null };
   if (!needed.every((i) => vote.yes.includes(i))) return state;
 
   const closed = { ...state, vote: null };
   switch (vote.kind) {
+    case "rematch":
+      return rematch(closed, now);
     case "pause":
       return { ...closed, phase: "paused", pausedAt: now };
     case "resume": {
@@ -446,12 +487,13 @@ function vote(
     const ayes = open.yes.includes(me) ? open.yes : [...open.yes, me];
     return ok({ ...state, vote: { ...open, yes: ayes }, activeAt: now });
   }
-  // Only pausing and going on can be asked for; the table itself asks about replacing.
+  // Pausing, going on and another match can be asked for; the table itself asks about replacing.
   const allowed =
     yes &&
     !open &&
-    ((kind === "pause" && state.phase === "playing") ||
-      (kind === "resume" && state.phase === "paused"));
+    ((kind === "pause" && state.phase === "playing" && !matchOver(state)) ||
+      (kind === "resume" && state.phase === "paused") ||
+      (kind === "rematch" && matchOver(state)));
   if (!allowed) return fail("no-vote");
   return ok({
     ...state,
@@ -466,6 +508,69 @@ function ready(state: TableState, key: string, now: number): TableResult {
   if (state.game?.phase !== "round-over") return ok(state);
   if (state.ready.includes(me)) return ok(state);
   return ok({ ...state, ready: [...state.ready, me], activeAt: now });
+}
+
+/**
+ * The host takes the table back to the waiting room after a match: the people keep their
+ * chairs (also who is away while a grandmother played for them), the grandmothers get up, and
+ * others can sit down with the code.
+ */
+function reopen(state: TableState, key: string, now: number): TableResult {
+  const me = personOf(state, key);
+  if (me === null) return fail("not-seated");
+  if (state.host !== me) return fail("not-host");
+  if (!matchOver(state)) return fail("started");
+  const chairs = state.chairs.map((c): Chair => {
+    if (c.kind !== "grandmother") return { ...c, missed: 0 };
+    return c.key === null
+      ? emptyChair()
+      : { ...c, kind: "person", connected: false, missed: 0 };
+  });
+  return ok({
+    ...state,
+    phase: "waiting",
+    seats: chairs.length,
+    chairs,
+    game: null,
+    deadline: null,
+    botAt: null,
+    nextRoundAt: null,
+    ready: [],
+    vote: null,
+    pausedAt: null,
+    activeAt: now,
+  });
+}
+
+/**
+ * The host changes the table in the waiting room. Fewer chairs takes away empty ones, from
+ * the end; never one someone sits on.
+ */
+function changeSettings(
+  state: TableState,
+  key: string,
+  { seats, level, strength }: NewTable,
+  now: number,
+): TableResult {
+  const me = personOf(state, key);
+  if (me === null) return fail("not-seated");
+  if (state.phase !== "waiting") return fail("started");
+  if (state.host !== me) return fail("not-host");
+  const chairs = [...state.chairs];
+  while (chairs.length < seats) chairs.push(emptyChair());
+  for (let i = chairs.length - 1; i >= 0 && chairs.length > seats; i--) {
+    if (chairs[i]?.kind === "empty") chairs.splice(i, 1);
+  }
+  if (chairs.length > seats) return fail("seats-taken");
+  return ok({
+    ...state,
+    seats,
+    level,
+    strength,
+    chairs,
+    host: chairs.findIndex((c) => c.key === key),
+    activeAt: now,
+  });
 }
 
 function leave(state: TableState, key: string, now: number): TableResult {
@@ -534,6 +639,10 @@ export function reduce(
         return vote(state, event.key, event.kind, event.yes, now);
       case "ready":
         return ready(state, event.key, now);
+      case "reopen":
+        return reopen(state, event.key, now);
+      case "settings":
+        return changeSettings(state, event.key, event.settings, now);
       case "leave":
         return leave(state, event.key, now);
       case "wake":

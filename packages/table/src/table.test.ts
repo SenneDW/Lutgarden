@@ -392,6 +392,196 @@ describe("between rounds", () => {
   });
 });
 
+describe("after a match", () => {
+  /** Ann, Ben and Cas played with one grandmother; Cas left during the match. */
+  function matchOver(): TableState {
+    let s = started(
+      [
+        [ANN, "Ann"],
+        [BEN, "Ben"],
+        [CAS, "Cas"],
+      ],
+      true,
+    );
+    s = step(s, { type: "leave", key: CAS });
+    const game = s.game;
+    if (!game) throw new Error("no game");
+    return {
+      ...s,
+      deadline: null,
+      botAt: null,
+      game: {
+        ...game,
+        round: 6,
+        phase: "match-over",
+        scores: [40, 104, 77, 62],
+        lastRound: { winner: 0, points: [0, 20, 11, 9] },
+      },
+    };
+  }
+
+  it("starts another match once everyone at the table says yes", () => {
+    let s = step(matchOver(), {
+      type: "vote",
+      key: BEN,
+      kind: "rematch",
+      yes: true,
+    });
+    expect(s.vote).toMatchObject({ kind: "rematch", yes: [1] });
+    expect(s.game?.phase).toBe("match-over");
+    s = step(s, { type: "vote", key: ANN, kind: "rematch", yes: true });
+    expect(s.vote).toBeNull();
+    expect(s.game?.round).toBe(1);
+    expect(s.game?.phase).toBe("opening");
+    expect(s.game?.scores).toEqual([0, 0, 0, 0]);
+    expect(s.chairs.map((c) => c.name)).toEqual(["Ann", "Ben", "Cas", "Lut"]);
+    expect(s.chairs[2]?.kind).toBe("grandmother");
+    // The cards are dealt first.
+    expect(Math.min(s.deadline ?? Infinity, s.botAt ?? Infinity)).toBe(
+      T0 + DEAL_MS + (s.deadline !== null ? TURN : BOT_MS),
+    );
+  });
+
+  it("keeps the match over when someone says no", () => {
+    let s = step(matchOver(), {
+      type: "vote",
+      key: ANN,
+      kind: "rematch",
+      yes: true,
+    });
+    s = step(s, { type: "vote", key: BEN, kind: "rematch", yes: false });
+    expect(s.vote).toBeNull();
+    expect(s.game?.phase).toBe("match-over");
+  });
+
+  it("only asks for another match once the match is over", () => {
+    const s = started([
+      [ANN, "Ann"],
+      [BEN, "Ben"],
+    ]);
+    expect(
+      errorOf(s, { type: "vote", key: ANN, kind: "rematch", yes: true }),
+    ).toBe("no-vote");
+  });
+
+  it("lets the host take the table back to the waiting room", () => {
+    const over = matchOver();
+    expect(errorOf(over, { type: "reopen", key: BEN })).toBe("not-host");
+    const s = step(over, { type: "reopen", key: ANN });
+    expect(s.phase).toBe("waiting");
+    expect(s.game).toBeNull();
+    // The grandmothers get up; the people stay.
+    expect(s.chairs.map((c) => c.kind)).toEqual([
+      "person",
+      "person",
+      "empty",
+      "empty",
+    ]);
+    expect(nextWake(s)).toBe(T0 + 6 * 60 * 60_000);
+    // Someone new can sit down with the code.
+    const dan = step(s, {
+      type: "hello",
+      key: "dan-key-0123456789abcdef",
+      name: "Dan",
+    });
+    expect(dan.chairs[2]?.name).toBe("Dan");
+  });
+
+  it("keeps the chair of someone a grandmother played for", () => {
+    const over = matchOver();
+    const s = step(
+      {
+        ...over,
+        chairs: over.chairs.map((c, i) =>
+          i === 1 ? { ...c, kind: "grandmother", connected: false } : c,
+        ),
+      },
+      { type: "reopen", key: ANN },
+    );
+    expect(s.chairs[1]).toMatchObject({
+      kind: "person",
+      name: "Ben",
+      key: BEN,
+      connected: false,
+    });
+  });
+
+  it("refuses to reopen a table whose match is still going", () => {
+    const s = started([
+      [ANN, "Ann"],
+      [BEN, "Ben"],
+    ]);
+    expect(errorOf(s, { type: "reopen", key: ANN })).toBe("started");
+  });
+});
+
+describe("changing the table in the waiting room", () => {
+  const settings = { seats: 2, level: "hard", strength: "easy" } as const;
+
+  it("lets the host change the chairs and levels", () => {
+    let s = table([[ANN, "Ann"]], 3);
+    s = step(s, { type: "settings", key: ANN, settings });
+    expect(s).toMatchObject({ seats: 2, level: "hard", strength: "easy" });
+    expect(s.chairs).toHaveLength(2);
+    s = step(s, {
+      type: "settings",
+      key: ANN,
+      settings: { ...settings, seats: 4 },
+    });
+    expect(s.chairs.map((c) => c.kind)).toEqual([
+      "person",
+      "empty",
+      "empty",
+      "empty",
+    ]);
+  });
+
+  it("takes away empty chairs only, and keeps the host", () => {
+    let s = table(
+      [
+        [ANN, "Ann"],
+        [BEN, "Ben"],
+        [CAS, "Cas"],
+      ],
+      4,
+    );
+    // Ann leaves: Ben becomes host, and the first chair is free.
+    s = step(s, { type: "leave", key: ANN });
+    s = step(s, { type: "settings", key: BEN, settings });
+    expect(s.chairs.map((c) => c.name)).toEqual(["Ben", "Cas"]);
+    expect(s.host).toBe(0);
+    expect(viewOf(s, BEN, T0).me).toBe(0);
+  });
+
+  it("never takes away a chair someone sits on", () => {
+    const s = table(
+      [
+        [ANN, "Ann"],
+        [BEN, "Ben"],
+        [CAS, "Cas"],
+      ],
+      4,
+    );
+    expect(errorOf(s, { type: "settings", key: ANN, settings })).toBe(
+      "seats-taken",
+    );
+  });
+
+  it("is only for the host, before the game starts", () => {
+    const s = table([
+      [ANN, "Ann"],
+      [BEN, "Ben"],
+    ]);
+    expect(errorOf(s, { type: "settings", key: BEN, settings })).toBe(
+      "not-host",
+    );
+    const playing = step(s, { type: "start", key: ANN, fill: true, seed: 7 });
+    expect(errorOf(playing, { type: "settings", key: ANN, settings })).toBe(
+      "started",
+    );
+  });
+});
+
 describe("leaving and closing", () => {
   it("gives the chair to a grandmother and the host to the next person", () => {
     let s = started([
@@ -461,6 +651,23 @@ describe("messages", () => {
         JSON.stringify({ type: "hello", key: ANN, name: "Ann" }),
       ),
     ).toEqual({ type: "hello", key: ANN, name: "Ann" });
+    expect(parseClientMessage('{"type":"reopen"}')).toEqual({
+      type: "reopen",
+    });
+    expect(
+      parseClientMessage('{"type":"vote","kind":"rematch","yes":true}'),
+    ).toEqual({ type: "vote", kind: "rematch", yes: true });
+    expect(
+      parseClientMessage(
+        JSON.stringify({
+          type: "settings",
+          settings: { seats: 3, level: "hard", strength: "easy" },
+        }),
+      ),
+    ).toEqual({
+      type: "settings",
+      settings: { seats: 3, level: "hard", strength: "easy" },
+    });
   });
 
   it("refuses anything else", () => {
@@ -476,6 +683,9 @@ describe("messages", () => {
     ).toBeNull();
     expect(
       parseClientMessage('{"type":"vote","kind":"win","yes":true}'),
+    ).toBeNull();
+    expect(
+      parseClientMessage('{"type":"settings","settings":{"seats":9}}'),
     ).toBeNull();
   });
 
