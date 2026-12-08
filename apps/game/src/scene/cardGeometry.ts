@@ -37,16 +37,23 @@ export function roundedFace(
   return geometry;
 }
 
-/** A thin rounded slab, from z = 0 to z = depth. */
+/**
+ * A thin rounded slab, from z = 0 to z = depth. With a `bevel`, the edge is rounded off: it
+ * reaches `bevel` further out and `bevel` further up and down than the flat faces.
+ */
 export function roundedSlab(
   width: number,
   height: number,
   radius: number,
   depth: number,
+  bevel = 0,
 ): ExtrudeGeometry {
   return new ExtrudeGeometry(roundedRect(width, height, radius), {
     depth,
-    bevelEnabled: false,
+    bevelEnabled: bevel > 0,
+    bevelSize: bevel,
+    bevelThickness: bevel,
+    bevelSegments: 4,
     curveSegments: 6,
   });
 }

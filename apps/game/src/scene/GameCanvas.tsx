@@ -7,7 +7,13 @@ import {
 } from "@lutgarden/engine";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { PerspectiveCamera, Vector3 } from "three";
+import {
+  PerspectiveCamera,
+  RepeatWrapping,
+  SRGBColorSpace,
+  TextureLoader,
+  Vector3,
+} from "three";
 import { playEffect, SHUFFLE_MS } from "../audio/effects";
 import {
   type Choreography,
@@ -33,12 +39,27 @@ import { useSettings } from "../game/settings";
 import { useGame, useHard } from "../game/store";
 import { Card3D } from "./Card3D";
 import { roundedFace, roundedSlab } from "./cardGeometry";
-import { MAT_RADIUS, matTexture, woodTexture } from "./cardTextures";
+import { floorTexture, MAT_RADIUS, matTexture } from "./cardTextures";
+import pubTableUrl from "./pub-table.jpg";
 import { type ScreenSpot, useSeatSpots } from "./seatSpots";
 import { useReducedMotion } from "./useReducedMotion";
 
-const BACKGROUND = "#21140b";
+const BACKGROUND = "#170c05";
 const MAT_THICKNESS = 0.03;
+/** The tabletop: how far it reaches past the mat at the sides and the back, and past your hand. */
+const TABLE_SIDE = 1.7;
+const TABLE_BACK = 1.2;
+const TABLE_NEAR = 6;
+const TABLE_THICKNESS = 0.1;
+/** The rounded-off edge of the tabletop. */
+const TABLE_BEVEL = 0.05;
+const TABLE_RADIUS = 0.6;
+/** How far below the tabletop the café floor is. */
+const FLOOR_DROP = 1.6;
+const FLOOR_WIDTH = 60;
+const FLOOR_DEPTH = 44;
+/** How much tabletop one copy of the oak photo covers, in table units. */
+const OAK_TILE = 4;
 /** How fast the camera glides between the home screen and the table (per second). */
 const CAMERA_RATE = 2.6;
 
@@ -157,9 +178,87 @@ function CameraRig({ home }: { home: boolean }) {
   return null;
 }
 
-/** A wooden café table with a green card mat on it. */
+/**
+ * One wide tabletop of dark, varnished oak, like the tables in a Belgian brown café, with a
+ * rounded edge, big enough for the mat and every hand, so the table reads as a table: past its
+ * edge the café drops away to an amber wooden floor. The top is a photo of a real worn tabletop
+ * (Poly Haven, CC0), toned down to a neutral dark brown so the red card backs stand out,
+ * and turned so the grain runs across the table.
+ */
+function Tabletop({ shape }: { shape: TableShape }) {
+  const width = shape.matWidth + 2 * TABLE_SIDE;
+  const back = shape.matZ - shape.matDepth / 2 - TABLE_BACK;
+  const near = shape.myHandZ + TABLE_NEAR;
+  const depth = near - back;
+  const centreZ = (back + near) / 2;
+
+  const face = useMemo(
+    () => roundedFace(width, depth, TABLE_RADIUS),
+    [width, depth],
+  );
+  const slab = useMemo(
+    () => roundedSlab(width, depth, TABLE_RADIUS, TABLE_THICKNESS, TABLE_BEVEL),
+    [width, depth],
+  );
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const oak = useMemo(() => {
+    const texture = new TextureLoader().load(pubTableUrl, () => invalidate());
+    texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = texture.wrapT = RepeatWrapping;
+    texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    // Square tiles of OAK_TILE; the quarter turn lays the photo's upright grain along the width.
+    texture.repeat.set(width / OAK_TILE, depth / OAK_TILE);
+    texture.rotation = Math.PI / 2;
+    return texture;
+  }, [width, depth, gl, invalidate]);
+  const floor = useMemo(() => {
+    const boards = floorTexture();
+    // One texture holds 12 boards of about 0.4 table units wide, running towards you.
+    boards.repeat.set(FLOOR_WIDTH / 4.8, FLOOR_DEPTH / 4.8);
+    return boards;
+  }, []);
+  useEffect(
+    () => () => {
+      face.dispose();
+      slab.dispose();
+      oak.dispose();
+      floor.dispose();
+    },
+    [face, slab, oak, floor],
+  );
+
+  // The slab's flat top sits just under the mat; the bevel rounds it off above and below.
+  const topY = -MAT_THICKNESS;
+  return (
+    <>
+      <group position={[0, topY, centreZ]} rotation-x={-Math.PI / 2}>
+        <mesh
+          geometry={slab}
+          position-z={-TABLE_THICKNESS - TABLE_BEVEL}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial color="#1e150d" roughness={0.35} />
+        </mesh>
+        <mesh geometry={face} position-z={0.0005} receiveShadow>
+          <meshStandardMaterial map={oak} roughness={0.36} />
+        </mesh>
+      </group>
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position-y={topY - FLOOR_DROP}
+        receiveShadow
+      >
+        <planeGeometry args={[FLOOR_WIDTH, FLOOR_DEPTH]} />
+        <meshStandardMaterial map={floor} color="#76705f" roughness={0.5} />
+      </mesh>
+    </>
+  );
+}
+
+/** A café table with a green card mat on it. */
 function Table({ shape }: { shape: TableShape }) {
-  const wood = useMemo(() => woodTexture(), []);
   const top = useMemo(
     () => roundedFace(shape.matWidth, shape.matDepth, MAT_RADIUS),
     [shape],
@@ -179,10 +278,7 @@ function Table({ shape }: { shape: TableShape }) {
 
   return (
     <>
-      <mesh rotation-x={-Math.PI / 2} position-y={-MAT_THICKNESS} receiveShadow>
-        <planeGeometry args={[34, 24]} />
-        <meshStandardMaterial map={wood} roughness={0.85} />
-      </mesh>
+      <Tabletop shape={shape} />
       <group
         position={[0, -MAT_THICKNESS, shape.matZ]}
         rotation-x={-Math.PI / 2}
@@ -471,16 +567,16 @@ export function GameCanvas({ home }: { home: boolean }) {
       className="absolute! inset-0"
     >
       <color attach="background" args={[BACKGROUND]} />
-      <fog attach="fog" args={[BACKGROUND, 13, 28]} />
-      <ambientLight intensity={0.6} color="#ffe8cc" />
+      <fog attach="fog" args={[BACKGROUND, 16, 34]} />
+      <ambientLight intensity={0.5} color="#ffd6a3" />
       {/* The lamp above the table: warm light in the middle, dimmer towards the edges. */}
       <spotLight
         position={[0.8, 10, 3.5]}
-        angle={0.8}
-        penumbra={0.65}
-        intensity={2.6}
+        angle={0.95}
+        penumbra={0.5}
+        intensity={2.9}
         decay={0}
-        color="#ffe4c2"
+        color="#ffcf94"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}

@@ -388,62 +388,50 @@ export function backTexture(): CanvasTexture {
   return backCache;
 }
 
-/** Wide wooden planks with grain, seams and the odd knot; it repeats across the table. */
-export function woodTexture(): CanvasTexture {
+/**
+ * Narrow varnished floorboards in warm amber, the old wooden floor of a pub. Each board has
+ * its own shade, long grain, a seam on both sides and a joint where two boards meet.
+ */
+export function floorTexture(): CanvasTexture {
   const size = 1024;
-  const planks = 8;
-  const plank = size / planks;
+  const boards = 12;
+  const board = size / boards;
   const rnd = random(7);
   const [el, ctx] = canvas(size, size);
 
-  for (let p = 0; p < planks; p++) {
-    const x = p * plank;
-    const light = 17 + rnd() * 6;
-    ctx.fillStyle = `hsl(24 42% ${light}%)`;
-    ctx.fillRect(x, 0, plank, size);
+  for (let b = 0; b < boards; b++) {
+    const x = b * board;
+    ctx.fillStyle = `hsl(${30 + rnd() * 6} 40% ${30 + rnd() * 9}%)`;
+    ctx.fillRect(x, 0, board, size);
 
-    // Grain: long wavy lines along the plank.
-    for (let g = 0; g < 26; g++) {
-      const gx = x + rnd() * plank;
-      const wave = 2 + rnd() * 5;
+    // Grain: long, gently wavy lines along the board.
+    for (let g = 0; g < 18; g++) {
+      const gx = x + rnd() * board;
+      const wave = 1 + rnd() * 3;
       const phase = rnd() * Math.PI * 2;
       ctx.strokeStyle =
         rnd() < 0.7
-          ? `rgba(20, 10, 4, ${0.1 + rnd() * 0.18})`
-          : `rgba(255, 215, 170, ${0.03 + rnd() * 0.04})`;
-      ctx.lineWidth = 0.8 + rnd() * 2;
+          ? `rgba(40, 16, 4, ${0.08 + rnd() * 0.12})`
+          : `rgba(255, 200, 130, ${0.05 + rnd() * 0.06})`;
+      ctx.lineWidth = 0.8 + rnd() * 1.6;
       ctx.beginPath();
       for (let y = 0; y <= size; y += 16) {
-        const dx = Math.sin(y / (60 + wave * 20) + phase) * wave;
+        const dx = Math.sin(y / (50 + wave * 25) + phase) * wave;
         if (y === 0) ctx.moveTo(gx + dx, y);
         else ctx.lineTo(gx + dx, y);
       }
       ctx.stroke();
     }
 
-    // Now and then a knot.
-    if (rnd() < 0.5) {
-      const kx = x + plank * (0.3 + rnd() * 0.4);
-      const ky = rnd() * size;
-      for (let r = 4; r < 22; r += 4) {
-        ctx.strokeStyle = `rgba(20, 10, 4, ${0.35 - r / 90})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.ellipse(kx, ky, r * 0.6, r * 1.6, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-    }
-
-    // Seams between planks, and a joint where two boards meet end to end.
-    ctx.fillStyle = "rgba(12, 6, 2, 0.75)";
-    ctx.fillRect(x, 0, 3, size);
-    ctx.fillRect(x, rnd() * size, plank, 3);
+    // Seams between boards, and a joint where two boards meet end to end.
+    ctx.fillStyle = "rgba(20, 8, 2, 0.7)";
+    ctx.fillRect(x, 0, 2, size);
+    ctx.fillRect(x, rnd() * size, board, 2);
   }
 
   const tex = texture(el);
   tex.wrapS = RepeatWrapping;
   tex.wrapT = RepeatWrapping;
-  tex.repeat.set(3, 2.2);
   return tex;
 }
 

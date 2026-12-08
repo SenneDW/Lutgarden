@@ -76,6 +76,13 @@ apps/tables/       the table server: a Cloudflare Worker with one Durable Object
   - Hi-hat: [Versilian Community Sample Library](https://github.com/sgossner/VCSL), CC0.
   - Brushes: soft noise, made in the browser.
 
+## Pictures
+
+- **The tabletop** is [Wood Table 001](https://polyhaven.com/a/wood_table_001) by Dimitrios
+  Savva and Rico Cilliers on Poly Haven (CC0): the 2K colour map, toned down to a less red brown
+  and saved smaller as `apps/game/src/scene/pub-table.jpg`. The cards, the mat and the floor are drawn in the
+  browser.
+
 ## Licence
 
 [AGPL-3.0-or-later](LICENSE). The game includes Strudel, which is AGPL, so the whole game is
