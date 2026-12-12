@@ -16,6 +16,7 @@
         "@fontsource/fredericka-the-great": "^5.3.1",
         "@fontsource/reenie-beanie": "^5.3.1",
         "@lutgarden/engine": "workspace:*",
+        "@lutgarden/presidenten": "workspace:*",
         "@lutgarden/table": "workspace:*",
         "@react-three/fiber": "^9.8.2",
         "@strudel/web": "1.4.0",
@@ -60,6 +61,17 @@
     },
     "packages/engine": {
       "name": "@lutgarden/engine",
+      "version": "0.1.0",
+      "dependencies": {
+        "@lutgarden/cards": "workspace:*",
+      },
+      "devDependencies": {
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2",
+      },
+    },
+    "packages/presidenten": {
+      "name": "@lutgarden/presidenten",
       "version": "0.1.0",
       "dependencies": {
         "@lutgarden/cards": "workspace:*",
@@ -253,6 +265,8 @@
     "@lutgarden/engine": ["@lutgarden/engine@workspace:packages/engine"],
 
     "@lutgarden/game": ["@lutgarden/game@workspace:apps/game"],
+
+    "@lutgarden/presidenten": ["@lutgarden/presidenten@workspace:packages/presidenten"],
 
     "@lutgarden/table": ["@lutgarden/table@workspace:packages/table"],
 
