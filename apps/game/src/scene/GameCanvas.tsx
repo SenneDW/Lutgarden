@@ -1,10 +1,4 @@
-import {
-  type Card,
-  type CardId,
-  type GameView,
-  QUEEN,
-  type Suit,
-} from "@lutgarden/engine";
+import type { Card, GameView } from "@lutgarden/engine";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -34,15 +28,14 @@ import {
   tableShape,
 } from "../game/layout";
 import { useMotion } from "../game/motion";
-import { selectableCards } from "../game/selection";
-import { useSettings } from "../game/settings";
-import { useGame, useHard } from "../game/store";
 import { Card3D } from "./Card3D";
 import { roundedFace, roundedSlab } from "./cardGeometry";
 import { floorTexture, MAT_RADIUS, matTexture } from "./cardTextures";
 import pubTableUrl from "./pub-table.jpg";
 import { type ScreenSpot, useSeatSpots } from "./seatSpots";
+import type { TableSource } from "./tableSource";
 import { useReducedMotion } from "./useReducedMotion";
+import { useTableSource } from "./useTableSource";
 
 const BACKGROUND = "#170c05";
 const MAT_THICKNESS = 0.03;
@@ -294,38 +287,40 @@ function Table({ shape }: { shape: TableShape }) {
   );
 }
 
-const QUEENS: Card[] = (
-  ["hearts", "clubs", "diamonds", "spades"] as Suit[]
-).map((suit) => ({ suit, rank: QUEEN }));
 const QUEEN_STEP_MS = 120;
+/** How many cards lie fanned out next to the deck on the home screen. */
+const HOME_FAN_SIZE = 4;
 const QUEENS_HOME_MS = 520;
 
 /**
- * The four queens, the cards that do something special in this game, fanned out next to the
- * deck on the home screen. When you start, they go onto the deck first.
+ * The four cards that do something special in this game (Lutgarde's queens, Presidenten's
+ * 2s), fanned out next to the deck on the home screen. When you start, they go onto the deck
+ * first.
  */
 function HomeQueens({
   shape,
+  faces,
   gathering,
   deckSize,
   after,
 }: {
   shape: TableShape;
+  faces: readonly Card[];
   gathering: boolean;
   deckSize: number;
   /** Milliseconds before they come out of the deck, so the deck is complete first. */
   after: number;
 }) {
-  const fan = homeFan(shape, QUEENS);
-  return QUEENS.map((face, i) => {
+  const fan = homeFan(shape, faces);
+  return faces.map((face, i) => {
     const onDeck = stackPose(shape, deckSize + i, face);
     return (
       <Card3D
-        key={`queen-${face.suit}`}
+        key={`home-${face.suit}-${face.rank}`}
         pose={gathering ? onDeck : (fan[i] ?? onDeck)}
         initial={onDeck}
         delay={
-          gathering ? (QUEENS.length - 1 - i) * 70 : after + i * QUEEN_STEP_MS
+          gathering ? (faces.length - 1 - i) * 70 : after + i * QUEEN_STEP_MS
         }
       />
     );
@@ -342,14 +337,18 @@ interface Stage {
   queens: boolean;
 }
 
-function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
-  const view = useGame((s) => s.view);
-  const dealId = useGame((s) => s.dealId);
-  const selected = useGame((s) => s.selected);
-  const toggleCard = useGame((s) => s.toggleCard);
-  const playSelection = useGame((s) => s.playSelection);
-  const hard = useHard();
-  const handSort = useSettings((s) => s.handSort);
+function Cards({
+  home,
+  shape,
+  source,
+}: {
+  home: boolean;
+  shape: TableShape;
+  source: TableSource;
+}) {
+  const { view, dealId, selected, toggleCard, play, handSort } = source;
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
   const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
   const reducedMotion = useReducedMotion();
   const shapeRef = useRef(shape);
@@ -397,13 +396,13 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
   useEffect(() => {
     if (stage.mode !== "gather") return;
     const wait = stage.queens
-      ? QUEENS_HOME_MS + (QUEENS.length - 1) * 70
+      ? QUEENS_HOME_MS + (HOME_FAN_SIZE - 1) * 70
       : duration(stage.moves);
     // The deck is shuffled as the cards come together, ending as the dealing starts.
     if (!reducedMotion) playEffect("shuffle", Math.max(0, wait - SHUFFLE_MS));
     const timer = setTimeout(
       () => {
-        const game = useGame.getState();
+        const game = sourceRef.current;
         setStage({
           mode: "deal",
           view: game.view,
@@ -456,16 +455,10 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
     [onDeck, stage.view, shape, narrow, handSort],
   );
   const playing = stage.mode === "play";
-  const selectable = useMemo(
-    () => (playing ? selectableCards(view, selected, hard) : new Set<CardId>()),
-    [playing, view, selected, hard],
-  );
-  // Standard mode lifts the cards that fit and greys out the rest; hard mode shows neither.
-  const choosing =
-    !hard &&
-    playing &&
-    (view.options.kind === "play" || view.options.kind === "jump");
-  const myHand = new Set(view.players[view.me]?.hand.map((c) => c.id));
+  const none = new Set<string>();
+  const selectable = playing ? source.selectable : none;
+  const raised = playing ? source.raised : none;
+  const dimmed = playing ? source.dimmed : none;
   const topOfDiscardPile = view.discardPile.at(-1)?.id;
 
   return (
@@ -477,7 +470,7 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
           onSelect = () => toggleCard(id);
         } else if (playing && selected.length > 0 && id === topOfDiscardPile) {
           // Clicking the discard pile puts the chosen cards on it.
-          onSelect = () => playSelection();
+          onSelect = () => play();
         }
         return (
           <Card3D
@@ -488,16 +481,15 @@ function Cards({ home, shape }: { home: boolean; shape: TableShape }) {
             path={stage.moves.paths.get(id)}
             onSelect={onSelect}
             picked={picked}
-            raised={!hard && !picked && selectable.has(id)}
-            dimmed={
-              choosing && myHand.has(id) && !picked && !selectable.has(id)
-            }
+            raised={!picked && raised.has(id)}
+            dimmed={!picked && dimmed.has(id)}
           />
         );
       })}
       {stage.queens && (
         <HomeQueens
           shape={shape}
+          faces={source.homeFaces}
           gathering={stage.mode === "gather"}
           deckSize={poses.size}
           after={stage.moves === STILL ? 350 : duration(stage.moves)}
@@ -521,8 +513,7 @@ function sameSpots(
 }
 
 /** Works out where each grandmother's name tag goes on the screen, as the camera moves. */
-function SeatTracker({ shape }: { shape: TableShape }) {
-  const view = useGame((s) => s.view);
+function SeatTracker({ shape, view }: { shape: TableShape; view: GameView }) {
   const seats = seatsOf(view, shape);
   const point = useMemo(() => new Vector3(), []);
 
@@ -547,12 +538,13 @@ function SeatTracker({ shape }: { shape: TableShape }) {
 function Scene({ home }: { home: boolean }) {
   const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
   const shape = tableShape(narrow);
+  const source = useTableSource();
   return (
     <>
       <CameraRig home={home} />
-      {!home && <SeatTracker shape={shape} />}
+      {!home && <SeatTracker shape={shape} view={source.view} />}
       <Table shape={shape} />
-      <Cards home={home} shape={shape} />
+      <Cards home={home} shape={shape} source={source} />
     </>
   );
 }

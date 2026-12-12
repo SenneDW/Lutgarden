@@ -205,7 +205,7 @@ const SUIT_ORDER: Record<Suit, number> = {
  * How you sort your hand: by suit ("kleur"), then rank, so straights sit together; or by
  * rank ("waarde"), then suit, so doubles sit together.
  */
-export type HandSort = "suit" | "rank";
+export type HandSort = "suit" | "rank" | "power";
 
 function bySuit(a: Card, b: Card): number {
   return SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit] || a.rank - b.rank;
@@ -214,6 +214,26 @@ function bySuit(a: Card, b: Card): number {
 function byRank(a: Card, b: Card): number {
   return a.rank - b.rank || SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit];
 }
+
+/** Presidenten's order: 3 lowest, then up to the ace, and the wild 2s at the end. */
+function presidentenPower(card: Card): number {
+  if (card.rank === 2) return 13;
+  if (card.rank === 1) return 12;
+  return card.rank;
+}
+
+function byPower(a: Card, b: Card): number {
+  return (
+    presidentenPower(a) - presidentenPower(b) ||
+    SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit]
+  );
+}
+
+const COMPARE: Record<HandSort, (a: Card, b: Card) => number> = {
+  suit: bySuit,
+  rank: byRank,
+  power: byPower,
+};
 
 /**
  * A player's hand in the order it lies on the table. Your own hand is sorted the way you
@@ -226,7 +246,7 @@ export function handOrder(
 ): CardView[] {
   const hand = view.players[player]?.hand ?? [];
   if (player !== view.me) return [...hand];
-  const compare = sort === "rank" ? byRank : bySuit;
+  const compare = COMPARE[sort];
   return [...hand].sort((a, b) =>
     a.face && b.face ? compare(a.face, b.face) : 0,
   );

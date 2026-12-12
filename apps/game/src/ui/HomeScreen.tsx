@@ -1,5 +1,6 @@
 import type { Strength } from "@lutgarden/engine";
 import { useEffect, useRef, useState } from "react";
+import { GAME_NAMES, GAMES, type GameId, useHub } from "../game/hub";
 import {
   GRANDMOTHERS,
   type Grandmother,
@@ -7,13 +8,16 @@ import {
   randomOpponents,
   STRENGTH_LABELS,
   STRENGTH_OF,
+  usePresidentenProgress,
   useProgress,
 } from "../game/opponents";
+import { usePresidenten } from "../game/presidenten/store";
 import { useSettings } from "../game/settings";
 import { opponentsOf, useGame } from "../game/store";
 import { codeFromUrl, TABLES_URL } from "../game/tables";
 import { useReducedMotion } from "../scene/useReducedMotion";
 import { boardLayer, ChalkRule, chalkLink, HangingBoard } from "./HangingBoard";
+import { Segmented } from "./Segmented";
 import { SettingsMenu } from "./SettingsMenu";
 import { SoundButton } from "./SoundButton";
 import { StrengthChoice } from "./StrengthChoice";
@@ -132,6 +136,94 @@ function ChooseOpponents({
   );
 }
 
+/**
+ * Choosing whom to play Presidenten with: two or three grandmothers, each at her own level. You
+ * pick them; they sit from your left in the order you picked them.
+ */
+function ChoosePresidenten({
+  beaten,
+  onChoose,
+  onBack,
+}: {
+  beaten: readonly Grandmother[];
+  onChoose: (opponents: readonly string[]) => void;
+  onBack: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  const [chosen, setChosen] = useState<Grandmother[]>([]);
+  const toggle = (name: Grandmother) =>
+    setChosen((list) =>
+      list.includes(name)
+        ? list.filter((n) => n !== name)
+        : list.length < MAX_OPPONENTS
+          ? [...list, name]
+          : list,
+    );
+  const ready = chosen.length >= 2;
+
+  return (
+    <div className="mt-3 animate-fade-in">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="font-chalk text-2xl text-chalk outline-none"
+      >
+        Met wie speel je?
+      </h2>
+      <p className="mt-1 font-body text-sm text-chalk/75">
+        Kies twee of drie oma's. Elke oma speelt op haar eigen niveau.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {GRANDMOTHERS.map((name) => {
+          const done = beaten.includes(name);
+          const on = chosen.includes(name);
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={on}
+              onClick={() => toggle(name)}
+              className={`${on ? primaryButton : outlineButton} flex-col gap-0 py-1`}
+            >
+              <span
+                className={`font-chalk text-xl font-normal ${done ? "line-through decoration-2 opacity-60" : ""}`}
+              >
+                {name}
+              </span>
+              <span
+                className={`text-xs font-normal ${on ? "text-maroon/80" : "text-cream/75"}`}
+              >
+                {STRENGTH_LABELS[STRENGTH_OF[name]]}
+                {done && <span className="sr-only"> (verslagen)</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={() => onChoose(chosen)}
+        className={`${primaryButton} mt-3 w-full disabled:cursor-not-allowed disabled:opacity-50`}
+      >
+        {ready ? `Speel met ${joinNames(chosen)}` : "Kies nog een oma"}
+      </button>
+      <button type="button" onClick={onBack} className={`${chalkLink} mt-1`}>
+        Terug
+      </button>
+    </div>
+  );
+}
+
+/** What each game is about, in one line on the menu. */
+const GAME_LINES: Record<GameId, string> = {
+  lutgarde:
+    "Jij tegen de oma's van het café, met een gewoon kaartspel van 52 kaarten. Raak als eerste je kaarten kwijt en hou je strafpunten laag.",
+  presidenten:
+    "Leg hoger dan de vorige en raak als eerste je kaarten kwijt. Wie eerst uit is, wordt president; wie laatst is, de foet.",
+};
+
 /** The start screen: a chalkboard menu hanging above the café table with the deck on it. */
 export function HomeScreen({
   onOpenRules,
@@ -144,7 +236,15 @@ export function HomeScreen({
   const state = useGame((s) => s.state);
   const resumable = useGame((s) => s.resumable);
   const startGame = useGame((s) => s.startGame);
-  const beaten = useProgress((s) => s.beaten);
+  const game = useHub((s) => s.game);
+  const setGame = useHub((s) => s.setGame);
+  const presidenten = game === "presidenten";
+  const lutgardeBeaten = useProgress((s) => s.beaten);
+  const presidentenBeaten = usePresidentenProgress((s) => s.beaten);
+  const beaten = presidenten ? presidentenBeaten : lutgardeBeaten;
+  const pView = usePresidenten((s) => s.view);
+  const pResumable = usePresidenten((s) => s.resumable);
+  const startPresidenten = usePresidenten((s) => s.startGame);
   const reducedMotion = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
   // A link to a table (/t/KLAVR) opens "Samen spelen" with its code filled in.
@@ -157,19 +257,32 @@ export function HomeScreen({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const canResume = resumable && view.phase !== "match-over";
+  const canResume = presidenten
+    ? pResumable && pView.phase !== "match-over"
+    : resumable && view.phase !== "match-over";
   const strength = useGame((s) => s.strength);
-  const against = joinNames(opponentsOf(state));
+  const against = presidenten
+    ? joinNames(
+        pView.players.flatMap((p, i) => (i === pView.me ? [] : [p.name])),
+      )
+    : joinNames(opponentsOf(state));
+  const resumeLine = presidenten
+    ? `Ronde ${pView.round} · met ${against}`
+    : `Ronde ${view.round} · tegen ${against} · ${STRENGTH_LABELS[strength].toLowerCase()}`;
 
   /** Starts the game you were playing (null), or a new one against these grandmothers. */
   const start = (opponents: readonly string[] | null, strength?: Strength) => {
     if (leaving) return;
+    const go = () =>
+      presidenten
+        ? startPresidenten(opponents)
+        : startGame(opponents, strength);
     if (reducedMotion) {
-      startGame(opponents, strength);
+      go();
       return;
     }
     setLeaving(true);
-    timer.current = setTimeout(() => startGame(opponents, strength), LEAVE_MS);
+    timer.current = setTimeout(go, LEAVE_MS);
   };
   const back = () => {
     const from = panel;
@@ -189,8 +302,11 @@ export function HomeScreen({
           Lutgarden
         </h1>
         <ChalkRule />
-        {panel === "choose" && (
+        {panel === "choose" && !presidenten && (
           <ChooseOpponents beaten={beaten} onChoose={start} onBack={back} />
+        )}
+        {panel === "choose" && presidenten && (
+          <ChoosePresidenten beaten={beaten} onChoose={start} onBack={back} />
         )}
         {panel === "together" && (
           <TogetherPanel
@@ -201,10 +317,14 @@ export function HomeScreen({
         )}
         {panel === "menu" && (
           <>
-            <p className="font-body text-[17px] leading-snug text-chalk/85 text-pretty">
-              Jij tegen de oma's van het café, met een gewoon kaartspel van 52
-              kaarten. Raak als eerste je kaarten kwijt en hou je strafpunten
-              laag.
+            <Segmented
+              legend="Spel"
+              options={GAMES.map((g) => ({ value: g, label: GAME_NAMES[g] }))}
+              value={game}
+              onChange={setGame}
+            />
+            <p className="mt-3 font-body text-[17px] leading-snug text-chalk/85 text-pretty">
+              {GAME_LINES[game]}
             </p>
             <Progress beaten={beaten} />
             <div className="mt-5 flex flex-col gap-3">
@@ -216,8 +336,7 @@ export function HomeScreen({
                 >
                   Verder spelen
                   <span className="font-pencil text-[22px] leading-none font-normal text-pencil">
-                    Ronde {view.round} · tegen {against} ·{" "}
-                    {STRENGTH_LABELS[strength].toLowerCase()}
+                    {resumeLine}
                   </span>
                 </button>
               )}
@@ -231,7 +350,7 @@ export function HomeScreen({
               >
                 Nieuw spel
               </button>
-              {TABLES_URL && (
+              {TABLES_URL && !presidenten && (
                 <button
                   ref={togetherButton}
                   type="button"
