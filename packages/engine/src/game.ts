@@ -1,6 +1,6 @@
+import { shuffle } from "@lutgarden/cards";
 import { isJoker, isRedQueen, standardDeck } from "./deck";
 import { canOpen, isValidSequence } from "./moves";
-import { shuffle } from "./random";
 import { jumpPenalty } from "./ranks";
 import { penaltyPoints } from "./score";
 import type {

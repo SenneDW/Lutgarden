@@ -1,3 +1,4 @@
+export { nextRandom, shuffle } from "@lutgarden/cards";
 export { type BotOptions, chooseAction, STRENGTHS, type Strength } from "./bot";
 export { isJoker, isRedQueen, sameCard } from "./deck";
 export {
@@ -21,7 +22,6 @@ export {
   isValidSequence,
   nextCards,
 } from "./moves";
-export { nextRandom, shuffle } from "./random";
 export { jumpPenalty, rankDistance, rankStep } from "./ranks";
 export { MAX_ROUND_POINTS, penaltyPoints } from "./score";
 export * from "./types";

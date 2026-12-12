@@ -12,6 +12,9 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@lutgarden/cards": "workspace:*"
+  },
   "devDependencies": {
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

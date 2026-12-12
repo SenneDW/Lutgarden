@@ -1,3 +1,4 @@
+import { shuffle } from "@lutgarden/cards";
 import { describe, expect, it } from "vitest";
 import { chooseAction } from "./bot";
 import {
@@ -11,7 +12,6 @@ import {
   turnOptions,
   viewFor,
 } from "./game";
-import { shuffle } from "./random";
 import { penaltyPoints } from "./score";
 import { cards, handOf, idsOf, rigged, topOf } from "./test-helpers";
 import type { Action, GameState } from "./types";
