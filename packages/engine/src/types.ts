@@ -5,32 +5,22 @@
  * The player-facing rules live in apps/game/src/ui/RulesDialog.tsx.
  */
 
-/** A standard 52-card deck (French suits), without jokers. */
-export const SUITS = ["hearts", "diamonds", "clubs", "spades"] as const;
-export type Suit = (typeof SUITS)[number];
+import type { Card, CardId, CardView } from "@lutgarden/cards";
 
-/** 1 = ace, 2–10 = number cards, 11 = jack, 12 = queen, 13 = king. Ranks wrap: K → A → 2. */
-export type Rank = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
-export const RANKS: readonly Rank[] = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
-];
-
-export const ACE: Rank = 1;
-export const JACK: Rank = 11;
-export const QUEEN: Rank = 12;
-export const KING: Rank = 13;
-
-export interface Card {
-  suit: Suit;
-  rank: Rank;
-}
-
-export function isRed(suit: Suit): boolean {
-  return suit === "hearts" || suit === "diamonds";
-}
-
-/** Opaque id. It says nothing about the card, so a client can hold ids of hidden cards. */
-export type CardId = string;
+export {
+  ACE,
+  type Card,
+  type CardId,
+  type CardView,
+  isRed,
+  JACK,
+  KING,
+  QUEEN,
+  RANKS,
+  type Rank,
+  SUITS,
+  type Suit,
+} from "@lutgarden/cards";
 
 export interface Player {
   name: string;
@@ -154,12 +144,6 @@ export type TurnOptions =
   | { kind: "play"; startCards: CardId[]; canJump: boolean }
   | { kind: "jump" }
   | { kind: "pass" };
-
-/** A card as one player sees it: `face` is null when it is face down. */
-export interface CardView {
-  id: CardId;
-  face: Card | null;
-}
 
 export interface PlayerView {
   name: string;

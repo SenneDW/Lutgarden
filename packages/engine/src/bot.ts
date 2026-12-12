@@ -1,7 +1,7 @@
+import { nextRandom } from "@lutgarden/cards";
 import { isJoker, isRedQueen, sameCard, standardDeck } from "./deck";
 import { RED_QUEEN_DRAW } from "./game";
 import { bestSequence, canOpen, type HandCard, nextCards } from "./moves";
-import { nextRandom } from "./random";
 import { jumpPenalty, rankDistance } from "./ranks";
 import { penaltyPoints } from "./score";
 import type { Action, Card, GameView, TurnOptions } from "./types";
