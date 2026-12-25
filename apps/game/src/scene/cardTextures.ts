@@ -455,6 +455,8 @@ export function floorTexture(): CanvasTexture {
 
 /** Corner radius of the card mat, in table units. */
 export const MAT_RADIUS = 0.32;
+/** How finely the mat is drawn (pixels in one table unit), so a wide one is as sharp. */
+const MAT_DETAIL = 150;
 
 const matCache = new Map<string, CanvasTexture>();
 
@@ -478,7 +480,7 @@ export function matTexture(
   const cached = matCache.get(key);
   if (cached) return cached;
 
-  const width = 1024;
+  const width = Math.max(1024, Math.round(shape.matWidth * MAT_DETAIL));
   const scale = width / shape.matWidth;
   const height = Math.round(shape.matDepth * scale);
   const [el, ctx] = canvas(width, height);
@@ -486,7 +488,8 @@ export function matTexture(
 
   ctx.fillStyle = "#46613f";
   ctx.fillRect(0, 0, width, height);
-  for (let i = 0; i < 14000; i++) {
+  // As dense on every mat: one speck for every 57 pixels.
+  for (let i = 0; i < (width * height) / 57; i++) {
     ctx.fillStyle =
       rnd() < 0.5 ? "rgba(255, 255, 230, 0.05)" : "rgba(10, 20, 5, 0.08)";
     ctx.fillRect(rnd() * width, rnd() * height, 1.5, 1.5);

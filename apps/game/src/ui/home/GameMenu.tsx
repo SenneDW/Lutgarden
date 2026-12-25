@@ -5,7 +5,7 @@ import { TABLES_URL } from "../../game/tables";
 import { outlineButton, primaryButton } from "../styles";
 import { GAME_INTROS, type GameStatus } from "./games";
 
-/** The four grandmothers in chalk; the ones you beat are crossed out. */
+/** The four grandmothers by name; the ones you beat are crossed out. */
 function Progress({ beaten }: { beaten: readonly Grandmother[] }) {
   const all = beaten.length === GRANDMOTHERS.length;
   return (
@@ -13,7 +13,7 @@ function Progress({ beaten }: { beaten: readonly Grandmother[] }) {
       <p className="font-body text-sm text-chalk/70">
         {all ? "Je hebt ze alle vier verslagen!" : "Versla ze alle vier:"}
       </p>
-      <ul className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 font-chalk text-xl text-chalk">
+      <ul className="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-1 font-chalk text-lg text-chalk sm:gap-x-4 sm:text-xl">
         {GRANDMOTHERS.map((name) => {
           const done = beaten.includes(name);
           return (

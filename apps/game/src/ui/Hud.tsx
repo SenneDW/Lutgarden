@@ -28,6 +28,7 @@ import {
   joinNames,
   noteFade,
   PhoneMenu,
+  SeatName,
   scoreCardPlace,
   Total,
 } from "./HudBits";
@@ -506,12 +507,10 @@ function SeatTags() {
             className={`absolute -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-md border-2 px-2.5 py-0.5 text-center whitespace-nowrap shadow-[0_2px_6px_rgb(0_0_0/0.45)] transition-colors motion-reduce:transition-none ${
               turn
                 ? "border-beermat bg-beermat text-maroon"
-                : "border-frame bg-chalkboard text-chalk"
+                : "border-chalk/60 bg-chalkboard text-chalk"
             }`}
           >
-            <span className="block font-chalk text-[15px] leading-tight sm:text-lg">
-              {p.name}
-            </span>
+            <SeatName name={p.name} />
             {inPlay && (
               <span className="block text-[11px] leading-tight opacity-85 sm:text-xs">
                 {cardsWord(p.hand.length)}
@@ -559,7 +558,7 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
             <h1 className="sr-only font-chalk text-3xl leading-tight text-chalk sm:not-sr-only sm:block">
               Lutgarden
             </h1>
-            <p className="font-chalk text-base leading-tight text-chalk sm:text-sm sm:text-chalk/80">
+            <p className="font-chalk text-base leading-tight text-chalk sm:font-body sm:text-[15px] sm:font-bold sm:text-chalk/85">
               Ronde {view.round} · tot {view.scoreLimit}
               <span className="hidden sm:inline"> strafpunten</span>
             </p>

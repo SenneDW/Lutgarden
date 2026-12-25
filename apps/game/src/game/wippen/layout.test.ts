@@ -28,8 +28,9 @@ import { pictureOf } from "./source";
 
 const NAMES = ["Jij", "Annie", "Lut", "Janine"];
 const TABLES = [2, 3, 4].flatMap((n) => [
-  [n, false] as const,
-  [n, true] as const,
+  [n, "wide"] as const,
+  [n, "medium"] as const,
+  [n, "narrow"] as const,
 ]);
 
 /** Every state of a match, with the grandmothers in every chair. */
@@ -87,9 +88,9 @@ const fullPot = (count: number, players: number): TablePicture => ({
 describe("the open pot", () => {
   it.each(
     TABLES,
-  )("keeps every card on the table (%i players, narrow: %s)", (count, narrow) => {
+  )("keeps every card on the table (%i players, %s)", (count, size) => {
     for (const state of match(count, 4)) {
-      const poses = layout(picture(state), narrow);
+      const poses = layout(picture(state), size);
       expect(poses.size).toBe(52);
       const at = [...poses.values()].map((p) =>
         p.position.map((n) => n.toFixed(4)).join(),
@@ -100,11 +101,11 @@ describe("the open pot", () => {
 
   it.each(
     TABLES,
-  )("shows every loose card free of the others, however full (%i players, narrow: %s)", (count, narrow) => {
-    for (const size of [4, 8, 12, 15, MOST_SPOTS]) {
-      const view = fullPot(size, count);
-      const poses = [...layout(view, narrow).values()];
-      expect(poses).toHaveLength(size + count);
+  )("shows every loose card free of the others, however full (%i players, %s)", (count, size) => {
+    for (const spots of [4, 8, 12, 15, MOST_SPOTS]) {
+      const view = fullPot(spots, count);
+      const poses = [...layout(view, size).values()];
+      expect(poses).toHaveLength(spots + count);
       poses.forEach((a, i) => {
         for (const b of poses.slice(i + 1)) {
           // Lying a little askew, two neighbours may touch; the corners stay in view.
@@ -115,12 +116,10 @@ describe("the open pot", () => {
     }
   });
 
-  it.each(
-    TABLES,
-  )("stays on the mat (%i players, narrow: %s)", (count, narrow) => {
+  it.each(TABLES)("stays on the mat (%i players, %s)", (count, size) => {
     const view = fullPot(MOST_SPOTS, count);
-    const shape = shapeFor(view, narrow);
-    for (const pose of layout(view, narrow).values()) {
+    const shape = shapeFor(view, size);
+    for (const pose of layout(view, size).values()) {
       const { left, right, back, front } = edges(pose);
       expect(left).toBeGreaterThan(-shape.matWidth / 2);
       expect(right).toBeLessThan(shape.matWidth / 2);
@@ -130,8 +129,8 @@ describe("the open pot", () => {
   });
 
   it("gives every place in a grid its own cell", () => {
-    for (const narrow of [false, true]) {
-      const { pot } = shapeFor(fullPot(4, 2), narrow);
+    for (const size of ["wide", "medium", "narrow"] as const) {
+      const { pot } = shapeFor(fullPot(4, 2), size);
       for (const grid of pot?.grids ?? []) {
         const cells = Array.from({ length: grid.columns * grid.rows }, (_, i) =>
           JSON.stringify(pot && potPlace(pot, grid, i)),
@@ -176,7 +175,7 @@ describe("the moves of the cards", () => {
   it("deals and gathers the whole deck, also in the middle of a round", () => {
     for (const state of match(4, 2, 1).filter((_, i) => i % 7 === 0)) {
       const view = picture(state);
-      const shape = shapeFor(view, false);
+      const shape = shapeFor(view, "wide");
       expect(deckLayout(view, shape).size).toBe(52);
       expect(gather(view).delays.size).toBe(52);
       const dealt = deal(view, shape);
@@ -196,7 +195,7 @@ describe("the moves of the cards", () => {
       const move = state.lastMove;
       if (!before || !move || before.phase !== "playing") return;
       const view = picture(state);
-      const moves = turn(picture(before), view, shapeFor(view, false));
+      const moves = turn(picture(before), view, shapeFor(view, "wide"));
       const played = before.players[move.player]?.hand.find(
         (id) => !state.players[move.player]?.hand.includes(id),
       ) as string;

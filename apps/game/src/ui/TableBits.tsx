@@ -162,7 +162,7 @@ export function TurnClock() {
     <div
       role="timer"
       aria-label={`${who}: nog ${clock(left)}`}
-      className={`pointer-events-auto flex min-h-11 animate-fade-in items-center gap-2 rounded-[4px] border-[3px] px-3 py-1 font-chalk shadow-[0_4px_10px_rgb(0_0_0/0.45)] transition-colors motion-reduce:transition-none ${hurry ? "border-beermat bg-beermat text-maroon" : `${chalkboard} text-chalk`}`}
+      className={`pointer-events-auto flex min-h-11 animate-fade-in items-center gap-2 border-[3px] px-3 py-1 font-chalk transition-colors motion-reduce:transition-none ${hurry ? "rounded-[14px] border-beermat bg-beermat text-maroon shadow-[0_4px_10px_rgb(0_0_0/0.45)]" : `${chalkboard} text-chalk`}`}
     >
       <HourglassIcon fraction={left / TURN_MS} />
       <span className="text-[15px] sm:text-base">{who}</span>

@@ -212,7 +212,7 @@ export function SettingsPanel() {
 }
 
 /**
- * A gear button that opens a small chalkboard with the settings. It uses the browser's
+ * A gear button that opens a small sign with the settings. It uses the browser's
  * popover, which closes with Esc or a click elsewhere.
  */
 export function SettingsMenu({ className = "" }: { className?: string }) {

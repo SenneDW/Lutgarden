@@ -20,7 +20,7 @@ import { TogetherPanel } from "./TogetherPanel";
 /** Whether the board hung here before: then you come back from a game. */
 let returning = false;
 
-/** How long the chalkboard takes to come off its nail before the game starts. */
+/** How long the sign takes to come off its nail before the game starts. */
 const LEAVE_MS = 280;
 
 /** The way back to every game of the café, in the corner of a game's board. */
@@ -50,7 +50,7 @@ function OtherGames({ onOpenHub }: { onOpenHub: () => void }) {
 
 /**
  * The start screen. At the hub that is the shelf with every game of the café, behind the bar; at
- * a game's own address a chalkboard above the café table with that game's menu. Playing together
+ * a game's own address a sign above the café table with that game's menu. Playing together
  * can be opened from both.
  */
 export function HomeScreen({
@@ -182,7 +182,7 @@ export function HomeScreen({
           id="home-title"
           ref={title}
           tabIndex={-1}
-          className={`font-chalk leading-tight text-chalk outline-none ${panel === "menu" ? "text-5xl sm:text-6xl sm:short:text-5xl" : "text-4xl sm:text-5xl sm:short:text-4xl"}`}
+          className={`font-chalk leading-tight text-chalk outline-none ${panel === "menu" ? "text-[min(2.75rem,11.2vw)] sm:text-5xl" : "text-4xl sm:text-5xl sm:short:text-4xl"}`}
         >
           {name}
         </h1>

@@ -6,12 +6,14 @@
 /* A phone on its side: only the most needed stays. */
 @custom-variant low (@media (max-height: 480px));
 
-/* Bruin café: a wooden table, a chalkboard, beer mats and an old deck of cards. */
+/* Bruin café: a wooden table, enamel signs, beer mats and an old deck of cards. The signs were
+   chalkboards once: `chalkboard` is their green enamel, `chalk` the white on it and `font-chalk`
+   the sign lettering. */
 @theme {
   --color-wood: #4a2f1e;
   --color-wood-dark: #21140b;
   --color-frame: #7a4e2c;
-  --color-chalkboard: #1f2a24;
+  --color-chalkboard: #17392c;
   --color-chalk: #f4f1e8;
   --color-mat: #46613f;
   --color-mat-dark: #3c5536;
@@ -25,7 +27,7 @@
   --color-pencil: #3d3a3a;
 
   --font-body: "Alegreya", Georgia, "Times New Roman", serif;
-  --font-chalk: "Fredericka the Great", Georgia, serif;
+  --font-chalk: "Caprasimo", Georgia, serif;
   --font-pencil: "Reenie Beanie", "Segoe Print", cursive;
 
   --animate-drop-in: drop-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -82,7 +84,7 @@
   }
 }
 
-/* The chalkboard swings on its nail, then hangs still. */
+/* The sign swings on its nail, then hangs still. */
 @keyframes hang {
   0% {
     opacity: 0;

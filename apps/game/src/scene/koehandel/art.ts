@@ -131,7 +131,7 @@ function drawHead(ctx: Ctx, animal: Animal, line: number) {
 
 /**
  * The head on a see-through background, cut out with a cream edge around the ink like a
- * sticker: the ink shows on light paper, the edge on a dark chalkboard.
+ * sticker: the ink shows on light paper, the edge on a dark sign.
  */
 export function drawAnimalIcon(ctx: Ctx, animal: Animal) {
   const el = document.createElement("canvas");

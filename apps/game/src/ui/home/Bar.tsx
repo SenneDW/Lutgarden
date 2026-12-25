@@ -55,7 +55,7 @@ function CardsHere() {
 }
 
 const shade = "[text-shadow:0_1px_3px_rgb(0_0_0/0.8)]";
-const eyebrow = `font-pencil text-[22px] leading-none text-cream sm:text-[27px] ${shade}`;
+const eyebrow = `font-body text-[17px] leading-none text-cream italic sm:text-[20px] ${shade}`;
 const heading = `font-chalk text-[30px] leading-[1.05] text-card text-balance sm:text-[42px] sm:short:text-4xl ${shade}`;
 const words = `font-body text-base leading-snug text-cream text-pretty sm:text-[17px] ${shade}`;
 
@@ -226,8 +226,8 @@ interface TogetherProps {
   onCode: (code: string) => void;
 }
 
-/** The slate on the bar: open a table for your friends, or sit down at theirs with a code. */
-function Slate({ buttonRef, onTogether, onCode }: TogetherProps) {
+/** The sign on the bar: open a table for your friends, or sit down at theirs with a code. */
+function TogetherSign({ buttonRef, onTogether, onCode }: TogetherProps) {
   const title = useId();
   return (
     <section
@@ -284,7 +284,7 @@ function TwoButtons({ buttonRef, hadCode, onTogether }: TogetherProps) {
 
 /**
  * The bar in front of the shelves: the café table in 3D, with the cards of the game you were
- * playing on it (or of the one you point at), and the slate for playing together. It is always
+ * playing on it (or of the one you point at), and the sign for playing together. It is always
  * on the screen, however many games there are above it.
  */
 export function Bar<G extends ShelfGame>({
@@ -310,7 +310,7 @@ export function Bar<G extends ShelfGame>({
   onCode: (code: string) => void;
 }) {
   const phone = !useMedia("(min-width: 40rem) and (min-height: 481px)");
-  const Together = phone ? TwoButtons : Slate;
+  const Together = phone ? TwoButtons : TogetherSign;
   const [last, ...others] = going;
   const other = look !== null && look !== last;
   return (

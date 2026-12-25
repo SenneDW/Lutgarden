@@ -1,5 +1,11 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { NARROW_ASPECT, type TableShape, type Vec3 } from "../game/layout";
+import {
+  NARROW_ASPECT,
+  sizeFor,
+  type TableShape,
+  type TableSize,
+  type Vec3,
+} from "../game/layout";
 
 /** Where the camera is and what it looks at, for every game and screen. Pure, so it can be tested. */
 export interface CameraSpot {
@@ -65,9 +71,17 @@ export function hubSpot(
   return framedSpot(points, free, width, height);
 }
 
+/** How wide the screen has to be for each table, next to the height that is free. */
+const LEAST_FIT: Record<TableSize, number> = {
+  narrow: 0.78,
+  medium: 1.45,
+  wide: 1.6,
+};
+
 /** The table of the games with playing cards. */
 export function tableSpot(width: number, height: number): CameraSpot {
-  const narrow = width / height < NARROW_ASPECT;
+  const size = sizeFor(width, height);
+  const narrow = size === "narrow";
   // Keep the whole table in view, from wide screens down to a phone held upright, in the space
   // between the bands: frame it as if the screen were only that high, then move the picture
   // into the gap.
@@ -75,9 +89,7 @@ export function tableSpot(width: number, height: number): CameraSpot {
   const top = narrow ? HEADER_BAND.narrow : HEADER_BAND.wide;
   const free = Math.max(height / 2, height - bottom - top);
   const fit = width / free;
-  const d =
-    (narrow ? Math.max(1, 0.78 / fit) : Math.max(1, 1.45 / fit)) *
-    (height / free);
+  const d = Math.max(1, LEAST_FIT[size] / fit) * (height / free);
   return {
     // On a phone your hand lies below the mat, so aim between the two.
     look: new Vector3(0, 0, narrow ? -0.2 : 0.45),

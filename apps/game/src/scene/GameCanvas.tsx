@@ -20,12 +20,13 @@ import { useKoehandel } from "../game/koehandel/store";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
+  homeShape,
   NARROW_ASPECT,
   seatsOf,
   shapeFor,
+  sizeFor,
   type TablePicture,
   type TableShape,
-  tableShape,
 } from "../game/layout";
 import { gridFor, potFrame, potPlace } from "../game/wippen/shape";
 import { useBarSpot } from "./barSpot";
@@ -277,10 +278,33 @@ function Table({
     [top, slab],
   );
 
+  // A mat of another width is drawn anew at once, and then grows or shrinks to its own size
+  // while the camera moves.
+  const mat = useRef<Group>(null);
+  const shown = useRef(matWidth);
+  const reducedMotion = useReducedMotion();
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    mat.current?.scale.setX(shown.current / matWidth);
+    invalidate();
+  }, [matWidth, invalidate]);
+  useFrame((state, delta) => {
+    if (shown.current === matWidth) return;
+    const k = 1 - Math.exp(-Math.min(delta, 0.05) * CAMERA_RATE);
+    shown.current += (matWidth - shown.current) * k;
+    if (reducedMotion || Math.abs(matWidth - shown.current) < 1e-3) {
+      shown.current = matWidth;
+    } else {
+      state.invalidate();
+    }
+    mat.current?.scale.setX(shown.current / matWidth);
+  });
+
   return (
     <>
       <Tabletop shape={shape} long={long} />
       <group
+        ref={mat}
         position={[0, -MAT_THICKNESS, shape.matZ]}
         rotation-x={-Math.PI / 2}
       >
@@ -399,7 +423,7 @@ function useSetting(
     if (home || !koehandel) {
       // At home every game lies on the same mat, so looking over the games changes nothing
       // but the cards.
-      const shape = home ? tableShape(narrow) : played;
+      const shape = home ? homeShape(narrow) : played;
       let camera = tableSpot(width, height);
       if (home) {
         camera = onBar
@@ -449,14 +473,15 @@ function useSetting(
 }
 
 function Scene({ home }: { home: boolean }) {
-  const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
+  const size = useThree((s) => sizeFor(s.size.width, s.size.height));
+  const narrow = size === "narrow";
   const koehandel = useHub((s) => s.game === "koehandel");
   const source = useTableSource();
   const { view } = source;
   const open = view.pot !== undefined;
   const others = view.players.length - 1;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the shape only depends on these.
-  const shape = useMemo(() => shapeFor(view, narrow), [open, others, narrow]);
+  const shape = useMemo(() => shapeFor(view, size), [open, others, size]);
   const atBar = useBarSpot((s) => s.spot !== null) && home;
   const { mat, spots, tags, camera } = useSetting(
     home,
@@ -487,7 +512,7 @@ function Scene({ home }: { home: boolean }) {
         <PlayingCards
           home={home || koehandel}
           active={!koehandel}
-          narrow={narrow}
+          size={size}
           source={source}
         />
       </DeckGroup>

@@ -5,6 +5,7 @@ import { useMotion } from "../../game/motion";
 import { useHard } from "../../game/store";
 import { useTables } from "../../game/tables";
 import { useSeatSpots } from "../../scene/seatSpots";
+import { SeatName } from "../HudBits";
 import { chairNote } from "../TableBits";
 import { cardsWord } from "./sentences";
 
@@ -56,12 +57,10 @@ export function SeatTags({ view }: { view: GameView }) {
             className={`absolute -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-md border-2 px-2.5 py-0.5 text-center whitespace-nowrap shadow-[0_2px_6px_rgb(0_0_0/0.45)] transition-colors motion-reduce:transition-none ${
               turn
                 ? "border-beermat bg-beermat text-maroon"
-                : `border-frame bg-chalkboard ${passed ? "text-chalk/60" : "text-chalk"}`
+                : `border-chalk/60 bg-chalkboard ${passed ? "text-chalk/60" : "text-chalk"}`
             }`}
           >
-            <span className="block font-chalk text-[15px] leading-tight sm:text-lg">
-              {p.name}
-            </span>
+            <SeatName name={p.name} />
             {role && (
               <span className="block text-xs leading-tight font-bold sm:text-sm">
                 {role}

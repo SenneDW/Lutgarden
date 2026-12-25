@@ -42,8 +42,9 @@ const hero = readFileSync(join(here, "og/hero.svg"), "utf8").replace(
 
 const html = `<!doctype html>
 <html lang="nl-BE"><head><meta charset="utf-8"><style>
-@font-face { font-family: "Fredericka the Great"; src: url(${font("fredericka-the-great", "fredericka-the-great-latin-400-normal.woff2")}); }
+@font-face { font-family: Caprasimo; src: url(${font("caprasimo", "caprasimo-latin-400-normal.woff2")}); }
 @font-face { font-family: Alegreya; font-weight: 400; src: url(${font("alegreya", "alegreya-latin-400-normal.woff2")}); }
+@font-face { font-family: Alegreya; font-style: italic; src: url(${font("alegreya", "alegreya-latin-400-italic.woff2")}); }
 @font-face { font-family: Alegreya; font-weight: 700; src: url(${font("alegreya", "alegreya-latin-700-normal.woff2")}); }
 @font-face { font-family: "Reenie Beanie"; src: url(${font("reenie-beanie", "reenie-beanie-latin-400-normal.woff2")}); }
 html, body { margin: 0; }
@@ -59,7 +60,7 @@ body {
   border-radius: 26px; overflow: hidden; box-shadow: 0 14px 30px rgba(0,0,0,.55), 0 0 0 6px #241509; }
 .hero svg { display: block; width: 100%; height: 100%; }
 .text { position: absolute; left: 0; right: 0; top: 452px; text-align: center; color: #f3e6cc; }
-.tag { font-family: "Fredericka the Great", serif; font-size: 58px; line-height: 1; letter-spacing: .5px;
+.tag { font-family: Caprasimo, serif; font-size: 52px; line-height: 1; letter-spacing: .5px;
   text-shadow: 0 2px 6px rgba(0,0,0,.5); }
 .url { margin-top: 22px; font-family: Alegreya, serif; font-size: 30px; color: #d9b98a; letter-spacing: 1px; }
 </style></head><body>

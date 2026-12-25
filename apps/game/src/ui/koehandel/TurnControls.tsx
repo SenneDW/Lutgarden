@@ -23,7 +23,7 @@ function StatusBoard({ status, purse }: { status: Status; purse: number }) {
       className={`flex max-w-2xl items-stretch transition-colors motion-reduce:transition-none ${
         waiting
           ? `${chalkboard} border-[5px] text-chalk`
-          : "rounded-[4px] border-[5px] border-frame bg-beermat text-maroon shadow-[0_4px_10px_rgb(0_0_0/0.45)]"
+          : "rounded-[14px] border-[5px] border-beermat bg-beermat text-maroon shadow-[inset_0_0_0_1.5px_rgb(110_47_34/0.55),0_4px_10px_rgb(0_0_0/0.45)]"
       }`}
     >
       <p

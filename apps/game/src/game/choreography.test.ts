@@ -23,7 +23,7 @@ import {
   tableShape,
 } from "./layout";
 
-const shape = tableShape(false);
+const shape = tableShape("wide");
 const game = createGame({ seed: 11, playerNames: ["You", "Bot"] });
 const view = viewFor(game, 0);
 
@@ -65,7 +65,7 @@ describe("your hand while it is dealt", () => {
     "dealt",
   ] as const)("fills from left to right, without gaps (%s)", (sort) => {
     const mine = view.players[view.me]?.hand.map((c) => c.id) ?? [];
-    const poses = layout(view, false, sort);
+    const poses = layout(view, "wide", sort);
     const across = dealOrder(view, sort)
       .filter((c) => mine.includes(c.id))
       .map((c) => poses.get(c.id)?.position[0] ?? 0);
@@ -233,7 +233,7 @@ describe("a joker that ends its own trick", () => {
   };
 
   it("lies face up on the pile first, and then everything goes together", () => {
-    const moves = turn(before, after, tableShape(false));
+    const moves = turn(before, after, tableShape("wide"));
     const [stop] = moves.paths.get("j") ?? [];
     expect(stop?.at).toBe(0);
     expect(stop?.pose.face).toEqual(joker);
@@ -246,6 +246,6 @@ describe("a joker that ends its own trick", () => {
   });
 
   it("isn't shown again in the next turn", () => {
-    expect(turn(after, after, tableShape(false)).paths.size).toBe(0);
+    expect(turn(after, after, tableShape("wide")).paths.size).toBe(0);
   });
 });
