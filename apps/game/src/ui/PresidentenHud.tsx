@@ -577,12 +577,12 @@ export function PresidentenHud({ onOpenRules }: { onOpenRules: () => void }) {
             <h1 className="sr-only font-chalk text-3xl leading-tight text-chalk sm:not-sr-only sm:block">
               Presidenten
             </h1>
-            <p className="font-chalk text-base leading-tight text-chalk sm:text-sm sm:text-chalk/80">
+            <p className="font-chalk text-base leading-tight text-chalk sm:font-body sm:text-[15px] sm:font-bold sm:text-chalk/85">
               Ronde {view.round} · tot {view.scoreTarget}
               <span className="hidden sm:inline"> punten</span>
             </p>
             {myPlace && (
-              <p className="font-chalk text-sm leading-tight text-beermat">
+              <p className="font-chalk text-sm leading-tight text-beermat sm:font-body sm:text-[15px] sm:font-bold">
                 Jij bent {PLACE_NAMES[myPlace]}
               </p>
             )}

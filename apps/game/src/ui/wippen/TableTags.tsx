@@ -45,7 +45,7 @@ export function SeatTags({ view }: { view: GameView }) {
               className={`rounded-md border-2 px-2.5 py-0.5 shadow-[0_2px_6px_rgb(0_0_0/0.45)] transition-colors motion-reduce:transition-none ${
                 turn
                   ? "border-beermat bg-beermat text-maroon"
-                  : "border-frame bg-chalkboard text-chalk"
+                  : "border-chalk/60 bg-chalkboard text-chalk"
               } ${wip?.player === i ? "animate-hop" : ""}`}
             >
               <span className="block font-chalk text-[15px] leading-tight sm:text-lg">

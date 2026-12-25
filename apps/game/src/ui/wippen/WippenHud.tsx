@@ -105,19 +105,19 @@ export function WippenHud({ onOpenRules }: { onOpenRules: () => void }) {
             <h1 className="sr-only font-chalk text-3xl leading-tight text-chalk sm:not-sr-only sm:block">
               Wippen
             </h1>
-            <p className="font-chalk text-base leading-tight text-chalk sm:text-sm sm:text-chalk/80">
+            <p className="font-chalk text-base leading-tight text-chalk sm:font-body sm:text-[15px] sm:font-bold sm:text-chalk/85">
               Ronde {view.round} · tot {view.scoreTarget}
               <span className="hidden sm:inline"> punten</span>
             </p>
             {!roundDone && (
-              <p className="font-chalk text-sm leading-tight text-chalk/80">
+              <p className="font-chalk text-sm leading-tight text-chalk/80 sm:font-body sm:text-[15px] sm:font-bold sm:text-chalk/85">
                 {view.stock.length > 0
                   ? `Nog ${view.stock.length} te delen`
                   : "Laatste kaarten"}
               </p>
             )}
             {myWips > 0 && (
-              <p className="font-chalk text-sm leading-tight text-beermat">
+              <p className="font-chalk text-sm leading-tight text-beermat sm:font-body sm:text-[15px] sm:font-bold">
                 Jij hebt {wipsWord(myWips)}
               </p>
             )}

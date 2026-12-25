@@ -559,7 +559,7 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
             <h1 className="sr-only font-chalk text-3xl leading-tight text-chalk sm:not-sr-only sm:block">
               Lutgarden
             </h1>
-            <p className="font-chalk text-base leading-tight text-chalk sm:text-sm sm:text-chalk/80">
+            <p className="font-chalk text-base leading-tight text-chalk sm:font-body sm:text-[15px] sm:font-bold sm:text-chalk/85">
               Ronde {view.round} · tot {view.scoreLimit}
               <span className="hidden sm:inline"> strafpunten</span>
             </p>
