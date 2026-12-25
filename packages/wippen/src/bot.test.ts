@@ -55,19 +55,26 @@ describe("the grandmothers", () => {
     );
   });
 
-  it("each beats the one before, one against one and with four", () => {
-    for (let i = 1; i < STRENGTHS.length; i++) {
-      const weaker = STRENGTHS[i - 1] ?? "easy";
-      const stronger = STRENGTHS[i] ?? "master";
-      for (const strengths of [
-        [weaker, stronger],
-        [weaker, weaker, weaker, stronger],
-      ]) {
-        const games = 120;
-        const { players } = simulate({ games, strengths, seed: 11 });
-        const fair = games / strengths.length;
-        expect(players.at(-1)?.wins).toBeGreaterThan(fair * 1.1);
+  // 720 whole matches: seconds on a quiet computer, more when every package tests at once.
+  it(
+    "each beats the one before, one against one and with four",
+    {
+      timeout: 60_000,
+    },
+    () => {
+      for (let i = 1; i < STRENGTHS.length; i++) {
+        const weaker = STRENGTHS[i - 1] ?? "easy";
+        const stronger = STRENGTHS[i] ?? "master";
+        for (const strengths of [
+          [weaker, stronger],
+          [weaker, weaker, weaker, stronger],
+        ]) {
+          const games = 120;
+          const { players } = simulate({ games, strengths, seed: 11 });
+          const fair = games / strengths.length;
+          expect(players.at(-1)?.wins).toBeGreaterThan(fair * 1.1);
+        }
       }
-    }
-  });
+    },
+  );
 });
