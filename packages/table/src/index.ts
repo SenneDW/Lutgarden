@@ -1,13 +1,11 @@
+export * from "./games";
 export * from "./protocol";
 export {
-  BOT_MS,
   type Chair,
-  DEAL_MS,
   IDLE_CLOSE_MS,
   MAX_IDLE_MS,
   newTable,
   nextWake,
-  PER_CARD_MS,
   reduce,
   type TableEvent,
   type TableResult,
@@ -16,3 +14,4 @@ export {
   viewOf,
   voters,
 } from "./table";
+export { BOT_MS, DEAL_MS, PER_CARD_MS } from "./timing";

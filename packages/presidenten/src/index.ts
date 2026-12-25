@@ -3,6 +3,7 @@ export { type BotOptions, chooseAction, STRENGTHS, type Strength } from "./bot";
 export {
   applyAction,
   createGame,
+  fullDeck,
   MAX_PLAYERS,
   MIN_PLAYERS,
   type NewGameOptions,
@@ -17,8 +18,12 @@ export {
 } from "./game";
 export {
   ACE_POWER,
+  beats,
+  cardPower,
   type HandCard,
   isValidPlay,
+  isWild,
+  JOKER_POWER,
   type LegalPlay,
   legalPlays,
   playOf,

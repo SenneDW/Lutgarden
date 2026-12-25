@@ -1,9 +1,14 @@
+import { STRENGTHS, type Strength } from "@lutgarden/engine";
 import {
-  type Action,
-  type GameView,
-  STRENGTHS,
-  type Strength,
-} from "@lutgarden/engine";
+  type AnyAction,
+  GAMES,
+  type GameId,
+  type GameViews,
+  isGameId,
+  SEATS,
+} from "./games";
+import { parseAnyAction } from "./modules";
+import { isRecord } from "./parse";
 
 /**
  * What the game and the table server say to each other: one WebSocket per player, JSON
@@ -48,13 +53,15 @@ export interface VoteView {
   voters: number[];
 }
 
-/** The table as one player sees it. Times are the server's clock, in milliseconds. */
-export interface TableView {
+/** The table as one player sees it, without its game. */
+export interface TableBase {
   code: string;
   seats: number;
   level: Level;
   /** How well the grandmothers at this table play. */
   strength: Strength;
+  /** Koehandel: the short version, with two animals at a time. */
+  quick: boolean;
   phase: TablePhase;
   host: number | null;
   /** Your chair; null when you don't sit at this table. */
@@ -68,16 +75,22 @@ export interface TableView {
   /** After a round: chairs that pressed "Volgende ronde". */
   ready: number[];
   nextRoundAt: number | null;
-  /** Your own view of the game, once it has started. */
-  game: GameView | null;
   /** The server's clock when it sent this, so the client can correct its own. */
   now: number;
 }
 
+/**
+ * The table as one player sees it. Times are the server's clock, in milliseconds. `game` is
+ * your own view of the game, once it has started; `gameId` says which game that is.
+ */
+export type TableView = {
+  [G in GameId]: TableBase & { gameId: G; game: GameViews[G] | null };
+}[GameId];
+
 export type ClientMessage =
   | { type: "hello"; key: string; name: string }
   | { type: "start"; fill: boolean }
-  | { type: "action"; action: Action }
+  | { type: "action"; action: AnyAction }
   | { type: "vote"; kind: VoteKind; yes: boolean }
   | { type: "ready" }
   /** The host, after a match: back to the waiting room, where the table can be changed. */
@@ -85,6 +98,20 @@ export type ClientMessage =
   /** The host, in the waiting room: other settings for the table. */
   | { type: "settings"; settings: NewTable }
   | { type: "leave" };
+
+/**
+ * A sign of life next to the messages: the browser sends PING, the server answers PONG. A
+ * connection can die without either side being told; this is how both notice.
+ */
+export const PING = "ping";
+export const PONG = "pong";
+/** How often a browser sends one (ms). No answer by the next one: it connects again. */
+export const PING_MS = 10_000;
+/**
+ * After this long without one the server takes the player for away (ms). Browsers let a page in
+ * the background act only once a minute, so it is well over that.
+ */
+export const SILENT_MS = 90_000;
 
 /** Why the table refused something. A code: the game says it in Dutch. */
 export type TableError =
@@ -112,6 +139,8 @@ export type ServerMessage =
   | { type: "left" };
 
 export interface NewTable {
+  /** Which game is played at the table; Lutgarde when an older client leaves it out. */
+  game: GameId;
   seats: number;
   level: Level;
   /**
@@ -119,36 +148,17 @@ export interface NewTable {
    * chose.
    */
   strength: Strength;
+  /** Koehandel: the short version, with two animals at a time. Other games ignore it. */
+  quick: boolean;
 }
 
 /** Tables opened before the grandmothers had levels: they played as "hard" (Moeilijk). */
 export const DEFAULT_STRENGTH: Strength = "hard";
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const isId = (value: unknown): value is string =>
-  typeof value === "string" && value.length > 0 && value.length <= 16;
-
-function parseAction(value: unknown): Action | null {
-  if (!isRecord(value)) return null;
-  switch (value.type) {
-    case "play": {
-      const ids = value.cardIds;
-      if (!Array.isArray(ids) || ids.length === 0 || ids.length > 52)
-        return null;
-      return ids.every(isId) ? { type: "play", cardIds: ids } : null;
-    }
-    case "jump":
-      return isId(value.cardId) ? { type: "jump", cardId: value.cardId } : null;
-    case "pass":
-      return { type: "pass" };
-    default:
-      return null;
-  }
-}
-
-/** A message from a player, checked field by field; null when it isn't one. */
+/**
+ * A message from a player, checked field by field; null when it isn't one. A move is checked
+ * for its shape only: whether it belongs to the table's game, and is allowed, is for the table.
+ */
 export function parseClientMessage(raw: string): ClientMessage | null {
   if (raw.length > 4096) return null;
   let value: unknown;
@@ -171,7 +181,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
         ? { type: "start", fill: value.fill }
         : null;
     case "action": {
-      const action = parseAction(value.action);
+      const action = parseAnyAction(value.action);
       return action ? { type: "action", action } : null;
     }
     case "vote":
@@ -187,7 +197,7 @@ export function parseClientMessage(raw: string): ClientMessage | null {
     case "reopen":
       return { type: "reopen" };
     case "settings": {
-      const settings = parseNewTable(value.settings);
+      const settings = parseSettings(value.settings);
       return settings ? { type: "settings", settings } : null;
     }
     case "leave":
@@ -197,14 +207,33 @@ export function parseClientMessage(raw: string): ClientMessage | null {
   }
 }
 
-/** The settings for a new table, checked; null when they aren't valid. */
-export function parseNewTable(value: unknown): NewTable | null {
+/**
+ * Settings, checked field by field; null when they aren't valid. The number of chairs may be
+ * one of another game: a table that changes games moves it to the nearest that fits.
+ */
+function parseSettings(value: unknown): NewTable | null {
   if (!isRecord(value)) return null;
-  const { seats, level, strength = DEFAULT_STRENGTH } = value;
-  if (seats !== 2 && seats !== 3 && seats !== 4) return null;
+  const {
+    game = "lutgarde",
+    seats,
+    level,
+    strength = DEFAULT_STRENGTH,
+    quick = false,
+  } = value;
+  if (!isGameId(game) || typeof quick !== "boolean") return null;
+  if (typeof seats !== "number") return null;
+  if (!GAMES.some((g) => SEATS[g].includes(seats))) return null;
   if (level !== "standard" && level !== "hard") return null;
   if (!(STRENGTHS as readonly unknown[]).includes(strength)) return null;
-  return { seats, level, strength: strength as Strength };
+  return { game, seats, level, strength: strength as Strength, quick };
+}
+
+/** The settings for a new table, checked; null when they aren't valid for its game. */
+export function parseNewTable(value: unknown): NewTable | null {
+  const settings = parseSettings(value);
+  return settings && SEATS[settings.game].includes(settings.seats)
+    ? settings
+    : null;
 }
 
 /** A new invite code from random numbers (one per letter, 0 to 1). */

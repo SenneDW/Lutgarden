@@ -2,15 +2,22 @@ import { describe, expect, it } from "vitest";
 import {
   applyAction,
   createGame,
+  fullDeck,
   placesFor,
   startNextRound,
   timeOut,
   turnOptions,
   viewFor,
 } from "./game";
-import { power } from "./plays";
+import { cardPower, legalPlays, power } from "./plays";
 import { cards, handOf, idsOf, rigged } from "./test-helpers";
-import type { Action, Card, GameState, Place } from "./types";
+import {
+  type Action,
+  type Card,
+  type GameState,
+  isJoker,
+  type Place,
+} from "./types";
 
 function act(state: GameState, player: number, action: Action): GameState {
   const result = applyAction(state, player, action);
@@ -32,39 +39,62 @@ function names(count: number): string[] {
   return Array.from({ length: count }, (_, i) => `P${i}`);
 }
 
+const hasRank = (c: Card | undefined, rank: number) =>
+  c !== undefined && !isJoker(c) && c.rank === rank;
+
 function rankCount(state: GameState, player: number, rank: number): number {
-  return handOf(state, player).filter((c) => c.rank === rank).length;
+  return handOf(state, player).filter((c) => hasRank(c, rank)).length;
 }
 
-/** Plays a round to the end with simple moves: lead the lowest card, follow when possible. */
-function playRound(state: GameState): GameState {
+/** The president and the vicepresident give the first cards of their hand. */
+function giveAll(state: GameState): GameState {
   let s = state;
+  while (s.phase === "exchange") {
+    const p = s.current;
+    const options = turnOptions(s, p);
+    if (options.kind !== "give") throw new Error("nothing to give");
+    const cardIds = (s.players[p]?.hand ?? []).slice(0, options.count);
+    s = act(s, p, { type: "give", cardIds });
+  }
+  return s;
+}
+
+/** Plays a round to the end with simple moves: the weakest play that is allowed. */
+function playRound(state: GameState): GameState {
+  let s = giveAll(state);
   let steps = 0;
   while (s.phase === "playing") {
     const p = s.current;
     const options = turnOptions(s, p);
-    const hand = s.players[p]?.hand ?? [];
-    let action: Action = { type: "pass" };
-    if (options.kind === "lead") {
-      action = { type: "play", cardIds: [hand[0] as string] };
-    } else if (options.kind === "follow" && options.count === 1) {
-      const id = hand.find(
-        (h) => power((s.cards[h] as Card).rank) >= options.power,
-      );
-      if (id) action = { type: "play", cardIds: [id] };
-    }
-    s = act(s, p, action);
+    const hand = (s.players[p]?.hand ?? []).map((id) => ({
+      id,
+      card: s.cards[id] as Card,
+    }));
+    const [weakest] = legalPlays(
+      hand,
+      options.kind === "follow" ? options : null,
+    );
+    s = act(
+      s,
+      p,
+      weakest ? { type: "play", cardIds: weakest.cardIds } : { type: "pass" },
+    );
     if (++steps > 1000) throw new Error("round never ends");
   }
   return s;
 }
 
 describe("createGame", () => {
-  it.each([3, 4, 5])("deals all 52 cards once to %i players", (count) => {
+  it("plays with the 52 cards and two jokers", () => {
+    expect(fullDeck()).toHaveLength(54);
+    expect(fullDeck().filter(isJoker)).toHaveLength(2);
+  });
+
+  it.each([3, 4, 5])("deals all 54 cards once to %i players", (count) => {
     const state = createGame({ seed: 3, playerNames: names(count) });
     const all = state.players.flatMap((p) => p.hand);
-    expect(all).toHaveLength(52);
-    expect(new Set(all).size).toBe(52);
+    expect(all).toHaveLength(54);
+    expect(new Set(all).size).toBe(54);
     const sizes = state.players.map((p) => p.hand.length);
     expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
   });
@@ -81,18 +111,18 @@ describe("createGame", () => {
   });
 
   it("gives the leftover cards to the players with the fewest 2s", () => {
-    for (const count of [3, 5]) {
+    for (const count of [4, 5]) {
       for (let seed = 1; seed <= 40; seed++) {
         const state = createGame({ seed, playerNames: names(count) });
-        const even = Math.floor(52 / count);
+        const even = Math.floor(54 / count);
         const extra = state.players.flatMap((p, i) =>
           p.hand.length > even ? [i] : [],
         );
-        expect(extra).toHaveLength(52 % count);
+        expect(extra).toHaveLength(54 % count);
         // Count the 2s before the leftovers: those were the last cards dealt to each.
         const twosBefore = state.players.map(
           (p) =>
-            p.hand.slice(0, even).filter((id) => state.cards[id]?.rank === 2)
+            p.hand.slice(0, even).filter((id) => hasRank(state.cards[id], 2))
               .length,
         );
         const most = Math.max(...extra.map((i) => twosBefore[i] ?? 0));
@@ -150,9 +180,9 @@ describe("leading and following", () => {
     });
   });
 
-  it("allows equal power, and wild 2s, but not fewer or more cards", () => {
+  it("needs a higher play of the same size, also with a wild 2", () => {
     const state = rigged({
-      hands: ["Kc", "9c 9d 8h 2s Jh", "Ac", "4c"],
+      hands: ["Kc", "9c 9d 8h 2s 2h Jh *r", "Ac", "4c"],
       trick: [{ player: 0, cards: "9h 9s" }],
       current: 1,
     });
@@ -161,11 +191,58 @@ describe("leading and following", () => {
         type: "play",
         cardIds: idsOf(state, 1, text),
       }).ok;
-    expect(tryPlay("9c 9d")).toBe(true);
     expect(tryPlay("Jh 2s")).toBe(true);
+    expect(tryPlay("*r")).toBe(true);
+    expect(tryPlay("9c 9d")).toBe(false);
     expect(tryPlay("8h 2s")).toBe(false);
+    expect(tryPlay("2h 2s")).toBe(false);
     expect(tryPlay("Jh")).toBe(false);
     expect(tryPlay("9c 9d 2s")).toBe(false);
+  });
+
+  it("clears the trick at once after a joker, and its player leads", () => {
+    let s = rigged({
+      hands: ["Ac Ad 4c", "*b 3d", "7c 3s", "8c 9c"],
+      current: 0,
+    });
+    s = play(s, 0, "Ac Ad");
+    s = play(s, 1, "*b");
+    expect(s.trick).toEqual([]);
+    expect(s.cleared).toHaveLength(3);
+    expect(s.current).toBe(1);
+    expect(s.leader).toBe(1);
+    expect(s.lastMove).toEqual({
+      player: 1,
+      kind: "play",
+      cards: cards("*b"),
+      cleared: true,
+      out: false,
+    });
+    expect(viewFor(s, 0).played[0]).toBe(1);
+  });
+
+  it("gives the lead to the next player when a joker was the last card", () => {
+    let s = rigged({ hands: ["5c Ac", "*r", "7c 3s"] });
+    s = play(s, 0, "5c");
+    s = play(s, 1, "*r");
+    expect(s.finished).toEqual([1]);
+    expect(s.trick).toEqual([]);
+    expect(s.current).toBe(2);
+  });
+
+  it("lets someone with only 2s left play them as aces", () => {
+    let s = rigged({ hands: ["Kc 3h", "2c 2d", "Ad 3s"] });
+    s = play(s, 0, "Kc");
+    s = play(s, 1, "2c");
+    expect(turnOptions(s, 2)).toEqual({
+      kind: "follow",
+      count: 1,
+      power: power(1),
+    });
+    s = pass(s, 2);
+    s = pass(s, 0);
+    s = play(s, 1, "2d");
+    expect(s.finished).toEqual([1]);
   });
 
   it("refuses moves out of turn, cards not held and the same card twice", () => {
@@ -265,9 +342,9 @@ describe("leading and following", () => {
 describe("going out and places", () => {
   it.each([3, 4, 5])("gives places and points for %i players", (count) => {
     const titles: Record<number, Place[]> = {
-      3: ["president", "burger", "foet"],
-      4: ["president", "vicepresident", "vicefoet", "foet"],
-      5: ["president", "vicepresident", "burger", "vicefoet", "foet"],
+      3: ["president", "burger", "stront"],
+      4: ["president", "vicepresident", "vicestront", "stront"],
+      5: ["president", "vicepresident", "burger", "vicestront", "stront"],
     };
     expect(placesFor(count)).toEqual(titles[count]);
     const state = playRound(
@@ -332,87 +409,145 @@ describe("going out and places", () => {
 });
 
 describe("later rounds", () => {
+  /** The second round as dealt, and once everyone gave their cards. */
   function secondRound(count: number, seed: number) {
     const first = playRound(createGame({ seed, playerNames: names(count) }));
     const order = first.lastRound?.order ?? [];
-    return { first, order, next: startNextRound(first) };
+    const dealt = startNextRound(first);
+    return { order, dealt, next: giveAll(dealt) };
   }
 
-  it("lets the foet deal and start", () => {
+  it("lets the stront deal, and start after the exchange", () => {
     for (const count of [3, 4, 5]) {
-      const { order, next } = secondRound(count, 21);
-      const foet = order.at(-1);
-      expect(next.round).toBe(2);
-      expect(next.dealer).toBe(foet);
-      expect(next.current).toBe(foet);
-      expect(next.leader).toBe(foet);
-      expect(next.places?.[foet as number]).toBe("foet");
-      expect(next.places?.[order[0] as number]).toBe("president");
-      expect(next.players.flatMap((p) => p.hand)).toHaveLength(52);
+      const { order, dealt, next } = secondRound(count, 21);
+      const stront = order.at(-1);
+      expect(dealt.round).toBe(2);
+      expect(dealt.dealer).toBe(stront);
+      expect(dealt.phase).toBe("exchange");
+      expect(dealt.current).toBe(order[0]);
+      expect(dealt.places?.[stront as number]).toBe("stront");
+      expect(dealt.places?.[order[0] as number]).toBe("president");
+      expect(next.phase).toBe("playing");
+      expect(next.current).toBe(stront);
+      expect(next.leader).toBe(stront);
+      expect(next.players.flatMap((p) => p.hand)).toHaveLength(54);
+      expect(new Set(Object.values(next.cards)).size).toBe(54);
     }
   });
 
-  it("swaps the foet's 2 best cards for the president's 2 worst", () => {
+  it("swaps the stront's 2 best cards for 2 the president chooses", () => {
     for (let seed = 1; seed <= 15; seed++) {
-      const { order, next } = secondRound(3, seed);
+      const { order, dealt } = secondRound(3, seed);
       const president = order[0] as number;
-      const foet = order.at(-1) as number;
-      expect(next.exchange).toHaveLength(2);
+      const stront = order.at(-1) as number;
+      expect(turnOptions(dealt, president)).toEqual({
+        kind: "give",
+        count: 2,
+        to: stront,
+      });
+      const cardIds = (dealt.players[president]?.hand ?? []).slice(3, 5);
+      const chosen = cardIds.map((id) => dealt.cards[id] as Card);
+      const best = handOf(dealt, stront)
+        .map(cardPower)
+        .sort((a, b) => b - a);
+
+      const next = act(dealt, president, { type: "give", cardIds });
       const [up, down] = next.exchange;
-      expect(up).toMatchObject({ from: foet, to: president });
-      expect(down).toMatchObject({ from: president, to: foet });
-      const strength = (id: string) => power((next.cards[id] as Card).rank);
-      // The cards moved to the receivers.
-      for (const id of up?.cardIds ?? []) {
-        expect(next.players[president]?.hand).toContain(id);
+      expect(next.exchange).toHaveLength(2);
+      expect(up).toMatchObject({ from: stront, to: president });
+      expect(down).toMatchObject({ from: president, to: stront });
+      expect(down?.cards.map((c) => c.card)).toEqual(chosen);
+      expect(up?.cards.map((c) => cardPower(c.card))).toEqual(best.slice(0, 2));
+      for (const c of chosen) expect(handOf(next, stront)).toContain(c);
+      for (const { card } of up?.cards ?? []) {
+        expect(handOf(next, president)).toContain(card);
       }
-      for (const id of down?.cardIds ?? []) {
-        expect(next.players[foet]?.hand).toContain(id);
-      }
-      // The foet kept nothing better than what was given; the president nothing worse.
-      const foetKept = (next.players[foet]?.hand ?? []).filter(
-        (id) => !down?.cardIds.includes(id),
+      // Everyone holds as many cards as before.
+      expect(next.players.map((p) => p.hand.length)).toEqual(
+        dealt.players.map((p) => p.hand.length),
       );
-      const givenUp = Math.min(...(up?.cardIds ?? []).map(strength));
-      expect(foetKept.every((id) => strength(id) <= givenUp)).toBe(true);
-      const presidentKept = (next.players[president]?.hand ?? []).filter(
-        (id) => !up?.cardIds.includes(id),
-      );
-      const givenDown = Math.max(...(down?.cardIds ?? []).map(strength));
-      expect(presidentKept.every((id) => strength(id) >= givenDown)).toBe(true);
     }
   });
 
-  it("also swaps one card between vicefoet and vicepresident with 4 or 5 players", () => {
+  it("lets the vicepresident choose too with 4 or 5 players, before anything moves", () => {
     for (const count of [4, 5]) {
-      const { order, next } = secondRound(count, 8);
-      const vp = order[1] as number;
+      const { order, dealt } = secondRound(count, 8);
+      const [president, vp] = order as [number, number];
       const vf = order.at(-2) as number;
+      const two = (dealt.players[president]?.hand ?? []).slice(0, 2);
+      const half = act(dealt, president, { type: "give", cardIds: two });
+      expect(half.phase).toBe("exchange");
+      expect(half.cards).toEqual(dealt.cards);
+      expect(half.current).toBe(vp);
+      expect(turnOptions(half, vp)).toEqual({ kind: "give", count: 1, to: vf });
+
+      const one = (half.players[vp]?.hand ?? []).slice(0, 1);
+      const next = act(half, vp, { type: "give", cardIds: one });
+      expect(next.phase).toBe("playing");
       expect(next.exchange).toHaveLength(4);
       expect(next.exchange[2]).toMatchObject({ from: vf, to: vp });
       expect(next.exchange[3]).toMatchObject({ from: vp, to: vf });
-      expect(next.exchange[2]?.cardIds).toHaveLength(1);
-      expect(next.exchange[3]?.cardIds).toHaveLength(1);
+      expect(next.exchange[2]?.cards).toHaveLength(1);
+      expect(next.exchange[3]?.cards).toHaveLength(1);
     }
   });
 
-  it("counts 2s as the best cards in the exchange", () => {
-    for (let seed = 1; seed <= 30; seed++) {
-      const { order, next } = secondRound(3, seed);
-      const foet = order.at(-1) as number;
-      const up = next.exchange[0]?.cardIds ?? [];
-      const foetHand = (next.players[foet]?.hand ?? []).concat(up);
-      const twos = foetHand.filter((id) => next.cards[id]?.rank === 2);
-      const given = up.filter((id) => next.cards[id]?.rank === 2);
-      // Twos among the foet's original hand: those not received from the president.
-      const received = next.exchange[1]?.cardIds ?? [];
-      const own = twos.filter((id) => !received.includes(id));
-      expect(given.length).toBe(Math.min(2, own.length));
-    }
+  it("refuses anything but the right number of own cards", () => {
+    const { order, dealt } = secondRound(4, 8);
+    const [president, vp] = order as [number, number];
+    const own = dealt.players[president]?.hand ?? [];
+    const others = dealt.players[vp]?.hand ?? [];
+    const tried = (action: Action, player = president) => {
+      const result = applyAction(dealt, player, action);
+      return result.ok ? null : result.error;
+    };
+    const giving = (...cardIds: (string | undefined)[]): Action => ({
+      type: "give",
+      cardIds: cardIds as string[],
+    });
+    expect(tried(giving(own[0]))).toBe("illegal-move");
+    expect(tried(giving(own[0], own[0]))).toBe("illegal-move");
+    expect(tried(giving(own[0], own[1], own[2]))).toBe("illegal-move");
+    expect(tried(giving(own[0], others[0]))).toBe("illegal-move");
+    expect(tried({ type: "pass" })).toBe("illegal-move");
+    expect(tried({ type: "play", cardIds: [own[0] as string] })).toBe(
+      "illegal-move",
+    );
+    expect(tried(giving(others[0]), vp)).toBe("not-your-turn");
+    // And nobody gives cards away in the middle of a round.
+    const lead = rigged({ hands: ["5c 5d", "6c", "7c"] });
+    expect(
+      applyAction(lead, 0, { type: "give", cardIds: idsOf(lead, 0, "5c 5d") })
+        .ok,
+    ).toBe(false);
   });
 });
 
 describe("timeOut", () => {
+  it("gives the worst cards for who has to choose", () => {
+    const s: GameState = {
+      ...rigged({
+        hands: ["*r 4c 2d 3h Ks", "9c 9d", "Ac 5d 2h 5s"],
+        places: ["president", "burger", "stront"],
+        round: 2,
+      }),
+      phase: "exchange",
+      leader: 2,
+    };
+    const result = timeOut(s, 0);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.state.phase).toBe("playing");
+    expect(result.state.current).toBe(2);
+    expect(handOf(result.state, 0)).toEqual(cards("*r 2h 2d Ac Ks"));
+    expect(handOf(result.state, 2)).toEqual(cards("3h 5d 4c 5s"));
+  });
+
+  it("leads a joker rather than a 2, which can't go alone", () => {
+    const s = rigged({ hands: ["2c *b", "Kc 3d", "7c 3s"] });
+    const result = timeOut(s, 0);
+    expect(result.ok && result.state.lastMove?.cards).toEqual(cards("*b"));
+  });
+
   it("passes when following", () => {
     const s = rigged({
       hands: ["5c", "Kc 3d", "7c 3s"],
@@ -470,7 +605,7 @@ describe("viewFor", () => {
 
   it("shows exchanged cards only to the giver and the receiver", () => {
     const first = playRound(createGame({ seed: 4, playerNames: names(4) }));
-    const next = startNextRound(first);
+    const next = giveAll(startNextRound(first));
     const [up] = next.exchange;
     if (!up) throw new Error("no exchange");
     for (let me = 0; me < 4; me++) {
@@ -480,16 +615,49 @@ describe("viewFor", () => {
     }
   });
 
+  it("doesn't let the others recognise exchanged cards by their id", () => {
+    const first = playRound(createGame({ seed: 4, playerNames: names(4) }));
+    const dealt = startNextRound(first);
+    const next = giveAll(dealt);
+    const real = new Set(
+      next.exchange.flatMap((e) => e.cards.map((c) => c.id)),
+    );
+    for (let me = 0; me < 4; me++) {
+      for (const swap of viewFor(next, me).exchange) {
+        for (const card of swap.cards) {
+          expect(real.has(card.id)).toBe(me === swap.from);
+        }
+      }
+    }
+    // Every hand still has the ids it was dealt.
+    expect(next.players.map((p) => p.hand)).toEqual(
+      dealt.players.map((p) => p.hand),
+    );
+  });
+
+  it("keeps what is given a secret until everyone has chosen", () => {
+    const first = playRound(createGame({ seed: 4, playerNames: names(4) }));
+    const dealt = startNextRound(first);
+    const president = dealt.current;
+    const cardIds = (dealt.players[president]?.hand ?? []).slice(0, 2);
+    const half = act(dealt, president, { type: "give", cardIds });
+    for (let me = 0; me < 4; me++) {
+      const { exchange } = viewFor(half, me);
+      if (me !== president) expect(exchange).toEqual([]);
+      else expect(exchange[0]?.cards.map((c) => c.id)).toEqual(cardIds);
+    }
+  });
+
   it("shows places, passes and finishing order", () => {
     let s = rigged({
       hands: ["5c", "Kc 3d", "7c 3s"],
-      places: ["foet", "president", "burger"],
+      places: ["stront", "president", "burger"],
     });
     s = play(s, 0, "5c");
     s = pass(s, 1);
     const view = viewFor(s, 2);
     expect(view.players.map((p) => p.place)).toEqual([
-      "foet",
+      "stront",
       "president",
       "burger",
     ]);

@@ -25,9 +25,7 @@ export function PrivacyDialog({
           <li>
             de naam die je kiest. Die zien alleen de spelers aan je tafel;
           </li>
-          <li>
-            het spel aan je tafel: de kaarten, de beurten en de strafpunten;
-          </li>
+          <li>het spel aan je tafel: de kaarten, de beurten en de punten;</li>
           <li>
             een willekeurige sleutel, die ook in je browser staat, zodat je na
             het herladen je plaats terugkrijgt.
@@ -45,7 +43,7 @@ export function PrivacyDialog({
         </p>
         <p>
           Speel je alleen tegen de oma's, dan blijft alles in je browser: je
-          spel, je instellingen en welke oma's je al versloeg.
+          spellen, je instellingen en welke oma's je al versloeg in elk spel.
         </p>
         <p>
           We tellen bezoeken anoniem met Vercel Web Analytics: hoeveel mensen

@@ -3,12 +3,14 @@ import type {
   CardView,
   GameView,
   Rank,
+  Suit,
   TurnOptions,
 } from "@lutgarden/presidenten";
 import { describe, expect, it } from "vitest";
-import { beforeExchange, fittingCards, refusalOf } from "./hand";
+import { fittingCards, givenCards, refusalOf } from "./hand";
 
-const c = (rank: Rank, suit: Card["suit"] = "hearts"): Card => ({ rank, suit });
+const c = (rank: Rank, suit: Suit = "hearts"): Card => ({ rank, suit });
+const joker: Card = { joker: "red" };
 
 /** My hand as card views with ids h0, h1, … in the order given. */
 function hand(cards: Card[]): CardView[] {
@@ -51,8 +53,24 @@ function view(
 
 describe("fittingCards", () => {
   it("lets every card start a lead", () => {
-    const v = view([c(3), c(7), c(2)], { kind: "lead" });
-    expect(fittingCards(v, [])).toEqual(new Set(["h0", "h1", "h2"]));
+    const v = view([c(3), c(7), c(2), joker], { kind: "lead" });
+    expect(fittingCards(v, [])).toEqual(new Set(["h0", "h1", "h2", "h3"]));
+  });
+
+  it("offers a joker on anything, but never beside another card", () => {
+    const v = view([c(5), c(2), joker], {
+      kind: "follow",
+      count: 2,
+      power: 11,
+    });
+    expect(fittingCards(v, [])).toEqual(new Set(["h2"]));
+    expect(fittingCards(v, ["h2"]).size).toBe(0);
+    expect(fittingCards(v, ["h1"]).size).toBe(0);
+  });
+
+  it("offers every card to give away", () => {
+    const v = view([c(5), c(2), joker], { kind: "give", count: 2, to: 1 });
+    expect(fittingCards(v, ["h1"])).toEqual(new Set(["h0", "h2"]));
   });
 
   it("only offers cards of the same rank, or 2s, once one is chosen", () => {
@@ -84,27 +102,64 @@ describe("refusalOf", () => {
   it("refuses the wrong number of cards", () => {
     expect(refusalOf(follow, [c(9)])).toBe("wrong-count");
   });
-  it("refuses a play that is too low, and allows an equal one", () => {
+  it("refuses a play that isn't higher, and allows a joker", () => {
     expect(refusalOf(follow, [c(7), c(7, "clubs")])).toBe("too-low");
-    expect(refusalOf(follow, [c(8), c(2)])).toBeNull();
+    expect(refusalOf(follow, [c(8), c(2)])).toBe("too-low");
+    expect(refusalOf(follow, [c(9), c(2)])).toBeNull();
+    expect(refusalOf(follow, [joker])).toBeNull();
+  });
+  it("refuses a joker with other cards, and 2s alone while you have others", () => {
+    expect(refusalOf(follow, [joker, c(2)])).toBe("joker-alone");
+    const lead = view([c(2), c(5)], { kind: "lead" });
+    expect(refusalOf(lead, [c(2)])).toBe("twos-alone");
+    expect(refusalOf(view([c(2)], { kind: "lead" }), [c(2)])).toBeNull();
+  });
+  it("wants exactly the cards that are to be given", () => {
+    const give = view([], { kind: "give", count: 2, to: 1 });
+    expect(refusalOf(give, [c(9)])).toBe("wrong-count");
+    expect(refusalOf(give, [c(9), joker])).toBeNull();
   });
 });
 
-describe("beforeExchange", () => {
-  it("puts exchanged cards back in the hand they came from", () => {
-    const given = { id: "g1", face: c(2) };
-    const got = { id: "g2", face: c(3) };
-    const v = view([c(9)], { kind: "lead" }, {});
-    v.players[0]?.hand.push(got);
-    v.players[2]?.hand.push({ id: "g1", face: null });
+describe("givenCards", () => {
+  const down = (id: string) => ({ id, face: null });
+  const ids = (cards: CardView[] = []) => cards.map((h) => h.id);
+
+  it("lays what you gave in the middle while others still choose", () => {
+    const given = { id: "h1", face: c(4) };
+    const v = view(
+      [c(9), c(4)],
+      { kind: "wait" },
+      {
+        phase: "exchange",
+        exchange: [{ from: 0, to: 2, cards: [given] }],
+      },
+    );
+    const { hands, middle } = givenCards(v, false);
+    expect(ids(hands[0])).toEqual(["h0"]);
+    expect(middle).toEqual([given]);
+  });
+
+  it("lays everyone's cards in the middle before they change hands", () => {
+    // Your h1 is a king now; you gave a 4 from that place.
+    const v = view([c(9), c(13)], { kind: "wait" });
+    v.players[1]?.hand.push(down("a1"), down("a2"), down("a3"));
     v.exchange = [
-      { from: 0, to: 2, cards: [given] },
-      { from: 2, to: 0, cards: [got] },
+      { from: 1, to: 0, cards: [{ id: "x1-0", face: c(13) }] },
+      { from: 0, to: 1, cards: [{ id: "h1", face: c(4) }] },
     ];
-    const before = beforeExchange(v);
-    expect(before.players[0]?.hand.map((h) => h.id)).toEqual(["h0", "g1"]);
-    // Your own card shows its face; the one you got lies face down with its giver.
-    expect(before.players[0]?.hand[1]?.face).toEqual(c(2));
-    expect(before.players[2]?.hand).toEqual([{ id: "g2", face: null }]);
+    const { hands, middle } = givenCards(v, true);
+    expect(ids(hands[0])).toEqual(["h0"]);
+    // Which of the other's cards it was you don't know: any will do.
+    expect(ids(hands[1])).toEqual(["a1", "a2"]);
+    expect(middle).toEqual([down("a3"), { id: "h1", face: c(4) }]);
+  });
+
+  it("leaves the hands alone once the cards changed hands", () => {
+    const v = view([c(9), c(13)], { kind: "lead" });
+    v.exchange = [{ from: 0, to: 1, cards: [{ id: "h1", face: c(4) }] }];
+    const { hands, middle } = givenCards(v, false);
+    expect(ids(hands[0])).toEqual(["h0", "h1"]);
+    expect(middle).toEqual([]);
   });
 });

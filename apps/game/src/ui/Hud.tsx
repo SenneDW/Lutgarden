@@ -21,16 +21,14 @@ import { useTables } from "../game/tables";
 import { useSeatSpots } from "../scene/seatSpots";
 import { CardChip, CardChips } from "./CardChip";
 import {
+  BeerMat,
   capital,
   cardsWord,
   Dots,
   joinNames,
-  MatPrint,
   noteFade,
   PhoneMenu,
-  SCORE_TEXT,
-  ScoreLine,
-  Tally,
+  scoreCardPlace,
   Total,
 } from "./HudBits";
 import { BookIcon, HomeIcon } from "./icons";
@@ -44,14 +42,14 @@ import {
   primaryButton,
 } from "./styles";
 import {
-  clock,
+  chairNote,
   LeaveTableButton,
   PauseButton,
   PauseCard,
   TableVote,
   TurnClock,
-  useServerNow,
 } from "./TableBits";
+import { TableRoundButtons } from "./TableRound";
 
 /** The current game's players by number, and which one is you; set on every render of the HUD. */
 let names: readonly string[] = [];
@@ -377,146 +375,6 @@ function verdictOf(
   return lines;
 }
 
-/**
- * At a table, after the last round: ask for another match (everyone at the table has to say
- * yes), or leave. Whoever opened the table can also take it back to the waiting room, to
- * change it or let others sit down.
- */
-function MatchOverButtons() {
-  const table = useTables((s) => s.table);
-  const send = useTables((s) => s.send);
-  const leave = useTables((s) => s.leave);
-  if (!table || table.me === null) return null;
-  const isHost = table.host === table.me;
-  const vote = table.vote?.kind === "rematch" ? table.vote : null;
-
-  const leaveButton = (
-    <button type="button" onClick={leave} className={paperOutlineButton}>
-      Verlaat de tafel
-    </button>
-  );
-  const reopenButton = isHost && (
-    <button
-      type="button"
-      onClick={() => send({ type: "reopen" })}
-      className={`${paperOutlineButton} col-span-2`}
-    >
-      Terug naar de tafel
-    </button>
-  );
-
-  if (!vote) {
-    return (
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={() => send({ type: "vote", kind: "rematch", yes: true })}
-          className={paperButton}
-        >
-          Nog een spel
-        </button>
-        {leaveButton}
-        {reopenButton}
-      </div>
-    );
-  }
-
-  const asker = vote.yes[0] ?? 0;
-  const toAnswer =
-    vote.voters.includes(table.me) && !vote.yes.includes(table.me);
-  const waitingFor = vote.voters
-    .filter((v) => !vote.yes.includes(v))
-    .map(nameOf);
-  return (
-    <div className="mt-4 rounded-sm border-2 border-dashed border-ink/30 p-3">
-      <p className="font-bold text-pretty">
-        {asker === table.me
-          ? "Je vroeg nog een spel."
-          : `${capital(nameOf(asker))} wil nog een spel spelen. Speel je mee?`}
-      </p>
-      {toAnswer ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => send({ type: "vote", kind: "rematch", yes: true })}
-            className={paperButton}
-          >
-            Speel mee
-          </button>
-          <button
-            type="button"
-            onClick={() => send({ type: "vote", kind: "rematch", yes: false })}
-            className={paperOutlineButton}
-          >
-            Nee, bedankt
-          </button>
-        </div>
-      ) : (
-        <p className="mt-1 text-[15px] text-pretty">
-          {waitingFor.length > 0
-            ? `Wachten op ${joinNames(waitingFor)}.`
-            : "Even geduld."}
-        </p>
-      )}
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        {asker === table.me && (
-          <button
-            type="button"
-            onClick={() => send({ type: "vote", kind: "rematch", yes: false })}
-            className={paperOutlineButton}
-          >
-            Toch niet
-          </button>
-        )}
-        {leaveButton}
-      </div>
-    </div>
-  );
-}
-
-/**
- * At a table, after a round: you say you're ready, and the next round starts when everyone is
- * (or when the time is up). After the last round, see MatchOverButtons.
- */
-function TableRoundButtons({ matchOver }: { matchOver: boolean }) {
-  const table = useTables((s) => s.table);
-  const send = useTables((s) => s.send);
-  const nextRoundAt = table?.nextRoundAt ?? null;
-  const now = useServerNow(nextRoundAt !== null && !matchOver);
-  if (!table) return null;
-  if (matchOver) return <MatchOverButtons />;
-  const ready = table.me !== null && table.ready.includes(table.me);
-  const waiting = table.chairs.flatMap((c, i) =>
-    c.kind === "person" && c.connected && !table.ready.includes(i)
-      ? [nameOf(i)]
-      : [],
-  );
-  const left = nextRoundAt === null ? null : clock(nextRoundAt - now);
-  return (
-    <div className="mt-4">
-      {ready ? (
-        <p className="font-bold text-pretty">
-          Je bent klaar.{" "}
-          {waiting.length > 0 && `Wachten op ${joinNames(waiting)}.`}
-        </p>
-      ) : (
-        <button
-          type="button"
-          onClick={() => send({ type: "ready" })}
-          className={`${paperButton} w-full`}
-        >
-          Klaar voor de volgende ronde
-        </button>
-      )}
-      {left && (
-        <p className="mt-2 text-sm text-ink/75 tabular-nums">
-          De volgende ronde begint over {left}, of zodra iedereen klaar is.
-        </p>
-      )}
-    </div>
-  );
-}
-
 /** The score after a round, on a paper card, with the button for the next one. */
 function RoundSummary() {
   const view = useGame((s) => s.view);
@@ -550,7 +408,7 @@ function RoundSummary() {
   return (
     <section
       aria-live="polite"
-      className="pointer-events-auto w-full max-w-sm animate-pop-in rounded-md border border-card-edge bg-card p-4 text-ink shadow-[0_8px_22px_rgb(0_0_0/0.5)] [animation-delay:450ms] sm:p-5"
+      className={`${scoreCardPlace} pointer-events-auto animate-pop-in rounded-md border border-card-edge bg-card p-4 text-ink shadow-[0_8px_22px_rgb(0_0_0/0.5)] [animation-delay:450ms] sm:p-5`}
     >
       <h2 className="font-chalk text-2xl text-maroon">
         {matchOver ? "Het spel is voorbij" : `Ronde ${view.round} is voorbij`}
@@ -623,34 +481,6 @@ function RoundSummary() {
   );
 }
 
-/** The penalty points pencilled on a printed beer mat, with a tally of the rounds. */
-function BeerMat({ className = "" }: { className?: string }) {
-  const view = useGame((s) => s.view);
-  const scores = view.players.map((p) => `${p.name} ${p.score}`).join(", ");
-  const label = `Strafpunten: ${scores}. Het spel stopt bij ${view.scoreLimit}.`;
-  return (
-    <div
-      role="img"
-      aria-label={label}
-      className={`relative size-24 shrink-0 animate-mat-in motion-reduce:-rotate-8 rounded-full bg-beermat bg-[radial-gradient(circle_at_38%_30%,rgb(255_255_255/0.45),transparent_62%)] text-pencil shadow-[0_3px_8px_rgb(0_0_0/0.5),inset_0_0_0_1.5px_rgb(110_80_40/0.28),inset_0_-3px_6px_rgb(110_80_40/0.12)] [animation-delay:200ms] sm:size-44 ${className}`}
-    >
-      <MatPrint limit={view.scoreLimit} />
-      <div className="absolute inset-x-[19%] top-[28%] bottom-[21%] flex flex-col items-center justify-center">
-        <p
-          className={`grid grid-cols-[auto_auto] items-baseline gap-x-1.5 font-pencil leading-[0.95] tabular-nums sm:gap-x-2.5 ${SCORE_TEXT[view.players.length] ?? SCORE_TEXT[4]}`}
-        >
-          {view.players.map((p) => (
-            <ScoreLine key={p.name} name={p.name} score={p.score} />
-          ))}
-        </p>
-        <div className="hidden sm:block">
-          <Tally count={view.round} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /**
  * A name tag on the table at every other player's seat, with how many cards they hold. At a
  * table it also says when someone is away, or when a grandmother plays for them.
@@ -667,15 +497,7 @@ function SeatTags() {
         const spot = spots[i];
         if (i === view.me || !spot) return null;
         const turn = inPlay && !dealing && view.current === i;
-        const chair = chairs?.[i];
-        let note: string | null = null;
-        if (chair?.kind === "person" && !chair.connected) note = "even weg";
-        if (
-          chair?.kind === "grandmother" &&
-          !(GRANDMOTHERS as readonly string[]).includes(chair.name)
-        ) {
-          note = "een oma speelt";
-        }
+        const note = chairNote(chairs?.[i]);
         return (
           <li
             key={p.name}
@@ -717,6 +539,13 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
   const roundDone = view.phase === "round-over" || view.phase === "match-over";
   names = view.players.map((p) => p.name);
   me = view.me;
+  const mat = {
+    players: view.players,
+    round: view.round,
+    limit: view.scoreLimit,
+    title: "STRAFPUNTEN",
+    label: "Strafpunten",
+  };
 
   return (
     <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 sm:p-6">
@@ -738,7 +567,7 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
           <div className="flex min-w-0 flex-col items-end gap-4">
             {/* On a phone the beer mat sits next to the menu button, so the table can move up. */}
             <div className="flex items-start gap-2 sm:hidden">
-              <BeerMat className="flex" />
+              <BeerMat {...mat} />
               <div className="animate-drop-in [animation-delay:80ms]">
                 <PhoneMenu
                   together={together}
@@ -775,7 +604,7 @@ export function Hud({ onOpenRules }: { onOpenRules: () => void }) {
               </button>
               <SettingsMenu />
             </nav>
-            <BeerMat className="hidden sm:mr-4 sm:flex" />
+            <BeerMat {...mat} className="hidden sm:mr-4 sm:flex" />
           </div>
         </div>
         <div className="flex items-start justify-between gap-3">

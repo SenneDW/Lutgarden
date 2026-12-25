@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   ACE_POWER,
+  cardPower,
   type HandCard,
   isValidPlay,
+  JOKER_POWER,
   legalPlays,
   playOf,
   power,
 } from "./plays";
-import { cards } from "./test-helpers";
+import { card, cards } from "./test-helpers";
+import type { Play } from "./types";
+
+/** Whether these cards may go down out of a hand that has a 4 left besides. */
+const valid = (text: string, toBeat: Play | null) =>
+  isValidPlay(cards(text), toBeat, cards(`${text} 4h`));
 
 function hand(text: string): HandCard[] {
   return cards(text).map((card, i) => ({ id: `h${i}`, card }));
@@ -24,6 +31,11 @@ describe("power", () => {
 
   it("puts a 2 on its own above the ace", () => {
     expect(power(2)).toBeGreaterThan(power(1));
+  });
+
+  it("puts a joker above everything", () => {
+    expect(cardPower(card("*r"))).toBeGreaterThan(cardPower(card("2c")));
+    expect(cardPower(card("*b"))).toBe(cardPower(card("*r")));
   });
 });
 
@@ -46,26 +58,46 @@ describe("playOf and isValidPlay", () => {
   });
 
   it("allows any valid play when leading", () => {
-    expect(isValidPlay(cards("3c 3d 3h 3s"), null)).toBe(true);
-    expect(isValidPlay(cards("3c 4d"), null)).toBe(false);
+    expect(valid("3c 3d 3h 3s", null)).toBe(true);
+    expect(valid("3c 4d", null)).toBe(false);
   });
 
-  it("needs the same number of cards with equal or higher power when following", () => {
+  it("needs the same number of cards with a higher power when following", () => {
     const pairOfNines = { count: 2, power: power(9) };
-    expect(isValidPlay(cards("9c 9d"), pairOfNines)).toBe(true);
-    expect(isValidPlay(cards("Jc Jd"), pairOfNines)).toBe(true);
-    expect(isValidPlay(cards("8c 8d"), pairOfNines)).toBe(false);
-    expect(isValidPlay(cards("Jc"), pairOfNines)).toBe(false);
-    expect(isValidPlay(cards("Jc Jd Jh"), pairOfNines)).toBe(false);
-    expect(isValidPlay(cards("Qc 2d"), pairOfNines)).toBe(true);
-    expect(isValidPlay(cards("2c 2d"), pairOfNines)).toBe(true);
+    expect(valid("Jc Jd", pairOfNines)).toBe(true);
+    expect(valid("Qc 2d", pairOfNines)).toBe(true);
+    expect(valid("9c 9d", pairOfNines)).toBe(false);
+    expect(valid("9c 2d", pairOfNines)).toBe(false);
+    expect(valid("8c 8d", pairOfNines)).toBe(false);
+    expect(valid("Jc", pairOfNines)).toBe(false);
+    expect(valid("Jc Jd Jh", pairOfNines)).toBe(false);
   });
 
-  it("lets 2s match a pair of aces, but nothing beats them", () => {
-    const aces = { count: 2, power: ACE_POWER };
-    expect(isValidPlay(cards("2c 2d"), aces)).toBe(true);
-    expect(isValidPlay(cards("Ac 2d"), aces)).toBe(true);
-    expect(isValidPlay(cards("Kc 2d"), aces)).toBe(false);
+  it("refuses 2s on their own, unless there is nothing else left", () => {
+    const pairOfNines = { count: 2, power: power(9) };
+    expect(valid("2c", null)).toBe(false);
+    expect(valid("2c 2d", pairOfNines)).toBe(false);
+    const twos = cards("2c 2d 2h");
+    expect(isValidPlay(cards("2c"), null, twos)).toBe(true);
+    expect(isValidPlay(cards("2c 2d"), pairOfNines, twos)).toBe(true);
+    expect(
+      isValidPlay(cards("2c 2d"), { count: 2, power: ACE_POWER }, twos),
+    ).toBe(false);
+  });
+
+  it("lets one joker beat everything, also several aces", () => {
+    expect(playOf(cards("*r"))).toEqual({ count: 1, power: JOKER_POWER });
+    expect(valid("*r", null)).toBe(true);
+    for (const count of [1, 2, 3]) {
+      expect(valid("*b", { count, power: ACE_POWER })).toBe(true);
+    }
+    expect(valid("Ac 2d", { count: 2, power: ACE_POWER })).toBe(false);
+  });
+
+  it("doesn't let a joker join other cards", () => {
+    expect(playOf(cards("*r *b"))).toBeNull();
+    expect(playOf(cards("*r 2c"))).toBeNull();
+    expect(playOf(cards("Kc *r"))).toBeNull();
   });
 });
 
@@ -80,8 +112,17 @@ describe("legalPlays", () => {
       [5, 3, 1],
       [13, 1, 0],
       [13, 2, 1],
-      [null, 1, 1],
     ]);
+  });
+
+  it("lists a joker once, and 2s only when they are all that is left", () => {
+    const shapes = (text: string) =>
+      legalPlays(hand(text), { count: 2, power: 4 }).map((p) => [
+        p.count,
+        p.power,
+      ]);
+    expect(shapes("*r *b 2c 2d")).toEqual([[1, JOKER_POWER]]);
+    expect(shapes("2c 2d 2h")).toEqual([[2, ACE_POWER]]);
   });
 
   it("only lists plays that fit when following", () => {
@@ -101,6 +142,7 @@ describe("legalPlays", () => {
         isValidPlay(
           chosen.map((h) => h.card),
           { count: 2, power: power(6) },
+          cards("5c 5d 2h Ks 9h"),
         ),
       ).toBe(true);
     }

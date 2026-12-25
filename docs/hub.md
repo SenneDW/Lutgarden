@@ -1,165 +1,194 @@
-# Card-game hub and Presidenten: plan
+# The café: several card games
 
-Turning Lutgarden from one game (Lutgarde) into a café with several card games, starting with
-Presidenten. Phases 1, 3, 4 and 5 are built on `feat/presidenten` (Presidenten plays against
-the grandmothers); phases 2, 6 and 7 are still to do.
+Lutgarden is a café with three card games: **Lutgarde**, **Presidenten** and **Koehandel**. You
+play each of them against the grandmothers, or together with friends at a table. This is how the
+games fit in, which rules we build, and what to do to add a fourth.
 
 ## What players see
 
-- **The menu becomes the bar.** The home screen first asks which game: *Lutgarde* or
-  *Presidenten*, each with one line on what it is and its own rules. The grandmothers stay the
-  same four people in every game, each at her own level.
-- **Every game has its own address.** `/lutgarde` and `/presidenten`; `/` opens the choice.
-  Existing `/t/KLAVR` links keep working: a table knows its own game.
-- **Playing together works for every game.** Opening a table starts with the game. Codes,
-  the hourglass, votes and grandmothers filling in stay exactly as they are.
-- **Saves stay apart.** Each game keeps its own saved game and its own "beaten" grandmothers.
-  An existing Lutgarde save carries over.
+- **The home screen is the bar.** At `/` every game is on the chalkboard, with one line on what
+  you do in it. The grandmothers are the same four people in every game, each at her own level.
+- **Every game has its own address:** `/lutgarde`, `/presidenten` and `/koehandel`, with its own
+  menu and rules.
+- **Playing together works for every game.** Whoever opens a table chooses the game, and can
+  change it in the waiting room. Invite codes, the hourglass, votes and grandmothers filling in
+  work the same everywhere (see [multiplayer.md](multiplayer.md)). A link such as `/t/KLAVR` says
+  nothing about the game: the table knows.
+- **Saves stay apart.** Each game keeps its own saved game and its own list of grandmothers you
+  have beaten.
+
+| | Chairs at a table | Against the grandmothers | Length |
+|---|---|---|---|
+| Lutgarde | 2 to 4 | one to three | rounds, until someone has 100 penalty points |
+| Presidenten | 3 to 5 | two or three | rounds, until someone has 10 points |
+| Koehandel | 3 to 5 | two to four | one long match, with a shorter version |
+
+## Koehandel: the rules we build
+
+After the card game by Rüdiger Koltze (Ravensburger). The rules are in `packages/koehandel`; the
+pictures and texts are our own.
+
+- **Cards.** Forty animals: ten kinds, four of each. A complete quartet is worth 10 (rooster), 40
+  (goose), 90 (cat), 160 (dog), 250 (sheep), 350 (goat), 500 (donkey), 650 (pig), 800 (cow) or
+  1000 (horse). And 55 money cards: 0, 10, 50, 100, 200 and 500.
+- **Start.** Everyone gets two 0s, four 10s and a 50. Money is hidden, animals lie open.
+- **A turn** is one of two things: auction the top animal, or offer someone a trade
+  (*koehandel*) for an animal you both have.
+- **Auction.** The others bid; the auctioneer doesn't. The highest bidder gets the animal and pays
+  the auctioneer, unless the auctioneer uses the right to buy: then they pay that amount to the
+  highest bidder and keep the animal. When nobody bids, the auctioneer has it for free.
+- **No change.** Who can't pay exactly pays more. Who bid more than they have shows all their
+  money, and the auction is done over.
+- **Donkeys.** Each donkey that turns up gives everyone money from the bank before it is
+  auctioned: 50, 100, 200 and then 500.
+- **Trade.** The challenger lays money cards face down. The other takes them unseen and hands over
+  the animal, or lays a hidden offer of their own: then the money changes hands, and whoever
+  offered most gets the animal. When both have two of that animal it goes for two at once,
+  otherwise for one. After equal offers the challenger offers again; equal a second time, and the
+  challenger gets the animal for nothing.
+- **When the pile is empty** you have to trade. Who only has complete quartets is skipped.
+- **The end** comes when every quartet is complete. Your score is the value of your quartets
+  together, times how many you have. Money is worth nothing by then.
+- **Quick game.** Two animals at a time under the hammer.
+
+### What a computer version has to decide
+
+The printed rules leave some things to the people at the table. Our choices:
+
+- **Bidding goes around the table**, from the auctioneer's left, in steps of 10 or more. A pass is
+  final for that auction. So nobody has to be the fastest to click, and the hourglass and the
+  grandmothers work as in the other games.
+- **You may bid more than you have**, up to all the money in the game (4700): bluffing is allowed.
+  Whoever is caught can bid no more than what they showed when that auction is done over.
+- **The right to buy** is only there for who can pay.
+- **An offer is one card or more.** Laying down nothing is only for who has no money at all.
+- **Paying:** you pick the cards yourself; the game suggests the cheapest way.
+- **What you can know, you may look up.** Everyone sees what is paid in an auction, but only the
+  two who trade see those amounts. The game keeps for every player what they could know of the
+  others' money, and marks where a trade made it a guess. On *Makkelijk* it is shown.
+- **The draw decides who starts**, and the turn goes clockwise.
+- **Too late at a table:** the table does the most ordinary thing. It auctions, passes, sells, pays
+  as cheaply as it can, accepts an offer, and offers its lowest card where an offer is due.
 
 ## Presidenten: the rules we build
 
-The base rules from the Dutch Wikipedia page
-([Presidenten (kaartspel)](https://nl.wikipedia.org/wiki/Presidenten_(kaartspel))), without
-its variants. Variants can come later as settings, the way Lutgarde has *Makkelijk* and
-*Standaard*.
+The rules of the Dutch Wikibooks page
+([Kaartspel/Presidenten](https://nl.wikibooks.org/wiki/Kaartspel/Presidenten)). Variants can come
+later as settings, the way Lutgarde has *Makkelijk* and *Standaard*.
 
-- **Players and deal.** 3 to 5 players (the app offers 3 or 4: you and two or three
-  grandmothers). The whole deck of 52 is dealt; leftover cards go to the players with the
-  fewest 2s.
+- **Players and deal.** 3 to 5 players (3 or 4 against the grandmothers, up to 5 at a
+  table with friends). The whole deck of 52 and two jokers is dealt; leftover cards go to the
+  players with the fewest 2s.
 - **Ranks.** 3 low, then 4 … 10, B, D, H, A. Suits don't matter.
-- **The 2 is wild** (*combinatiekaart*): it joins any cards and counts as their rank. Only 2s
-  count as aces.
+- **The 2 is wild**: it only goes down with other cards and counts as their rank. Someone with
+  nothing but 2s left may play them on their own, as aces.
+- **The joker** beats everything, however many cards there are to beat, and is always played
+  alone. Nothing beats it, so the trick is cleared at once and its player leads.
 - **A trick.** The leader plays one or more cards of the same rank. Each next player plays the
-  same number of cards of an equal or higher rank, or passes.
+  same number of cards of a higher rank (equal isn't enough) or a joker, or passes.
 - **Passing is final** for the rest of the trick. When everyone else has passed, the pile is
   cleared and the last player to play leads; if that player is out, the next player still in.
 - **Going out.** Players go out one by one until one is left. Titles: with 3 players
-  *president*, *burger*, *foet*; with 4 *president*, *vicepresident*, *vicefoet*, *foet*; with 5
+  *president*, *burger*, *grote stront*; with 4 *president*, *vicepresident*, *vicestront*, *grote stront*; with 5
   a *burger* in the middle.
-- **Exchange** from the second round, automatic: the foet gives the two best cards (2s best)
-  to the president and gets the president's two worst; vicefoet and vicepresident swap one.
-- **Who starts.** Round 1: the player with the most 3s. Later rounds: the foet, who also deals.
+- **Exchange** from the second round: the grote stront gives the two best cards (jokers, then 2s, then
+  aces) to the president, who chooses which two go back; vicestront and vicepresident swap one the
+  same way. Everyone gives at the same time: the president and the vicepresident choose before
+  they see what they get. In the engine this is the phase `exchange`, with the action `give`.
+- **Who starts.** Round 1: the player with the most 3s. Later rounds: the grote stront, who also deals.
 - **Score and end.** Each round the first out gets (players − 1) points, down to 0 for the
-  foet. The match ends after the round in which someone reaches 10 points; the most points
-  wins. (Wikipedia gives no scoring; this is our choice.)
+  grote stront. The match ends after the round in which someone reaches 10 points; the most points
+  wins.
 
-Variants for later, from the same page: a round may not end on a 2, four of a kind reverses
-the order (*revolutie*), the 10 as *aflegkaart* that clears the pile.
+Where the page leaves something open or we do it differently:
+
+- It gives no scoring, no number of jokers and no first starter: the points, the two jokers and
+  the most 3s are our choice. So is playing 2s alone when nothing else is left, because otherwise
+  you could never get rid of them.
+- It calls the last two *slaaf* and *stront*, and says the names differ; ours are *vicestront* and
+  *grote stront* (`vicestront` and `stront` in the code).
+- It has everyone change seats by title after each round. We don't: at our table a chair belongs
+  to a person or a grandmother, and they would be hard to follow.
+
+Variants for later, from Wikipedia
+([Presidenten (kaartspel)](https://nl.wikipedia.org/wiki/Presidenten_(kaartspel))): a round may
+not end on a 2, four of a kind reverses the order (*revolutie*), the 10 as *aflegkaart* that
+clears the pile.
 
 ## How it's built
 
 ```
-packages/cards/        new: Card, Suit, Rank, standardDeck, random (moved out of engine)
-packages/engine/       Lutgarde rules, unchanged apart from importing from cards
-packages/presidenten/  new: Presidenten rules and bot, pure TypeScript with tests
-packages/table/        table logic, now generic over a GameModule
-apps/tables/           the Worker, picks the module from the table's game
-apps/game/             a game choice, a router, and a per-game HUD, layout and rules
+packages/cards/        Card, Suit, Rank, a deck and the seeded random generator
+packages/engine/       Lutgarde: rules and grandmothers
+packages/presidenten/  Presidenten: rules and grandmothers
+packages/koehandel/    Koehandel: rules and grandmothers, with its own animals and money
+packages/table/        a table for playing together, for every game (a GameModule per game)
+apps/tables/           the table server: a Worker that runs packages/table
+apps/game/             the hub, and per game a store, a HUD, a rules dialog and its place in 3D
 ```
 
-### The game interface
+Every game is a package of its own, with the same few pure functions on a plain JSON state:
+`createGame`, `applyAction`, `timeOut`, `viewFor` and `chooseAction` (and `startNextRound` where
+there are rounds). They return codes, never text, and nobody but the table server and the game's
+own store ever sees more than `viewFor`. The bot strengths (`easy` … `master`) are shared, so each
+grandmother keeps her level in every game.
 
-Each game is a module the table and the app can drive without knowing its rules. In
-`packages/table` (or a small `packages/game-kit`):
+### At a table: `GameModule`
 
-```ts
-interface GameModule<State, Action, View, Options> {
-  id: "lutgarde" | "presidenten";
-  seats: { min: number; max: number };
-  create(options: Options, seed: number): State;
-  apply(state: State, player: number, action: Action): ApplyResult<State>;
-  timeOut(state: State, player: number): ApplyResult<State>;
-  nextRound(state: State): State;
-  view(state: State, player: number): View;
-  bot(view: View, options: { strength: Strength }): Action | null;
-  parseAction(value: unknown): Action | null;
-  currentPlayer(state: State): number | null;
-  phase(state: State): "playing" | "round-over" | "match-over";
-}
-```
+`packages/table` knows no rules. For each game it has a module (`src/modules/`) that fills in
+the `GameModule` interface from `src/module.ts`:
 
-Lutgarde's existing functions fill this in almost directly (`createGame`, `applyAction`,
-`timeOut`, `startNextRound`, `viewFor`, `chooseAction`). The bot strengths (`easy` … `master`)
-stay shared, so each grandmother keeps her level in every game.
+- `create`, `again` (another match for the same chairs, seeded by the old game's hidden random
+  state), `nextRound`;
+- `apply`, `timeOut`, `view`, `bot`;
+- `currentPlayer` and `phase`, so the table knows who the hourglass is for and when a round or
+  the match is over. Koehandel goes from playing straight to *match-over*: it has no next round;
+- `parseAction`, which builds a move out of a message, checked field by field;
+- `dealMs`, `settleMs` and `thinkMs`: how long the cards are dealt, how long those of the last
+  move need to lie still, and how long a grandmother thinks. A bid takes her 1.1 seconds, a choice
+  or an answer 2, laying cards 1.6.
 
-### Presidenten engine
+What goes over the line:
 
-Same rules as `packages/engine`: pure, seeded, error codes not text, the UI sees only
-`view(state, player)`.
+- `NewTable` has `game` and `quick`. `TableView` is a union on `gameId`, and `game` is that game's
+  own view.
+- A message with a move doesn't say which game it is for. `parseClientMessage` lets through any
+  well-formed move of any game; the table then refuses one that isn't its own game's.
+- The host may change the game in the waiting room. The number of chairs moves to the nearest that
+  the new game has and everyone fits on; when there are too many people for it, the table answers
+  `seats-taken`.
+- A game starts with at least its smallest number of chairs taken, by people or grandmothers.
 
-- `types.ts`: state with hands, the pile (`{ player, cards }[]`), who passed this trick, the
-  finishing order, the exchange phase, places from last round, scores.
-- `ranks.ts`: rank order 3 … 2 (`power(rank)`), separate from Lutgarde's wrapping ranks.
-- `game.ts`: `createGame`, `applyAction` (`play`, `pass`, `give` during the exchange),
-  `timeOut` (pass; during the exchange, give the lowest cards), `startNextRound`, `viewFor`.
-- `bot.ts`, four strengths:
-  - *easy*: lowest legal play, passes at random.
-  - *medium*: plays from the bottom up, keeps pairs together, saves 2s.
-  - *hard*: counts cards played, passes to keep sets intact, plays 2s and aces to win the lead
-    when that empties the hand faster.
-  - *master*: plans how many leads the hand needs (number of separate sets) and plays the
-    trick to win the lead exactly when it can then go out; guesses what's left in other hands.
-- Tests for every rule above, and a bot test where *master* beats *easy* clearly over a few
-  hundred seeded games.
+### Old tables and old browsers
 
-### Table and server
+The game and the table server are deployed apart, so both keep understanding the other's older
+version:
 
-- `TableState` gets `game: "lutgarde" | "presidenten"` and stores the state as the module's
-  `State`. `newTable` takes the game; `reduce`, `viewOf` and the bot turn call the module
-  instead of `@lutgarden/engine` directly.
-- `TableView.game` becomes `{ id, view }`. The protocol's `action` message goes through the
-  module's `parseAction`.
-- Seat limits come from the module (Presidenten allows 5 chairs).
-- Tables that already exist have no `game` and read as `"lutgarde"`.
-- The Worker needs no other change: it already just runs `reduce`.
+- A stored table without `gameId` plays Lutgarde, and one without `quick` the full game. It goes on
+  mid-game.
+- A client that sends no `game` opens a Lutgarde table, and reads `table.game` as before. Everything
+  new in the view is an addition.
+- An older server knows nothing of other games and opens a Lutgarde table instead. So **deploy
+  `apps/tables` first**, then the game.
 
-### App
+### In the app
 
-- **Routing.** A small router (or `history` by hand: three routes) for `/`, `/lutgarde`,
-  `/presidenten` and `/t/:code`. Add the routes to the Vercel rewrites.
-- **Store.** `store.ts` splits into a shared part (screen, mode, settings, table connection)
-  and a per-game part. Each game has its own `useXGame` store or one store keyed by game.
-- **Layout.** `layout()` becomes per game: Lutgarde keeps its draw and discard piles;
-  Presidenten has one pile in the middle where each play lies slightly on top of the last, and
-  a cleared pile slides off to the side. `Card3D`, `CardPose`, `Seat`, `stackPose`,
-  `handOrder` and `seatsOf` stay shared.
-- **Choreography.** Deal and gather become per game (Presidenten deals the whole deck, one by
-  one, and has the exchange animation: two cards sliding between two seats).
-- **HUD.** `Hud.tsx` is Lutgarde's. Presidenten gets its own: select cards, *Leg*, *Pas*, the
-  place of each player once out, and the exchange step (*Geef deze twee*). Shared bits (turn
-  marker, hourglass, settings, sound, table notices) move into small components first.
-- **Rules and hints.** `RulesDialog` takes the game; Presidenten gets its own rules and
-  examples. `JumpReason` and `cardOverview` stay Lutgarde's.
-- **Saves.** `save.ts` keys by game (`lutgarden:save:lutgarde`, `…:presidenten`); the old key
-  is read once as Lutgarde.
-- **Site and README.** The Lab entry and README describe the café with two games; new
-  screenshots.
+- **Where you are** in the café, and its address, is in `apps/game/src/game/hub.ts`.
+- **Stores.** `store.ts` has what every game shares (the screen, sitting at a table) and Lutgarde;
+  Presidenten and Koehandel have their own store in `game/presidenten/` and `game/koehandel/`.
+  Each shows either your own game or your view of the table's game.
+- **The 3D table** reads a `TableSource` (`scene/tableSource.ts`) that each game fills in.
+- **HUD and rules** are per game; the pieces they share are in `ui/HudBits.tsx`.
 
-## Phases
+## Adding a game
 
-Each phase is its own branch and leaves the live game working.
+1. A package with the rules, the grandmothers and tests, like `packages/presidenten`.
+2. Its id, chairs and types in `packages/table/src/games.ts`, and a module in `src/modules/`. The
+   tests in `games.test.ts` run for every game in the list.
+3. In the app: a store, a `TableSource`, a HUD, a rules dialog, and its line on the home screen.
+4. Its address in `apps/game/vercel.json`.
 
-1. **Shared card package.** Move Card, Suit, Rank, deck and random into `packages/cards`.
-   No behaviour change; all tests stay green.
-2. **Game interface, Lutgarde only.** Add `GameModule`, wrap Lutgarde in it, make the table
-   package and Worker generic, add `game` to tables. Check in the browser that playing alone
-   and together still works, including an open table from before the change.
-3. **Presidenten engine and bot.** `packages/presidenten` with tests. No UI yet. Settle the
-   open questions above first.
-4. **App made generic.** Router, store split, per-game layout and choreography, HUD split into
-   shared pieces and `LutgardeHud`. Lutgarde still the only game; it must look and play the same.
-5. **Presidenten in the app.** Its layout, HUD, exchange, rules dialog, saves and the game
-   choice on the home screen. Check it on desktop and mobile.
-6. **Presidenten together.** Open a Presidenten table, 3 to 5 chairs, grandmothers filling in.
-7. **Readme, screenshots, Lab entry.** Then release.
+## Still to do
 
-**As built (phases 4 and 5).** Lighter than planned: no store split. The 3D table reads a
-`TableSource` (`apps/game/src/scene/tableSource.ts`) that each game fills in; Presidenten
-maps its view onto Lutgarde's places (cleared tricks on the draw pile's spot, the trick on the
-discard pile), so layout and choreography stay as they are. Presidenten has its own store,
-bots hook, HUD and rules in `apps/game/src/game/presidenten/` and `apps/game/src/ui/`; the
-HUD pieces both games use are in `ui/HudBits.tsx`. `game/hub.ts` keeps the chosen game and
-the address. Playing together stays Lutgarde-only until phases 2 and 6.
-
-Phases 1 and 2 are the riskiest for what's live, so they come before anything new; 3 can run
-alongside 2 since it touches only its own package.
+- New screenshots for the README and a new text for the Lab entry, with all three games.
+- Deploying: the table server first, then the game.

@@ -8,7 +8,7 @@ import type { GameState } from "./types";
 function playOut(start: GameState, strengths: readonly Strength[]): GameState {
   let state = start;
   let steps = 0;
-  while (state.phase === "playing") {
+  while (state.phase === "playing" || state.phase === "exchange") {
     const player = state.current;
     const action = chooseAction(viewFor(state, player), {
       strength: strengths[player],
@@ -114,6 +114,47 @@ describe("chooseAction", () => {
     });
   });
 
+  it("keeps its joker for later, and leads it before its last cards", () => {
+    const follow = rigged({
+      hands: ["5c 5d 5h 6c", "*r 9d 10h Jh 4s 3s", "Kc Ks Ac"],
+      trick: [{ player: 0, cards: "8h 8s" }],
+      current: 1,
+    });
+    const last = rigged({ hands: ["*r 9d 9h", "5c 6c 7c", "Kc Ks Ac"] });
+    for (const strength of ["medium", "hard", "master"] as const) {
+      expect(chooseAction(viewFor(follow, 1), { strength })).toEqual({
+        type: "pass",
+      });
+    }
+    for (const strength of ["hard", "master"] as const) {
+      expect(chooseAction(viewFor(last, 0), { strength })).toEqual({
+        type: "play",
+        cardIds: idsOf(last, 0, "*r"),
+      });
+    }
+  });
+
+  it("gives its lowest cards as president, or loose ones when it plays well", () => {
+    const state: GameState = {
+      ...rigged({
+        hands: ["3c 3d 4h 5s 9c 9d Kh", "6c 7c 8c", "Kc Ks Ac"],
+        places: ["president", "burger", "stront"],
+        round: 2,
+      }),
+      phase: "exchange",
+    };
+    const gift = (strength: Strength) =>
+      chooseAction(viewFor(state, 0), { strength });
+    expect(gift("medium")).toEqual({
+      type: "give",
+      cardIds: idsOf(state, 0, "3c 3d"),
+    });
+    expect(gift("master")).toEqual({
+      type: "give",
+      cardIds: idsOf(state, 0, "4h 5s"),
+    });
+  });
+
   it("at master, takes the lead when it can then go out", () => {
     // Every 2 and the other aces are gone, so an ace wins the trick, and after it the other
     // ace wins the next one: lead 7, it can go out.
@@ -150,5 +191,7 @@ describe("the strengths", () => {
     expect(places.master).toBeLessThan(places.easy - 0.5);
     expect(places.hard).toBeLessThan(places.easy - 0.3);
     expect(places.master).toBeLessThan(places.hard);
+    expect(places.hard).toBeLessThan(places.medium);
+    expect(places.medium).toBeLessThan(places.easy);
   });
 });

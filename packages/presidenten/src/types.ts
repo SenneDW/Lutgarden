@@ -1,20 +1,30 @@
 /**
- * Presidenten: a climbing game with a standard 52-card deck, for 3 to 5 players. The whole
- * deck is dealt; players take turns in tricks, each play matching the size of the last one
- * with an equal or higher rank, and try to empty their hand first. The finishing order gives
- * the titles (president … foet) and the points; in the next round the foet and the president
- * swap their best and worst cards.
+ * Presidenten: a climbing game with a deck of 52 cards and two jokers, for 3 to 5 players. The
+ * whole deck is dealt; players take turns in tricks, each play matching the size of the last
+ * one with a higher rank, and try to empty their hand first. A joker beats everything. The
+ * finishing order gives the titles (president … stront) and the points; in the next round the
+ * stront gives the president their best cards, and gets cards the president chooses.
  */
 
-import type { Card, CardId, CardView } from "@lutgarden/cards";
+import type { CardId, PlayingCard } from "@lutgarden/cards";
+
+/** A card of this game: one of the 52, or a joker. */
+export type Card = PlayingCard;
+
+/** A card as one player sees it: `face` is null when it is face down. */
+export interface CardView {
+  id: CardId;
+  face: Card | null;
+}
 
 export {
   ACE,
-  type Card,
   type CardId,
-  type CardView,
+  isJoker,
   isRed,
   JACK,
+  JOKERS,
+  type Joker,
   KING,
   QUEEN,
   RANKS,
@@ -28,8 +38,8 @@ export type Place =
   | "president"
   | "vicepresident"
   | "burger"
-  | "vicefoet"
-  | "foet";
+  | "vicestront"
+  | "stront";
 
 export interface Player {
   name: string;
@@ -37,13 +47,15 @@ export interface Player {
 }
 
 /**
+ * - exchange: from round 2, before the first trick: the president, and then the vicepresident,
+ *   choose which cards they give away (`current` is who has to choose).
  * - playing: tricks are being played.
  * - round-over: one player is left with cards; the round has been scored.
  * - match-over: a round has been scored in which a player reached the score target.
  */
-export type Phase = "playing" | "round-over" | "match-over";
+export type Phase = "exchange" | "playing" | "round-over" | "match-over";
 
-/** The size and strength of a play. Power: 3 → 0 … ace → 11 (see `power`). */
+/** The size and strength of a play. Power: 3 → 0 … ace → 11, joker → 13 (see `power`). */
 export interface Play {
   count: number;
   power: number;
@@ -55,11 +67,15 @@ export interface TrickPlay {
   cardIds: CardId[];
 }
 
-/** Cards handed over at the start of a round (after round 1), all at the same time. */
+/**
+ * Cards handed over at the start of a round (after round 1), all at the same time. The ids stay
+ * in the giver's hand: there they now stand for the cards that came back. So nobody can tell by
+ * its id that a card was exchanged. `card` is what was given.
+ */
 export interface Exchange {
   from: number;
   to: number;
-  cardIds: CardId[];
+  cards: { id: CardId; card: Card }[];
 }
 
 /** What the last turn did, so the UI can tell the players. All of it is public. */
@@ -72,14 +88,17 @@ export interface LastMove {
   kind: "play" | "pass" | "timeout";
   /** The cards played; empty for a pass. */
   cards: Card[];
-  /** After this move everyone else had passed: the trick was cleared and `leader` leads. */
+  /**
+   * After this move the trick was cleared and `leader` leads: everyone else had passed, or this
+   * was a joker, which nobody can beat.
+   */
   cleared: boolean;
   /** The player emptied their hand with this move and took the next finishing place. */
   out: boolean;
 }
 
 export interface RoundResult {
-  /** Players in finishing order: the president first, the foet last. */
+  /** Players in finishing order: the president first, the stront last. */
   order: number[];
   /** Points per player (by seat) for this round. */
   points: number[];
@@ -87,7 +106,7 @@ export interface RoundResult {
 
 /** The full truth of a game. Only the engine (and later the server) sees this. */
 export interface GameState {
-  version: 1;
+  version: 3;
   cards: Record<CardId, Card>;
   players: Player[];
   /** The plays of the current trick, in order; the last one is the one to beat. */
@@ -100,7 +119,10 @@ export interface GameState {
   finished: number[];
   /** Per player, the title from the previous round; null in round 1. */
   places: Place[] | null;
-  /** The cards handed over at the start of this round; empty in round 1. */
+  /**
+   * The cards handed over at the start of this round; empty in round 1. In the phase "exchange"
+   * it holds what the president chose to give so far, and nothing has changed hands yet.
+   */
   exchange: Exchange[];
   phase: Phase;
   current: number;
@@ -122,12 +144,16 @@ export interface GameState {
 }
 
 /**
- * - play: one or more cards of the same rank, with 2s standing in for that rank (or only
- *   2s, which count as aces). When following: as many cards as the last play, at least as
- *   strong.
+ * - play: one or more cards of the same rank, with 2s standing in for that rank. When
+ *   following: as many cards as the last play, and stronger. Or one joker, on anything. Only
+ *   someone with nothing but 2s left may play 2s on their own; they count as aces.
  * - pass: only when following; final for the rest of the trick.
+ * - give: the president or vicepresident chooses the cards to give away.
  */
-export type Action = { type: "play"; cardIds: CardId[] } | { type: "pass" };
+export type Action =
+  | { type: "play"; cardIds: CardId[] }
+  | { type: "pass" }
+  | { type: "give"; cardIds: CardId[] };
 
 export type ApplyResult =
   | { ok: true; state: GameState }
@@ -139,11 +165,13 @@ export type ApplyError = "game-over" | "not-your-turn" | "illegal-move";
 /**
  * What a player can do right now.
  * - lead: the trick is empty: play any valid play (no pass).
- * - follow: play exactly `count` cards with power `power` or higher, or pass.
+ * - follow: play exactly `count` cards with a higher power than `power`, or a joker, or pass.
+ * - give: choose `count` cards for player `to`.
  */
 export type TurnOptions =
   | { kind: "wait" }
   | { kind: "lead" }
+  | { kind: "give"; count: number; to: number }
   | ({ kind: "follow" } & Play);
 
 export interface PlayerView {
@@ -166,7 +194,10 @@ export interface TrickPlayView {
 export interface ExchangeView {
   from: number;
   to: number;
-  /** Face up only for the giver and the receiver (and for everyone once the round is over). */
+  /**
+   * Face up only for the giver and the receiver (and for everyone once the round is over). Only
+   * the giver gets the real ids: the places in their hand the cards came from.
+   */
   cards: CardView[];
 }
 
@@ -178,9 +209,9 @@ export interface GameView {
   /** Cards from cleared tricks, face down. */
   cleared: CardView[];
   /**
-   * How many cards of each rank (index = rank, 1 = ace … 13 = king) were played this round,
-   * on cleared tricks and the current one. Everyone at the table saw them go by, so this is
-   * public; it lets a player (or bot) count cards without remembering every trick.
+   * How many cards of each rank (index = rank, 1 = ace … 13 = king; 0 = joker) were played
+   * this round, on cleared tricks and the current one. Everyone at the table saw them go by, so
+   * this is public; it lets a player (or bot) count cards without remembering every trick.
    */
   played: number[];
   phase: Phase;
@@ -191,6 +222,7 @@ export interface GameView {
   scoreTarget: number;
   lastRound: RoundResult | null;
   lastMove: LastMove | null;
+  /** While the cards are still being chosen: only what you gave yourself. */
   exchange: ExchangeView[];
   turn: number;
   options: TurnOptions;

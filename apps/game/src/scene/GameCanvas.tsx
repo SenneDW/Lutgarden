@@ -1,6 +1,5 @@
-import type { Card, GameView } from "@lutgarden/engine";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   PerspectiveCamera,
   RepeatWrapping,
@@ -8,32 +7,44 @@ import {
   TextureLoader,
   Vector3,
 } from "three";
-import { playEffect, SHUFFLE_MS } from "../audio/effects";
+import { useHub } from "../game/hub";
 import {
-  type Choreography,
-  deal,
-  deckLayout,
-  duration,
-  gather,
-  STILL,
-  turn,
-} from "../game/choreography";
+  chairsOf,
+  framePoints,
+  koehandelShape,
+  matSpots,
+} from "../game/koehandel/layout";
+import { useKoehandel } from "../game/koehandel/store";
 import {
-  homeFan,
-  layout,
+  CARD_HEIGHT,
+  CARD_WIDTH,
   NARROW_ASPECT,
   seatsOf,
-  stackPose,
   type TableShape,
   tableShape,
 } from "../game/layout";
-import { useMotion } from "../game/motion";
-import { Card3D } from "./Card3D";
+import {
+  type CameraSpot,
+  FIELD_OF_VIEW,
+  framedSpot,
+  homeSpot,
+  koehandelFree,
+  OVERVIEW_OPEN,
+  tableSpot,
+} from "./camera";
 import { roundedFace, roundedSlab } from "./cardGeometry";
-import { floorTexture, MAT_RADIUS, matTexture } from "./cardTextures";
+import {
+  floorTexture,
+  MAT_RADIUS,
+  type MatSpot,
+  matTexture,
+} from "./cardTextures";
+import { DeckGroup, type DeckPlace } from "./DeckGroup";
+import { KoehandelCards } from "./koehandel/KoehandelCards";
+import { PlayingCards } from "./PlayingCards";
 import pubTableUrl from "./pub-table.jpg";
 import { type ScreenSpot, useSeatSpots } from "./seatSpots";
-import type { TableSource } from "./tableSource";
+import { useMedia } from "./useMedia";
 import { useReducedMotion } from "./useReducedMotion";
 import { useTableSource } from "./useTableSource";
 
@@ -56,73 +67,13 @@ const OAK_TILE = 4;
 /** How fast the camera glides between the home screen and the table (per second). */
 const CAMERA_RATE = 2.6;
 
-/**
- * Room kept free at the bottom of the screen for the turn message and its buttons (px): one row
- * on a wide screen; on a phone the sort switch, the message and the buttons under each other.
- */
-const FOOTER_BAND = { wide: 64, narrow: 172 };
-/** Room kept free at the top of a phone (px): the table may reach up beside the beer mat. */
-const HEADER_BAND = { wide: 0, narrow: 30 };
-
-interface CameraSpot {
-  position: Vector3;
-  look: Vector3;
-  /** How far the picture is pushed up (px), to clear the band at the bottom. */
-  shift: number;
-}
-
-function cameraSpot(width: number, height: number, home: boolean): CameraSpot {
-  const aspect = width / height;
-  const narrow = aspect < NARROW_ASPECT;
-  if (home && narrow) {
-    // The menu fills the top of a phone; look past the deck so it sits low on the screen.
-    const d = Math.max(1, 0.72 / aspect);
-    const look = new Vector3(0.1, 0, -2.4);
-    return {
-      look,
-      position: look.clone().add(new Vector3(0, 6.6 * d, 6.4 * d)),
-      shift: 0,
-    };
-  }
-  if (home) {
-    // Look left of the deck, so the deck and the queens sit to the right of the menu.
-    const d = Math.max(1, 1.5 / aspect);
-    const look = new Vector3(-1.2, 0, 0.35);
-    return {
-      look,
-      position: look.clone().add(new Vector3(0.7, 5.6 * d, 5.4 * d)),
-      shift: 0,
-    };
-  }
-  // Keep the whole table in view, from wide screens down to a phone held upright, in the space
-  // between the bands: frame it as if the screen were only that high, then move the picture
-  // into the gap.
-  const bottom = narrow ? FOOTER_BAND.narrow : FOOTER_BAND.wide;
-  const top = narrow ? HEADER_BAND.narrow : HEADER_BAND.wide;
-  const free = Math.max(height / 2, height - bottom - top);
-  const fit = width / free;
-  const d =
-    (narrow ? Math.max(1, 0.78 / fit) : Math.max(1, 1.45 / fit)) *
-    (height / free);
-  return {
-    // On a phone your hand lies below the mat, so aim between the two.
-    look: new Vector3(0, 0, narrow ? -0.2 : 0.45),
-    position: new Vector3(0, 7.6 * d, 5.6 * d),
-    shift: (bottom - top) / 2,
-  };
-}
-
 /** Glides the camera between the home screen and the table; on the home screen it drifts. */
-function CameraRig({ home }: { home: boolean }) {
+function CameraRig({ home, spot }: { home: boolean; spot: CameraSpot }) {
   const camera = useThree((s) => s.camera);
   const width = useThree((s) => s.size.width);
   const height = useThree((s) => s.size.height);
   const invalidate = useThree((s) => s.invalidate);
   const reducedMotion = useReducedMotion();
-  const spot = useMemo(
-    () => cameraSpot(width, height, home),
-    [width, height, home],
-  );
   const current = useRef<CameraSpot | null>(null);
 
   useLayoutEffect(() => {
@@ -130,7 +81,8 @@ function CameraRig({ home }: { home: boolean }) {
       current.current = {
         position: spot.position.clone(),
         look: spot.look.clone(),
-        shift: spot.shift,
+        shiftX: spot.shiftX,
+        shiftY: spot.shiftY,
       };
     }
     invalidate();
@@ -142,19 +94,22 @@ function CameraRig({ home }: { home: boolean }) {
     const k = 1 - Math.exp(-Math.min(delta, 0.05) * CAMERA_RATE);
     c.position.lerp(spot.position, k);
     c.look.lerp(spot.look, k);
-    c.shift += (spot.shift - c.shift) * k;
+    c.shiftX += (spot.shiftX - c.shiftX) * k;
+    c.shiftY += (spot.shiftY - c.shiftY) * k;
     const settled =
       c.position.distanceToSquared(spot.position) < 1e-6 &&
       c.look.distanceToSquared(spot.look) < 1e-6 &&
-      Math.abs(c.shift - spot.shift) < 0.05;
+      Math.abs(c.shiftX - spot.shiftX) < 0.05 &&
+      Math.abs(c.shiftY - spot.shiftY) < 0.05;
     if (settled) {
       c.position.copy(spot.position);
       c.look.copy(spot.look);
-      c.shift = spot.shift;
+      c.shiftX = spot.shiftX;
+      c.shiftY = spot.shiftY;
     }
-    // A lens shift: the picture moves up without the camera tilting.
+    // A lens shift: the picture moves without the camera turning.
     if (camera instanceof PerspectiveCamera) {
-      camera.setViewOffset(width, height, 0, c.shift, width, height);
+      camera.setViewOffset(width, height, c.shiftX, c.shiftY, width, height);
     }
 
     camera.position.copy(c.position);
@@ -171,6 +126,9 @@ function CameraRig({ home }: { home: boolean }) {
   return null;
 }
 
+/** The mat and what the tabletop has to have room for. */
+type Mat = Pick<TableShape, "matWidth" | "matDepth" | "matZ" | "myHandZ">;
+
 /**
  * One wide tabletop of dark, varnished oak, like the tables in a Belgian brown café, with a
  * rounded edge, big enough for the mat and every hand, so the table reads as a table: past its
@@ -178,7 +136,7 @@ function CameraRig({ home }: { home: boolean }) {
  * (Poly Haven, CC0), toned down to a neutral dark brown so the red card backs stand out,
  * and turned so the grain runs across the table.
  */
-function Tabletop({ shape }: { shape: TableShape }) {
+function Tabletop({ shape }: { shape: Mat }) {
   const width = shape.matWidth + 2 * TABLE_SIDE;
   const back = shape.matZ - shape.matDepth / 2 - TABLE_BACK;
   const near = shape.myHandZ + TABLE_NEAR;
@@ -200,11 +158,12 @@ function Tabletop({ shape }: { shape: TableShape }) {
     texture.colorSpace = SRGBColorSpace;
     texture.wrapS = texture.wrapT = RepeatWrapping;
     texture.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
-    // Square tiles of OAK_TILE; the quarter turn lays the photo's upright grain along the width.
-    texture.repeat.set(width / OAK_TILE, depth / OAK_TILE);
     texture.rotation = Math.PI / 2;
     return texture;
-  }, [width, depth, gl, invalidate]);
+  }, [gl, invalidate]);
+  // Square tiles of OAK_TILE; the quarter turn lays the photo's upright grain along the width.
+  // The photo stays when the table gets another size, so it doesn't have to load again.
+  oak.repeat.set(width / OAK_TILE, depth / OAK_TILE);
   const floor = useMemo(() => {
     const boards = floorTexture();
     // One texture holds 12 boards of about 0.4 table units wide, running towards you.
@@ -215,10 +174,15 @@ function Tabletop({ shape }: { shape: TableShape }) {
     () => () => {
       face.dispose();
       slab.dispose();
+    },
+    [face, slab],
+  );
+  useEffect(
+    () => () => {
       oak.dispose();
       floor.dispose();
     },
-    [face, slab, oak, floor],
+    [oak, floor],
   );
 
   // The slab's flat top sits just under the mat; the bevel rounds it off above and below.
@@ -251,15 +215,15 @@ function Tabletop({ shape }: { shape: TableShape }) {
 }
 
 /** A café table with a green card mat on it. */
-function Table({ shape }: { shape: TableShape }) {
+function Table({ shape, spots }: { shape: Mat; spots: readonly MatSpot[] }) {
+  const { matWidth, matDepth } = shape;
   const top = useMemo(
-    () => roundedFace(shape.matWidth, shape.matDepth, MAT_RADIUS),
-    [shape],
+    () => roundedFace(matWidth, matDepth, MAT_RADIUS),
+    [matWidth, matDepth],
   );
   const slab = useMemo(
-    () =>
-      roundedSlab(shape.matWidth, shape.matDepth, MAT_RADIUS, MAT_THICKNESS),
-    [shape],
+    () => roundedSlab(matWidth, matDepth, MAT_RADIUS, MAT_THICKNESS),
+    [matWidth, matDepth],
   );
   useEffect(
     () => () => {
@@ -280,221 +244,9 @@ function Table({ shape }: { shape: TableShape }) {
           <meshStandardMaterial color="#2f4229" roughness={1} />
         </mesh>
         <mesh geometry={top} position-z={MAT_THICKNESS + 0.0005} receiveShadow>
-          <meshStandardMaterial map={matTexture(shape)} roughness={1} />
+          <meshStandardMaterial map={matTexture(shape, spots)} roughness={1} />
         </mesh>
       </group>
-    </>
-  );
-}
-
-const QUEEN_STEP_MS = 120;
-/** How many cards lie fanned out next to the deck on the home screen. */
-const HOME_FAN_SIZE = 4;
-const QUEENS_HOME_MS = 520;
-
-/**
- * The four cards that do something special in this game (Lutgarde's queens, Presidenten's
- * 2s), fanned out next to the deck on the home screen. When you start, they go onto the deck
- * first.
- */
-function HomeQueens({
-  shape,
-  faces,
-  gathering,
-  deckSize,
-  after,
-}: {
-  shape: TableShape;
-  faces: readonly Card[];
-  gathering: boolean;
-  deckSize: number;
-  /** Milliseconds before they come out of the deck, so the deck is complete first. */
-  after: number;
-}) {
-  const fan = homeFan(shape, faces);
-  return faces.map((face, i) => {
-    const onDeck = stackPose(shape, deckSize + i, face);
-    return (
-      <Card3D
-        key={`home-${face.suit}-${face.rank}`}
-        pose={gathering ? onDeck : (fan[i] ?? onDeck)}
-        initial={onDeck}
-        delay={
-          gathering ? (faces.length - 1 - i) * 70 : after + i * QUEEN_STEP_MS
-        }
-      />
-    );
-  });
-}
-
-/** What the table shows: the menu's deck, cards being gathered or dealt, or a game. */
-interface Stage {
-  mode: "home" | "gather" | "deal" | "play";
-  /** The game the cards belong to. While gathering, that's still the previous deal. */
-  view: GameView;
-  dealId: number;
-  moves: Choreography;
-  queens: boolean;
-}
-
-function Cards({
-  home,
-  shape,
-  source,
-}: {
-  home: boolean;
-  shape: TableShape;
-  source: TableSource;
-}) {
-  const { view, dealId, selected, toggleCard, play, handSort } = source;
-  const sourceRef = useRef(source);
-  sourceRef.current = source;
-  const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
-  const reducedMotion = useReducedMotion();
-  const shapeRef = useRef(shape);
-  shapeRef.current = shape;
-
-  const [stage, setStage] = useState<Stage>(() => ({
-    mode: home ? "home" : "play",
-    view,
-    dealId,
-    moves: STILL,
-    queens: home,
-  }));
-
-  // Follow the game: work out how the cards get from what's shown to what's true now.
-  let next: Stage | null = null;
-  if (home) {
-    if (stage.mode !== "home") {
-      next = { mode: "home", view, dealId, moves: gather(view), queens: true };
-    } else if (stage.view !== view) {
-      next = { ...stage, view, moves: STILL };
-    }
-  } else if (stage.mode === "home") {
-    // Leaving the menu: the queens go onto the deck, then the deal starts.
-    next = { ...stage, mode: "gather", moves: STILL };
-  } else if (stage.mode !== "gather" && dealId !== stage.dealId) {
-    next = {
-      mode: "gather",
-      view: stage.view,
-      dealId: stage.dealId,
-      moves: gather(stage.view),
-      queens: false,
-    };
-  } else if (stage.mode !== "gather" && stage.view !== view) {
-    next = {
-      mode: "play",
-      view,
-      dealId,
-      moves: turn(stage.view, view, shape),
-      queens: false,
-    };
-  }
-  if (next) setStage(next);
-
-  // Once everything is on the deck, deal the current game.
-  useEffect(() => {
-    if (stage.mode !== "gather") return;
-    const wait = stage.queens
-      ? QUEENS_HOME_MS + (HOME_FAN_SIZE - 1) * 70
-      : duration(stage.moves);
-    // The deck is shuffled as the cards come together, ending as the dealing starts.
-    if (!reducedMotion) playEffect("shuffle", Math.max(0, wait - SHUFFLE_MS));
-    const timer = setTimeout(
-      () => {
-        const game = sourceRef.current;
-        setStage({
-          mode: "deal",
-          view: game.view,
-          dealId: game.dealId,
-          moves: deal(game.view, shapeRef.current),
-          queens: false,
-        });
-      },
-      reducedMotion ? 0 : wait,
-    );
-    return () => clearTimeout(timer);
-  }, [stage, reducedMotion]);
-
-  // After the deal, the cards are yours to play.
-  useEffect(() => {
-    if (stage.mode !== "deal") return;
-    const timer = setTimeout(
-      () =>
-        setStage((s) =>
-          s === stage ? { ...s, mode: "play", moves: STILL } : s,
-        ),
-      reducedMotion ? 0 : duration(stage.moves),
-    );
-    return () => clearTimeout(timer);
-  }, [stage, reducedMotion]);
-
-  // A reshuffled draw pile is riffled with the sound of a real shuffle.
-  useEffect(() => {
-    const at = stage.moves.shuffleAt;
-    if (stage.mode === "play" && at !== undefined && !reducedMotion) {
-      playEffect("shuffle", Math.max(0, at - 150));
-    }
-  }, [stage, reducedMotion]);
-
-  useLayoutEffect(() => {
-    const busy =
-      stage.moves === STILL || reducedMotion ? 0 : duration(stage.moves);
-    useMotion.setState({
-      dealing: stage.mode === "gather" || stage.mode === "deal",
-      settledAt: Date.now() + busy,
-    });
-  }, [stage, reducedMotion]);
-
-  const onDeck = stage.mode === "home" || stage.mode === "gather";
-  const poses = useMemo(
-    () =>
-      onDeck
-        ? deckLayout(stage.view, shape)
-        : layout(stage.view, narrow, handSort),
-    [onDeck, stage.view, shape, narrow, handSort],
-  );
-  const playing = stage.mode === "play";
-  const none = new Set<string>();
-  const selectable = playing ? source.selectable : none;
-  const raised = playing ? source.raised : none;
-  const dimmed = playing ? source.dimmed : none;
-  const topOfDiscardPile = view.discardPile.at(-1)?.id;
-
-  return (
-    <>
-      {[...poses].map(([id, pose]) => {
-        const picked = playing && selected.includes(id);
-        let onSelect: (() => void) | undefined;
-        if (picked || selectable.has(id)) {
-          onSelect = () => toggleCard(id);
-        } else if (playing && selected.length > 0 && id === topOfDiscardPile) {
-          // Clicking the discard pile puts the chosen cards on it.
-          onSelect = () => play();
-        }
-        return (
-          <Card3D
-            key={id}
-            pose={pose}
-            initial={stage.moves.initial.get(id)}
-            delay={stage.moves.delays.get(id) ?? 0}
-            path={stage.moves.paths.get(id)}
-            onSelect={onSelect}
-            picked={picked}
-            raised={!picked && raised.has(id)}
-            dimmed={!picked && dimmed.has(id)}
-          />
-        );
-      })}
-      {stage.queens && (
-        <HomeQueens
-          shape={shape}
-          faces={source.homeFaces}
-          gathering={stage.mode === "gather"}
-          deckSize={poses.size}
-          after={stage.moves === STILL ? 350 : duration(stage.moves)}
-        />
-      )}
     </>
   );
 }
@@ -512,16 +264,18 @@ function sameSpots(
   });
 }
 
+/** Where a player's name goes on the table. */
+type SeatTag = [player: number, at: [x: number, z: number]];
+
 /** Works out where each grandmother's name tag goes on the screen, as the camera moves. */
-function SeatTracker({ shape, view }: { shape: TableShape; view: GameView }) {
-  const seats = seatsOf(view, shape);
+function SeatTracker({ tags }: { tags: readonly SeatTag[] }) {
   const point = useMemo(() => new Vector3(), []);
 
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
     const spots: Record<number, ScreenSpot> = {};
-    for (const [player, seat] of seats) {
-      point.set(seat.tag[0], 0, seat.tag[1]).project(camera);
+    for (const [player, [x, z]] of tags) {
+      point.set(x, 0, z).project(camera);
       spots[player] = {
         x: Math.round(((point.x + 1) / 2) * size.width),
         y: Math.round(((1 - point.y) / 2) * size.height),
@@ -535,16 +289,98 @@ function SeatTracker({ shape, view }: { shape: TableShape; view: GameView }) {
   return null;
 }
 
+/** The dashed outlines for Lutgarde's draw and discard piles. */
+function pileSpots({ drawX, discardX, pileZ }: TableShape): MatSpot[] {
+  return [drawX, discardX].map((x) => ({
+    x,
+    z: pileZ,
+    width: CARD_WIDTH * 1.12,
+    depth: CARD_HEIGHT * 1.1,
+  }));
+}
+
+/** The table as one game sets it: its mat, where the names go, and how the camera sees it. */
+interface Setting {
+  mat: Mat;
+  spots: readonly MatSpot[];
+  tags: readonly SeatTag[];
+  camera: CameraSpot;
+}
+
+function useSetting(home: boolean, koehandel: boolean, tags: SeatTag[]) {
+  const width = useThree((s) => s.size.width);
+  const height = useThree((s) => s.size.height);
+  const narrow = width / height < NARROW_ASPECT;
+  const overview = useMedia(OVERVIEW_OPEN);
+  const view = useKoehandel((s) => s.view);
+  const others = view.players.length - 1;
+  const { quick } = view;
+
+  const setting = useMemo((): Omit<Setting, "tags"> => {
+    if (home || !koehandel) {
+      // At home every game lies on the same mat, so looking over the games changes nothing
+      // but the cards.
+      const shape = tableShape(narrow);
+      return {
+        mat: shape,
+        spots: pileSpots(shape),
+        camera: (home ? homeSpot : tableSpot)(width, height),
+      };
+    }
+    const shape = koehandelShape(narrow, others);
+    return {
+      mat: shape,
+      spots: matSpots(shape, quick),
+      camera: framedSpot(
+        framePoints(shape),
+        koehandelFree(width, height, overview),
+        width,
+        height,
+      ),
+    };
+  }, [home, koehandel, narrow, others, quick, width, height, overview]);
+
+  const chairs = chairsOf(view, koehandelShape(narrow, others));
+  return {
+    ...setting,
+    tags: koehandel
+      ? chairs.map(([player, chair]): SeatTag => [player, chair.tag])
+      : tags,
+  };
+}
+
 function Scene({ home }: { home: boolean }) {
   const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
-  const shape = tableShape(narrow);
+  const koehandel = useHub((s) => s.game === "koehandel");
   const source = useTableSource();
+  const { mat, spots, tags, camera } = useSetting(
+    home,
+    koehandel,
+    seatsOf(source.view, tableShape(narrow)).map(([p, seat]) => [p, seat.tag]),
+  );
+  /** The deck of the game you don't look at waits on the table, or leaves it. */
+  const placeOf = (active: boolean): DeckPlace =>
+    active ? "front" : home ? "waiting" : "away";
   return (
     <>
-      <CameraRig home={home} />
-      {!home && <SeatTracker shape={shape} view={source.view} />}
-      <Table shape={shape} />
-      <Cards home={home} shape={shape} source={source} />
+      <CameraRig home={home} spot={camera} />
+      {!home && <SeatTracker tags={tags} />}
+      <Table shape={mat} spots={spots} />
+      <DeckGroup place={placeOf(!koehandel)} side={-1} narrow={narrow}>
+        <PlayingCards
+          home={home || koehandel}
+          active={!koehandel}
+          narrow={narrow}
+          source={source}
+        />
+      </DeckGroup>
+      <DeckGroup place={placeOf(koehandel)} side={1} narrow={narrow}>
+        <KoehandelCards
+          home={home || !koehandel}
+          active={koehandel}
+          narrow={narrow}
+        />
+      </DeckGroup>
     </>
   );
 }
@@ -552,10 +388,10 @@ function Scene({ home }: { home: boolean }) {
 export function GameCanvas({ home }: { home: boolean }) {
   return (
     <Canvas
-      shadows
+      shadows="percentage"
       dpr={[1, 2]}
       frameloop="demand"
-      camera={{ fov: 38, near: 0.1, far: 100 }}
+      camera={{ fov: FIELD_OF_VIEW, near: 0.1, far: 100 }}
       className="absolute! inset-0"
     >
       <color attach="background" args={[BACKGROUND]} />

@@ -16,6 +16,7 @@
         "@fontsource/fredericka-the-great": "^5.3.1",
         "@fontsource/reenie-beanie": "^5.3.1",
         "@lutgarden/engine": "workspace:*",
+        "@lutgarden/koehandel": "workspace:*",
         "@lutgarden/presidenten": "workspace:*",
         "@lutgarden/table": "workspace:*",
         "@react-three/fiber": "^9.8.2",
@@ -70,6 +71,17 @@
         "vitest": "^5.1.2",
       },
     },
+    "packages/koehandel": {
+      "name": "@lutgarden/koehandel",
+      "version": "0.1.0",
+      "dependencies": {
+        "@lutgarden/cards": "workspace:*",
+      },
+      "devDependencies": {
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2",
+      },
+    },
     "packages/presidenten": {
       "name": "@lutgarden/presidenten",
       "version": "0.1.0",
@@ -86,6 +98,8 @@
       "version": "0.1.0",
       "dependencies": {
         "@lutgarden/engine": "workspace:*",
+        "@lutgarden/koehandel": "workspace:*",
+        "@lutgarden/presidenten": "workspace:*",
       },
       "devDependencies": {
         "typescript": "^7.0.2",
@@ -265,6 +279,8 @@
     "@lutgarden/engine": ["@lutgarden/engine@workspace:packages/engine"],
 
     "@lutgarden/game": ["@lutgarden/game@workspace:apps/game"],
+
+    "@lutgarden/koehandel": ["@lutgarden/koehandel@workspace:packages/koehandel"],
 
     "@lutgarden/presidenten": ["@lutgarden/presidenten@workspace:packages/presidenten"],
 

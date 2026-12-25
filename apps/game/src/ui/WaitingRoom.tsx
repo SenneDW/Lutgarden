@@ -1,91 +1,71 @@
 import {
   DEFAULT_STRENGTH,
+  type GameId,
   type NewTable,
+  SEATS,
   type TableView,
 } from "@lutgarden/table";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { GAME_NAMES } from "../game/hub";
 import { STRENGTH_LABELS } from "../game/opponents";
 import { tableLink, useTables } from "../game/tables";
 import { boardLayer, ChalkRule, chalkLink, HangingBoard } from "./HangingBoard";
-import { LEVELS } from "./levels";
-import { Segmented } from "./Segmented";
+import { TableFields } from "./home/TableFields";
+import { levelHint, levelLabel } from "./levels";
 import { SettingsMenu } from "./SettingsMenu";
-import { StrengthChoice } from "./StrengthChoice";
 import { outlineButton, primaryButton } from "./styles";
 import { chairName } from "./TableBits";
 
-const SEATS = [2, 3, 4] as const;
+/** The settings of a table, all of them, as a settings message wants them. */
+function settingsOf(table: TableView): NewTable {
+  return {
+    game: table.gameId,
+    seats: table.seats,
+    level: table.level,
+    // An older table server sends no strength: its grandmothers play Moeilijk.
+    strength: table.strength ?? DEFAULT_STRENGTH,
+    quick: table.quick,
+  };
+}
 
 /**
- * How the table plays. Whoever opened it changes it here; the others see the settings, and
- * each change as it is made.
+ * How the table plays, in one line that everyone at it sees, and each change as it is made. For
+ * whoever opened the table there is a button to change it.
  */
-function TableSettings({
-  table,
-  isHost,
+function TableSummary({
+  settings,
+  change,
 }: {
-  table: TableView;
-  isHost: boolean;
+  settings: NewTable;
+  /** The button to change the settings, for the host. */
+  change?: ReactNode;
 }) {
-  const send = useTables((s) => s.send);
-  // An older table server sends no strength: its grandmothers play Moeilijk.
-  const strength = table.strength ?? DEFAULT_STRENGTH;
-  const level = LEVELS.find((l) => l.value === table.level);
-
-  if (!isHost) {
-    const summary = `${table.seats} stoelen · ${level?.label ?? ""} · oma's ${STRENGTH_LABELS[strength].toLowerCase()}`;
-    return (
+  const { game, seats, level, strength, quick } = settings;
+  const summary = [
+    `${seats} stoelen`,
+    levelLabel(level),
+    game === "koehandel" && (quick ? "vluggertje" : "volledig spel"),
+    `oma's ${STRENGTH_LABELS[strength].toLowerCase()}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div>
       <div aria-live="polite">
         {/* A new key on every change, so a change fades in where everyone can see it. */}
         <p
-          key={summary}
-          className="animate-fade-in font-body text-[15px] text-chalk/80"
+          key={`${game} ${summary}`}
+          className="animate-fade-in font-body text-[15px] text-chalk/85 text-pretty"
         >
+          <span className="sr-only">{GAME_NAMES[game]}: </span>
           {summary}
         </p>
-        {level && (
-          <p className="font-body text-xs text-chalk/65 text-pretty">
-            {level.hint}.
-          </p>
-        )}
       </div>
-    );
-  }
-
-  const change = (next: Partial<NewTable>) =>
-    send({
-      type: "settings",
-      settings: { seats: table.seats, level: table.level, strength, ...next },
-    });
-  const people = table.chairs.filter((c) => c.kind === "person").length;
-  return (
-    <div className="-mt-3 short:-mt-2">
-      <Segmented
-        legend="Stoelen"
-        options={SEATS.map((n) => ({
-          value: n,
-          label: `${n}`,
-          // Fewer chairs than people would leave someone standing.
-          disabled: n < people,
-        }))}
-        value={table.seats}
-        onChange={(seats) => change({ seats })}
-      />
-      <Segmented
-        legend="Niveau"
-        options={LEVELS}
-        value={table.level}
-        onChange={(next) => change({ level: next })}
-        hint={level?.hint}
-      />
-      <div className="mt-3 short:mt-2">
-        <StrengthChoice
-          legend="Niveau van de oma's"
-          showLegend
-          value={strength}
-          onChange={(next) => change({ strength: next })}
-        />
-      </div>
+      {change || (
+        <p className="font-body text-xs text-chalk/65 text-pretty">
+          {levelHint(level, game)}.
+        </p>
+      )}
     </div>
   );
 }
@@ -116,7 +96,7 @@ function Invite({ code }: { code: string }) {
       </p>
       {/* On a low screen the link hides and the button sits beside the code. */}
       <div className="short:flex short:flex-wrap short:items-center short:justify-between short:gap-x-3">
-        <p className="mt-1 font-chalk text-4xl short:text-3xl tracking-[0.2em] text-chalk">
+        <p className="mt-1 font-chalk text-4xl tracking-[0.2em] text-chalk short:text-2xl sm:short:text-3xl">
           {code}
         </p>
         <p className="mt-1 font-body text-sm break-all text-chalk/75 select-all short:hidden">
@@ -147,6 +127,16 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
   const leave = useTables((s) => s.leave);
   const rejoin = useTables((s) => s.rejoin);
   const [fill, setFill] = useState(true);
+  // The host is changing the settings: they come in place of the chairs and the code.
+  const [changing, setChanging] = useState(false);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  const doneButton = useRef<HTMLButtonElement>(null);
+  const wasChanging = useRef(false);
+  useEffect(() => {
+    if (changing) doneButton.current?.focus();
+    else if (wasChanging.current) changeButton.current?.focus();
+    wasChanging.current = changing;
+  }, [changing]);
 
   const leaveButton = (
     <button
@@ -159,6 +149,8 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
   );
 
   if (!table) return null;
+  const settings = settingsOf(table);
+  const { game } = settings;
   let content: ReactNode;
   if (table.phase !== "waiting") {
     // The game goes on without you: a grandmother took your chair.
@@ -183,10 +175,46 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
     const isHost = host !== null && host === table.me;
     const people = table.chairs.filter((c) => c.kind === "person").length;
     const empty = table.chairs.filter((c) => c.kind === "empty").length;
-    const enough = people + (fill ? empty : 0) >= 2;
+    const needed = Math.min(...SEATS[game]);
+    const enough = people + (fill ? empty : 0) >= needed;
+    if (isHost && changing) {
+      return (
+        <WaitingBoard game={game} onOpenPrivacy={onOpenPrivacy}>
+          <div className="animate-fade-in">
+            <TableFields
+              value={settings}
+              people={people}
+              onChange={(next) => send({ type: "settings", settings: next })}
+            />
+            <button
+              ref={doneButton}
+              type="button"
+              onClick={() => setChanging(false)}
+              className={`${primaryButton} mt-4 w-full short:mt-3`}
+            >
+              Klaar
+            </button>
+          </div>
+        </WaitingBoard>
+      );
+    }
     content = (
       <>
-        <TableSettings table={table} isHost={isHost} />
+        <TableSummary
+          settings={settings}
+          change={
+            isHost && (
+              <button
+                ref={changeButton}
+                type="button"
+                onClick={() => setChanging(true)}
+                className={chalkLink}
+              >
+                Ander spel of andere instellingen
+              </button>
+            )
+          }
+        />
         <ol
           aria-label="Stoelen"
           className="mt-3 space-y-1 text-left short:mt-2 short:space-y-0"
@@ -238,7 +266,8 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
             </button>
             {!enough && (
               <p className="mt-2 font-body text-sm text-chalk/80 text-pretty">
-                Wacht op een medespeler, of vul de stoelen met oma's.
+                {GAME_NAMES[game]} speel je met minstens {needed}: wacht op een
+                medespeler, of vul de stoelen met oma's.
               </p>
             )}
           </div>
@@ -260,19 +289,37 @@ export function WaitingRoom({ onOpenPrivacy }: { onOpenPrivacy: () => void }) {
   }
 
   return (
+    <WaitingBoard game={game} onOpenPrivacy={onOpenPrivacy}>
+      {content}
+    </WaitingBoard>
+  );
+}
+
+/** The board of the waiting room, with the game of this table as its title. */
+function WaitingBoard({
+  game,
+  onOpenPrivacy,
+  children,
+}: {
+  game: GameId;
+  onOpenPrivacy: () => void;
+  children: ReactNode;
+}) {
+  return (
     <div className={boardLayer}>
       <HangingBoard labelledBy="table-title">
-        <p className="font-pencil text-2xl text-chalk/75 short:hidden">
-          Samen spelen
+        <p className="font-pencil text-[27px] leading-none text-chalk/80">
+          Aan tafel voor
         </p>
         <h1
+          key={game}
           id="table-title"
-          className="font-chalk text-4xl leading-tight text-chalk sm:text-5xl sm:short:text-4xl"
+          className="animate-fade-in font-chalk text-4xl leading-tight text-chalk sm:text-5xl sm:short:text-4xl"
         >
-          Aan tafel
+          {GAME_NAMES[game]}
         </h1>
         <ChalkRule />
-        {content}
+        {children}
         <button
           type="button"
           onClick={onOpenPrivacy}

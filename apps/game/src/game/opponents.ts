@@ -1,4 +1,5 @@
 import type { GameView, Strength } from "@lutgarden/engine";
+import type { GameId } from "@lutgarden/table";
 import { create } from "zustand";
 
 /**
@@ -39,8 +40,16 @@ export function strengthFor(
   return chosen;
 }
 
-/** At most this many grandmothers at the table at once, so four players with you. */
+/** At most this many grandmothers in Lutgarde at once, so four players with you. */
 export const MAX_OPPONENTS = 3;
+
+/** With how many grandmothers you can play each game: at least two players, or three. */
+export const OPPONENTS: Readonly<Record<GameId, { min: number; max: number }>> =
+  {
+    lutgarde: { min: 1, max: MAX_OPPONENTS },
+    presidenten: { min: 2, max: 3 },
+    koehandel: { min: 2, max: 4 },
+  };
 
 export function isGrandmother(name: string): name is Grandmother {
   return (GRANDMOTHERS as readonly string[]).includes(name);
@@ -125,3 +134,6 @@ export const useProgress = progressStore("lutgarden:beaten");
 export const usePresidentenProgress = progressStore(
   "lutgarden:beaten:presidenten",
 );
+
+/** Who you have beaten at Koehandel. */
+export const useKoehandelProgress = progressStore("lutgarden:beaten:koehandel");

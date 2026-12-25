@@ -1,4 +1,11 @@
-import { type TableView, TURN_SECONDS } from "@lutgarden/table";
+import {
+  type ChairView,
+  type GameId,
+  GRANDMOTHERS,
+  SEATS,
+  type TableView,
+  TURN_SECONDS,
+} from "@lutgarden/table";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type TableProblem, useTables } from "../game/tables";
@@ -10,7 +17,10 @@ import {
   paperOutlineButton,
 } from "./styles";
 
-/** The pieces of the screen that only exist at a table: hourglass, votes, notices, leaving. */
+/**
+ * The pieces of the screen that only exist at a table, the same for every game: hourglass,
+ * votes, notices, leaving.
+ */
 
 const TURN_MS = TURN_SECONDS * 1000;
 
@@ -28,7 +38,7 @@ const PROBLEMS: Record<TableProblem, string> = {
   paused: "Het spel staat op pauze.",
   "game-over": "Het spel is voorbij.",
   "not-your-turn": "Het is niet jouw beurt.",
-  "illegal-move": "Die zet mag niet. Kies andere kaarten.",
+  "illegal-move": "Die zet mag niet. Probeer iets anders.",
   "no-vote": "Die vraag is al beantwoord.",
   "bad-message": "Er ging iets mis. Probeer het opnieuw.",
   "too-fast": "Rustig aan: wacht even en probeer het opnieuw.",
@@ -38,6 +48,18 @@ const PROBLEMS: Record<TableProblem, string> = {
     "De tafels zijn niet bereikbaar. Kijk je verbinding na en probeer het opnieuw.",
   busy: "Er is nu geen tafel vrij. Probeer het zo meteen opnieuw.",
 };
+
+/** How many players a game needs at least, in words. */
+const AT_LEAST: Record<number, string> = { 3: "drie", 4: "vier" };
+
+/** The sentence for a problem; how many people a table needs depends on its game. */
+function problemText(problem: TableProblem, game: GameId | undefined): string {
+  const atLeast = game && AT_LEAST[SEATS[game][0] ?? 2];
+  if (problem === "too-few" && atLeast) {
+    return `Je moet minstens met ${atLeast} zijn: wacht op medespelers, of vul de stoelen met oma's.`;
+  }
+  return PROBLEMS[problem];
+}
 
 function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -52,6 +74,21 @@ export function joinNames(list: readonly string[]): string {
 /** A chair's name as you read it: "jij" for your own. */
 export function chairName(table: TableView, chair: number): string {
   return chair === table.me ? "jij" : (table.chairs[chair]?.name ?? "iemand");
+}
+
+/**
+ * What to say on the name tag of someone's seat: they are away, or a grandmother plays for
+ * them. Null when there is nothing special, as for a grandmother in her own chair.
+ */
+export function chairNote(chair: ChairView | undefined): string | null {
+  if (chair?.kind === "person" && !chair.connected) return "even weg";
+  if (
+    chair?.kind === "grandmother" &&
+    ![...GRANDMOTHERS, "Oma"].includes(chair.name)
+  ) {
+    return "een oma speelt";
+  }
+  return null;
 }
 
 /** Minutes and seconds: "1:47". */
@@ -342,6 +379,7 @@ export function LeaveTableButton({
 export function TableNotices() {
   const lost = useTables((s) => s.lost && s.table !== null);
   const problem = useTables((s) => s.problem);
+  const game = useTables((s) => s.table?.gameId);
   const dismiss = useTables((s) => s.dismiss);
 
   useEffect(() => {
@@ -362,7 +400,7 @@ export function TableNotices() {
           role="alert"
           className="pointer-events-auto flex max-w-sm animate-slip-in items-start gap-3 rounded-sm bg-beermat py-2 pr-2 pl-4 text-[15px] leading-snug text-ink shadow-[0_3px_8px_rgb(0_0_0/0.45)] text-pretty"
         >
-          <p className="py-0.5">{PROBLEMS[problem]}</p>
+          <p className="py-0.5">{problemText(problem, game)}</p>
           <button
             type="button"
             onClick={dismiss}

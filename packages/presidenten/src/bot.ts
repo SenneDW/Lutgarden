@@ -1,13 +1,21 @@
 import { nextRandom } from "@lutgarden/cards";
 import {
   ACE_POWER,
+  cardPower,
   type HandCard,
   type LegalPlay,
   legalPlays,
   power,
   WILD,
 } from "./plays";
-import type { Action, GameView, Play, Rank } from "./types";
+import {
+  type Action,
+  type GameView,
+  isJoker,
+  JOKERS,
+  type Play,
+  type Rank,
+} from "./types";
 
 /**
  * How well a computer player plays. None of them cheats: every level sees only its own view
@@ -16,13 +24,17 @@ import type { Action, GameView, Play, Rank } from "./types";
  *
  * - easy: puts down a random legal play, and passes now and then when it could follow.
  * - medium: plays its lowest play; leads its lowest rank in full; never breaks up a pair or
- *   triple to follow with fewer cards, and keeps its 2s unless they finish the hand.
+ *   triple to follow with fewer cards, and keeps its 2s and jokers until the hand is nearly
+ *   empty.
  * - hard: like medium, and counts the cards still out: passes rather than break a set or
  *   spend 2s or aces early, and uses high cards and 2s to take the lead once its hand is down
  *   to a few groups.
  * - master: plans its hand as groups and counts the leads it still needs: it takes the lead
  *   exactly when it can then go out, watches how many cards the others have left, and leads
  *   sizes that players with few cards can't follow.
+ *
+ * As president or vicepresident, easy and medium give their lowest cards away; hard and master
+ * rather get rid of a loose low card than break up a pair.
  */
 export const STRENGTHS = ["easy", "medium", "hard", "master"] as const;
 export type Strength = (typeof STRENGTHS)[number];
@@ -32,7 +44,7 @@ export interface BotOptions {
   strength?: Strength;
 }
 
-/** The cards of one rank in hand (2s are kept apart as wilds). */
+/** The cards of one rank in hand (2s and jokers are kept apart). */
 interface Group {
   rank: Rank;
   power: number;
@@ -67,6 +79,13 @@ export function chooseAction(
     if (c.face) hand.push({ id: c.id, card: c.face });
   }
   if (hand.length === 0) return null;
+  if (options.kind === "give") {
+    const careful = strength === "hard" || strength === "master";
+    return {
+      type: "give",
+      cardIds: giftFrom(hand, options.count, careful).map((h) => h.id),
+    };
+  }
   const toBeat =
     options.kind === "follow"
       ? { count: options.count, power: options.power }
@@ -108,10 +127,16 @@ function seededRandom(view: GameView): () => number {
 function groupsOf(hand: readonly HandCard[]): {
   groups: Group[];
   wilds: HandCard[];
+  jokers: HandCard[];
 } {
   const byRank = new Map<Rank, HandCard[]>();
   const wilds: HandCard[] = [];
+  const jokers: HandCard[] = [];
   for (const h of hand) {
+    if (isJoker(h.card)) {
+      jokers.push(h);
+      continue;
+    }
     if (h.card.rank === WILD) {
       wilds.push(h);
       continue;
@@ -126,17 +151,20 @@ function groupsOf(hand: readonly HandCard[]): {
     cards,
   }));
   groups.sort((a, b) => a.power - b.power);
-  return { groups, wilds };
+  return { groups, wilds, jokers };
 }
 
-/** How many separate plays it takes to get rid of this hand: one per rank, plus the 2s. */
+/**
+ * How many plays that may lose the lead it takes to get rid of this hand: one per rank, plus
+ * the 2s. A joker doesn't count: it takes the lead whenever you want.
+ */
 function groupCount(hand: readonly HandCard[]): number {
   const { groups, wilds } = groupsOf(hand);
   return groups.length + (wilds.length > 0 ? 1 : 0);
 }
 
-function groupSize(hand: readonly HandCard[], rank: Rank | null): number {
-  return hand.filter((h) => h.card.rank === rank).length;
+function groupSize(hand: readonly HandCard[], rank: Rank): number {
+  return hand.filter((h) => !isJoker(h.card) && h.card.rank === rank).length;
 }
 
 /** A play of a whole rank group, without 2s: following with it breaks nothing up. */
@@ -150,6 +178,38 @@ function isClean(hand: readonly HandCard[], play: LegalPlay): boolean {
 
 function leadGroup(group: Group): Action {
   return { type: "play", cardIds: group.cards.map((h) => h.id) };
+}
+
+/** What goes down when there are no ranks left to lead: a joker first, then the 2s together. */
+function leadLast(hand: readonly HandCard[]): Action {
+  const { wilds, jokers } = groupsOf(hand);
+  const cards = jokers.length > 0 ? jokers.slice(0, 1) : wilds;
+  return { type: "play", cardIds: cards.map((h) => h.id) };
+}
+
+/**
+ * The cards to give away: the lowest ones or, when careful, those that leave the best hand. A
+ * rank less to play is worth about four steps in rank.
+ */
+function giftFrom(
+  hand: readonly HandCard[],
+  count: number,
+  careful: boolean,
+): HandCard[] {
+  const lowest = [...hand].sort(
+    (a, b) => cardPower(a.card) - cardPower(b.card),
+  );
+  if (!careful) return lowest.slice(0, count);
+  const choices =
+    count === 1
+      ? lowest.map((h) => [h])
+      : lowest.flatMap((a, i) => lowest.slice(i + 1).map((b) => [a, b]));
+  const cost = (gift: readonly HandCard[]) =>
+    gift.reduce((sum, h) => sum + cardPower(h.card), 0) +
+    4 * groupCount(hand.filter((h) => !gift.includes(h)));
+  return choices.reduce((best, gift) =>
+    cost(gift) < cost(best) ? gift : best,
+  );
 }
 
 function rest(hand: readonly HandCard[], play: LegalPlay): HandCard[] {
@@ -168,13 +228,13 @@ function playEasy({ view, toBeat, plays }: Table): Action {
 
 function playMedium({ hand, toBeat, plays }: Table): Action {
   if (!toBeat) {
-    const { groups, wilds } = groupsOf(hand);
-    const lowest = groups[0];
-    if (lowest) return leadGroup(lowest);
-    return { type: "play", cardIds: wilds.map((h) => h.id) };
+    const lowest = groupsOf(hand).groups[0];
+    return lowest ? leadGroup(lowest) : leadLast(hand);
   }
   const clean = plays.find((p) => isClean(hand, p));
-  return clean ? playAction(clean) : PASS;
+  if (clean) return playAction(clean);
+  const special = plays.filter((p) => p.wilds > 0 || p.natural === null).at(-1);
+  return special && groupCount(hand) <= 2 ? playAction(special) : PASS;
 }
 
 // --- Card counting --------------------------------------------------------------------------
@@ -185,11 +245,13 @@ class Counter {
   readonly opponents: { cards: number; passed: boolean }[];
 
   constructor(view: GameView, hand: readonly HandCard[]) {
-    this.unseen = Array.from({ length: 14 }, (_, rank) =>
-      rank === 0 ? 0 : 4 - (view.played[rank] ?? 0),
+    this.unseen = Array.from(
+      { length: 14 },
+      (_, rank) => (rank === 0 ? JOKERS.length : 4) - (view.played[rank] ?? 0),
     );
-    for (const h of hand) {
-      this.unseen[h.card.rank] = (this.unseen[h.card.rank] ?? 0) - 1;
+    for (const { card } of hand) {
+      const rank = isJoker(card) ? 0 : card.rank;
+      this.unseen[rank] = (this.unseen[rank] ?? 0) - 1;
     }
     this.opponents = view.players.flatMap((p, i) =>
       i === view.me || p.hand.length === 0
@@ -199,15 +261,16 @@ class Counter {
   }
 
   /**
-   * Whether some unseen cards could match or beat this play: enough cards of a rank at least
-   * as strong, with the unseen 2s helping out.
+   * Whether some unseen cards could beat this play: enough cards of a higher rank, with the
+   * unseen 2s helping out. An unseen joker always could, but players keep theirs for later, so
+   * that risk is taken.
    */
   beatable({ count, power: p }: Play): boolean {
     const wilds = this.unseen[WILD] ?? 0;
-    if (wilds >= count) return true;
     for (let rank = 1; rank <= 13; rank++) {
-      if (rank === WILD || power(rank as Rank) < p) continue;
-      if ((this.unseen[rank] ?? 0) + wilds >= count) return true;
+      if (rank === WILD || power(rank as Rank) <= p) continue;
+      const naturals = this.unseen[rank] ?? 0;
+      if (naturals > 0 && naturals + wilds >= count) return true;
     }
     return false;
   }
@@ -236,7 +299,8 @@ function groupPlay(group: Group): Play {
 
 /**
  * The groups of a hand as leads, with the 2s added to the strongest group (where they turn
- * it into a winner most often) or, when there is no other card, as a group of aces.
+ * it into a winner most often) or, when there is no other card, as a group of aces. Jokers are
+ * left out: they never lose the lead.
  */
 function plannedLeads(hand: readonly HandCard[]): Play[] {
   const { groups, wilds } = groupsOf(hand);
@@ -262,21 +326,22 @@ function losingLeads(counter: Counter, hand: readonly HandCard[]): number {
 function playHard({ view, hand, toBeat, plays }: Table): Action {
   const counter = new Counter(view, hand);
   const groups = groupCount(hand);
-  const few = groups <= 2;
+  const few = groups <= 3;
 
   if (!toBeat) {
-    const { groups: byRank, wilds } = groupsOf(hand);
+    const { groups: byRank, jokers } = groupsOf(hand);
+    // A joker keeps the lead, and then the last rank goes down.
+    if (byRank.length <= 1 && jokers.length > 0) return leadLast(hand);
     if (few) {
       const winner = byRank.find((g) => counter.wins(groupPlay(g), false));
       if (winner && byRank.length > 1) return leadGroup(winner);
     }
     const lowest = byRank[0];
-    if (lowest) return leadGroup(lowest);
-    return { type: "play", cardIds: wilds.map((h) => h.id) };
+    return lowest ? leadGroup(lowest) : leadLast(hand);
   }
 
   const clean = plays.find(
-    (p) => isClean(hand, p) && (p.power < ACE_POWER || groups <= 3),
+    (p) => isClean(hand, p) && (p.power < ACE_POWER || groups <= 5),
   );
   if (clean) return playAction(clean);
   if (few) {
@@ -304,7 +369,7 @@ function playMaster({ view, hand, toBeat, plays }: Table): Action {
 
   const danger = fewest <= 2;
   const clean = plays.find(
-    (p) => isClean(hand, p) && (p.power < ACE_POWER || groups <= 3 || danger),
+    (p) => isClean(hand, p) && (p.power < ACE_POWER || groups <= 5 || danger),
   );
   if (clean) return playAction(clean);
 
@@ -325,11 +390,12 @@ function leadMaster(
   hand: readonly HandCard[],
   fewest: number,
 ): Action {
-  const { groups, wilds } = groupsOf(hand);
-  if (groups.length === 0) {
-    return { type: "play", cardIds: wilds.map((h) => h.id) };
+  const { groups, jokers } = groupsOf(hand);
+  if (groups.length === 0) return leadLast(hand);
+  // It can go out from here: lead a joker or another winner first, so it keeps the lead.
+  if (losingLeads(counter, hand) <= 1 && jokers.length > 0) {
+    return leadLast(hand);
   }
-  // It can go out from here: lead a winner first, so it keeps the lead.
   if (losingLeads(counter, hand) <= 1 && groups.length > 1) {
     const winner = [...groups]
       .reverse()

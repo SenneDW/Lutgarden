@@ -1,13 +1,50 @@
-import type { Card, CardId, CardView, GameView, Suit } from "@lutgarden/engine";
+import type { Card, CardId, Suit } from "@lutgarden/engine";
+import type { Animal, MoneyValue } from "@lutgarden/koehandel";
+import {
+  cardPower,
+  isJoker,
+  type Card as PlayingCard,
+} from "@lutgarden/presidenten";
 
 export type Vec3 = [number, number, number];
+
+/** What the front of a card shows: a playing card or joker, or one of Koehandel's own cards. */
+export type Face = PlayingCard | { animal: Animal } | { money: MoneyValue };
+
+/** A playing card on the table: `face` is null when you can't know it. */
+export interface TableCard {
+  id: CardId;
+  face: PlayingCard | null;
+}
+
+/**
+ * What lies on the table in the games with playing cards: a face-down stack, a face-up pile and
+ * the hands. Lutgarde's view is one as it is; Presidenten makes one out of its own.
+ */
+export interface TablePicture {
+  me: number;
+  dealer: number;
+  players: readonly { hand: readonly TableCard[] }[];
+  drawPile: readonly TableCard[];
+  discardPile: readonly TableCard[];
+  /** Cards on the stack that came out of a hand and are shown on the pile first. */
+  shown?: readonly CardId[];
+}
+
+/** The kinds of cards in the café. Each kind has its own back. */
+export type CardKind = "playing" | "animal" | "money";
 
 /** Where a card should be on the table. Cards animate towards their pose. */
 export interface CardPose {
   position: Vec3;
   /** Euler XYZ. A face-up card lying flat is [-π/2, 0, spin]; face down adds π on y. */
   rotation: Vec3;
-  face: Card | null;
+  /** Null when you can't know it: then both sides show the back. */
+  face: Face | null;
+  /** Which back it has; a playing card when left out. */
+  kind?: CardKind;
+  /** Its size next to a playing card in your hand; 1 when left out. */
+  scale?: number;
 }
 
 export const CARD_WIDTH = 1;
@@ -18,7 +55,17 @@ const FLAT = -Math.PI / 2;
 const STACK_STEP = 0.009;
 const STACK_BASE = 0.006;
 /** How far your hand leans towards you, so you can read it. */
-const HAND_TILT = 0.8;
+export const HAND_TILT = 0.8;
+
+/**
+ * How high the middle of a card in your hand has to be to stay clear of the table. The hand
+ * leans, so its cards reach down to the table; one turned by `spin` reaches lower with a corner.
+ */
+export function handHeight(spin: number): number {
+  const reach =
+    (CARD_WIDTH * Math.abs(Math.sin(spin)) + CARD_HEIGHT * Math.cos(spin)) / 2;
+  return reach * Math.sin(HAND_TILT) + CARD_THICKNESS + 0.01;
+}
 
 /**
  * A grandmother's place at the table: her hand fans out around (x, z), turned by `angle`
@@ -43,7 +90,7 @@ export interface TableShape {
   myHandZ: number;
   myHandWidth: number;
   myHandStep: number;
-  /** Where the grandmothers sit, for one, two or three of them, in turn order. */
+  /** Where the others sit, for one up to four of them, in turn order. */
   seats: readonly (readonly Seat[])[];
   /** The green card mat under the piles and the grandmothers' hands. */
   matWidth: number;
@@ -89,6 +136,41 @@ const WIDE: TableShape = {
         width: 2.0,
         step: 0.32,
         tag: [2.8, -2.55],
+      },
+    ],
+    // With five at the table, two sit across from you.
+    [
+      {
+        x: -2.8,
+        z: -0.35,
+        angle: Math.PI / 2,
+        width: 1.55,
+        step: 0.28,
+        tag: [-2.95, -2.2],
+      },
+      {
+        x: -1.22,
+        z: -2.6,
+        angle: 0,
+        width: 1.2,
+        step: 0.24,
+        tag: [-1.22, -1.55],
+      },
+      {
+        x: 1.22,
+        z: -2.6,
+        angle: 0,
+        width: 1.2,
+        step: 0.24,
+        tag: [1.22, -1.55],
+      },
+      {
+        x: 2.8,
+        z: -0.35,
+        angle: -Math.PI / 2,
+        width: 1.55,
+        step: 0.28,
+        tag: [2.95, -2.2],
       },
     ],
   ],
@@ -138,6 +220,41 @@ const NARROW: TableShape = {
       { x: 0, z: -2.05, angle: 0, width: 0.25, step: 0.05, tag: [0, -1.1] },
       { x: 1.3, z: -1.95, angle: 0, width: 0.25, step: 0.05, tag: [1.3, -1.0] },
     ],
+    // Four of them: the two in the middle sit a little further back, so the names fit.
+    [
+      {
+        x: -1.38,
+        z: -1.6,
+        angle: 0,
+        width: 0.12,
+        step: 0.02,
+        tag: [-1.42, -0.72],
+      },
+      {
+        x: -0.48,
+        z: -2.25,
+        angle: 0,
+        width: 0.12,
+        step: 0.02,
+        tag: [-0.48, -1.32],
+      },
+      {
+        x: 0.48,
+        z: -2.25,
+        angle: 0,
+        width: 0.12,
+        step: 0.02,
+        tag: [0.48, -1.32],
+      },
+      {
+        x: 1.38,
+        z: -1.6,
+        angle: 0,
+        width: 0.12,
+        step: 0.02,
+        tag: [1.42, -0.72],
+      },
+    ],
   ],
   matWidth: 3.9,
   matDepth: 4.4,
@@ -167,7 +284,7 @@ export function jitter(id: CardId, salt = 0): number {
 export function stackPose(
   shape: TableShape,
   index: number,
-  face: Card | null,
+  face: PlayingCard | null,
 ): CardPose {
   return {
     position: [shape.drawX, STACK_BASE + index * STACK_STEP, shape.pileZ],
@@ -179,7 +296,7 @@ export function stackPose(
 /** The i-th card from the bottom of the discard pile: face up, a little untidy. */
 export function discardPose(
   shape: TableShape,
-  card: CardView,
+  card: TableCard,
   index: number,
 ): CardPose {
   return {
@@ -203,9 +320,10 @@ const SUIT_ORDER: Record<Suit, number> = {
 
 /**
  * How you sort your hand: by suit ("kleur"), then rank, so straights sit together; or by
- * rank ("waarde"), then suit, so doubles sit together.
+ * rank ("waarde"), then suit, so doubles sit together. Presidenten has its own order of ranks
+ * ("power"), and there your cards lie as you got them ("dealt") until you sort them.
  */
-export type HandSort = "suit" | "rank" | "power";
+export type HandSort = "suit" | "rank" | "power" | "dealt";
 
 function bySuit(a: Card, b: Card): number {
   return SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit] || a.rank - b.rank;
@@ -215,40 +333,38 @@ function byRank(a: Card, b: Card): number {
   return a.rank - b.rank || SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit];
 }
 
-/** Presidenten's order: 3 lowest, then up to the ace, and the wild 2s at the end. */
-function presidentenPower(card: Card): number {
-  if (card.rank === 2) return 13;
-  if (card.rank === 1) return 12;
-  return card.rank;
+/** Presidenten's order: 3 lowest, then up to the ace, the wild 2s and the jokers at the end. */
+function byPower(a: PlayingCard, b: PlayingCard): number {
+  const steps = cardPower(a) - cardPower(b);
+  if (steps !== 0 || isJoker(a) || isJoker(b)) return steps;
+  return SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit];
 }
 
-function byPower(a: Card, b: Card): number {
-  return (
-    presidentenPower(a) - presidentenPower(b) ||
-    SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit]
-  );
-}
+const COMPARE = { suit: bySuit, rank: byRank };
 
-const COMPARE: Record<HandSort, (a: Card, b: Card) => number> = {
-  suit: bySuit,
-  rank: byRank,
-  power: byPower,
-};
+function compareFaces(
+  a: PlayingCard,
+  b: PlayingCard,
+  sort: Exclude<HandSort, "dealt">,
+): number {
+  // Only Presidenten has jokers, and it always sorts by power.
+  if (sort === "power" || isJoker(a) || isJoker(b)) return byPower(a, b);
+  return COMPARE[sort](a, b);
+}
 
 /**
  * A player's hand in the order it lies on the table. Your own hand is sorted the way you
  * chose; the grandmothers' cards lie as they got them.
  */
 export function handOrder(
-  view: GameView,
+  view: TablePicture,
   player: number,
   sort: HandSort = "suit",
-): CardView[] {
+): TableCard[] {
   const hand = view.players[player]?.hand ?? [];
-  if (player !== view.me) return [...hand];
-  const compare = COMPARE[sort];
+  if (player !== view.me || sort === "dealt") return [...hand];
   return [...hand].sort((a, b) =>
-    a.face && b.face ? compare(a.face, b.face) : 0,
+    a.face && b.face ? compareFaces(a.face, b.face, sort) : 0,
   );
 }
 
@@ -257,7 +373,7 @@ function fanSpacing(count: number, maxWidth: number, maxStep: number) {
 }
 
 export function layout(
-  view: GameView,
+  view: TablePicture,
   narrow = false,
   sort: HandSort = "suit",
 ): Map<CardId, CardPose> {
@@ -274,14 +390,16 @@ export function layout(
 
   const mine = handOrder(view, view.me, sort);
   const step = fanSpacing(mine.length, shape.myHandWidth, shape.myHandStep);
+  const spin = 0.045;
+  const height = handHeight(((mine.length - 1) / 2) * spin);
   mine.forEach((card, i) => {
     const offset = i - (mine.length - 1) / 2;
     // As in a real hand, each card lies on top of the one on its left (a little closer to
     // you), so every top-left corner (rank and suit) stays visible. A card that lifts slides
     // up in its own plane (see Card3D), so it never comes in front of its neighbour.
     poses.set(card.id, {
-      position: [offset * step, 0.5 + i * 0.004, shape.myHandZ + i * 0.02],
-      rotation: [FLAT + HAND_TILT, 0, -offset * 0.045],
+      position: [offset * step, height + i * 0.004, shape.myHandZ + i * 0.02],
+      rotation: [FLAT + HAND_TILT, 0, -offset * spin],
       face: card.face,
     });
   });
@@ -317,7 +435,7 @@ export function layout(
 
 /** Every other player with her seat, in turn order starting left of you. */
 export function seatsOf(
-  view: GameView,
+  view: TablePicture,
   shape: TableShape,
 ): [player: number, seat: Seat][] {
   const count = view.players.length;
@@ -332,10 +450,10 @@ export function seatsOf(
 }
 
 /**
- * The four queens fanned out next to the deck on the home screen: the cards that do something
- * special in this game.
+ * The cards fanned out next to the deck on the home screen: the four queens, or whatever is
+ * special in the game you are looking at.
  */
-export function homeFan(shape: TableShape, faces: readonly Card[]): CardPose[] {
+export function homeFan(shape: TableShape, faces: readonly Face[]): CardPose[] {
   return faces.map((face, i) => {
     const angle = (i - (faces.length - 1) / 2) * 0.3;
     return {

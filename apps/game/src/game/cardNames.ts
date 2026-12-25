@@ -1,4 +1,5 @@
-import type { Card, Rank, Suit } from "@lutgarden/engine";
+import type { Rank, Suit } from "@lutgarden/engine";
+import { type Card, isJoker, type Joker } from "@lutgarden/presidenten";
 
 /**
  * Dutch card names, as used in the Lutgarde rules. Corner letters: A (aas), H (heer),
@@ -43,8 +44,14 @@ export const SUIT_NAMES: Record<Suit, string> = {
   spades: "schoppen",
 };
 
-/** "harten dame", "klaveren 7". */
+const JOKER_NAMES: Record<Joker["joker"], string> = {
+  red: "rode joker",
+  black: "zwarte joker",
+};
+
+/** "harten dame", "klaveren 7", "rode joker". */
 export function cardName(card: Card): string {
+  if (isJoker(card)) return JOKER_NAMES[card.joker];
   return `${SUIT_NAMES[card.suit]} ${RANK_NAMES[card.rank]}`;
 }
 

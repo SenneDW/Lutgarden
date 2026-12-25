@@ -20,7 +20,7 @@ function Example({ children }: { children: ReactNode }) {
   );
 }
 
-/** The rules of Presidenten as this game plays them (the base rules, without variants). */
+/** The rules of Presidenten as this game plays them (see docs/hub.md). */
 function RulesContent() {
   return (
     <div className="space-y-6 text-[15px] leading-relaxed">
@@ -28,15 +28,15 @@ function RulesContent() {
         <p>
           Raak als eerste al je kaarten kwijt. Wie eerst uit is, wordt{" "}
           <strong>president</strong>; wie als laatste nog kaarten heeft, is de{" "}
-          <strong>foet</strong>. Je titel telt in de volgende ronde.
+          <strong>grote stront</strong>. Je titel telt in de volgende ronde.
         </p>
       </Section>
 
       <Section title="Start van het spel">
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            Je speelt met een standaard kaartspel van 52 kaarten, met 3 of 4
-            spelers: jij en twee of drie oma's.
+            Je speelt met een kaartspel van 52 kaarten en 2 jokers, met 3, 4 of
+            5 spelers.
           </li>
           <li>
             Alle kaarten worden gedeeld. Blijven er kaarten over, dan gaan die
@@ -44,7 +44,7 @@ function RulesContent() {
           </li>
           <li>
             In de eerste ronde begint wie de meeste 3's heeft. Daarna begint de
-            foet, die ook deelt.
+            grote stront, die ook deelt.
           </li>
         </ul>
       </Section>
@@ -55,15 +55,21 @@ function RulesContent() {
           kleur telt niet.
         </p>
         <p>
-          De <strong>2</strong> is een jokerkaart: je mag hem bij andere kaarten
-          leggen, en dan telt hij als die kaart. Leg je alleen 2's, dan tellen
-          ze als azen.
+          De <strong>2</strong> leg je altijd bij een andere kaart, en dan telt
+          hij als die kaart. Heb je alleen nog 2's, dan mag je ze wel zonder
+          andere kaart leggen. Ze tellen dan als azen.
+        </p>
+        <p>
+          De <strong>joker</strong> slaat alles, ook twee of meer azen. Je legt
+          hem altijd alleen. Niemand kan erboven, dus de slag is meteen voor
+          jou.
         </p>
         <Example>
           <Chip rank="9" suit="♣" />
-          <Chip rank="2" suit="♥" /> is een paar negens.{" "}
-          <Chip rank="2" suit="♠" />
-          <Chip rank="2" suit="♦" /> is een paar azen.
+          <Chip rank="2" suit="♥" /> is een paar negens. Op{" "}
+          <Chip rank="A" suit="♠" />
+          <Chip rank="A" suit="♦" /> kan alleen nog een{" "}
+          <Chip rank="Joker" red />.
         </Example>
       </Section>
 
@@ -74,8 +80,8 @@ function RulesContent() {
             enkele, een paar, drie of vier gelijke.
           </li>
           <li>
-            De volgende legt evenveel kaarten, van dezelfde waarde of hoger. Wil
-            of kan je dat niet, dan pas je.
+            De volgende legt evenveel kaarten die hoger zijn, of een joker. Even
+            hoog is niet genoeg. Wil of kan je niet, dan pas je.
           </li>
           <li>
             Wie past, doet niet meer mee in die slag. Je mag pas weer leggen in
@@ -89,10 +95,11 @@ function RulesContent() {
         </ul>
         <Example>
           op <Chip rank="7" suit="♥" />
-          <Chip rank="7" suit="♠" /> mag <Chip rank="7" suit="♦" />
-          <Chip rank="7" suit="♣" /> of <Chip rank="B" suit="♥" />
-          <Chip rank="2" suit="♣" />, maar niet <Chip rank="H" suit="♥" />{" "}
-          alleen: je moet er twee leggen.
+          <Chip rank="7" suit="♠" /> mag <Chip rank="8" suit="♦" />
+          <Chip rank="8" suit="♣" /> of <Chip rank="B" suit="♥" />
+          <Chip rank="2" suit="♣" />, maar niet <Chip rank="7" suit="♦" />
+          <Chip rank="7" suit="♣" />, want dat is even hoog. Ook{" "}
+          <Chip rank="H" suit="♥" /> alleen mag niet: je moet er twee leggen.
         </Example>
       </Section>
 
@@ -103,35 +110,46 @@ function RulesContent() {
           titel:
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li>Met 3 spelers: president, burger en foet.</li>
-          <li>Met 4 spelers: president, vicepresident, vicefoet en foet.</li>
+          <li>Met 3 spelers: president, burger en grote stront.</li>
+          <li>
+            Met 4 spelers: president, vicepresident, vicestront en grote stront.
+          </li>
+          <li>
+            Met 5 spelers: president, vicepresident, burger, vicestront en grote
+            stront.
+          </li>
         </ul>
       </Section>
 
       <Section title="Kaarten ruilen">
-        <p>Vanaf de tweede ronde ruilen de spelers na het delen kaarten:</p>
+        <p>
+          Vanaf de tweede ronde ruilen de spelers na het delen kaarten, allemaal
+          tegelijk:
+        </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            De foet geeft de twee beste kaarten aan de president en krijgt de
-            twee slechtste kaarten van de president terug.
+            De grote stront geeft de twee beste kaarten aan de president. De
+            president kiest zelf welke twee kaarten de grote stront terugkrijgt.
           </li>
           <li>
-            Met 4 spelers geeft de vicefoet de beste kaart aan de vicepresident
-            en krijgt de slechtste kaart van de vicepresident terug.
+            Met 4 of 5 spelers geeft de vicestront de beste kaart aan de
+            vicepresident, en die kiest welke kaart de vicestront terugkrijgt.
           </li>
+          <li>De burger ruilt niet.</li>
         </ul>
         <p>
-          De 2's zijn de beste kaarten, dan de azen, de heren enzovoort. Het
-          spel ruilt voor je.
+          De jokers zijn de beste kaarten, dan de 2's, de azen, de heren
+          enzovoort. Moet jij je beste kaarten geven, dan doet het spel dat voor
+          je.
         </p>
       </Section>
 
       <Section title="Punten">
         <p>
           Na elke ronde krijg je punten voor je plaats: met 4 spelers krijgt de
-          president 3 punten, de vicepresident 2, de vicefoet 1 en de foet 0.
-          Met 3 spelers is dat 2, 1 en 0. Wie als eerste 10 punten heeft, wint
-          het spel.
+          president 3 punten, de vicepresident 2, de vicestront 1 en de grote
+          stront 0. Met 5 spelers is dat 4, 3, 2, 1 en 0, met 3 spelers 2, 1 en
+          0. Wie als eerste 10 punten heeft, wint het spel.
         </p>
       </Section>
     </div>

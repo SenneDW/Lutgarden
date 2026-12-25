@@ -1,18 +1,28 @@
 import { shuffle, standardDeck } from "@lutgarden/cards";
-import { isValidPlay, power, WILD } from "./plays";
-import type {
-  Action,
-  ApplyResult,
-  Card,
-  CardId,
-  CardView,
-  Exchange,
-  GameState,
-  GameView,
-  LastMove,
-  Place,
-  Play,
-  TurnOptions,
+import {
+  cardPower,
+  isValidPlay,
+  JOKER_POWER,
+  legalPlays,
+  playOf,
+  WILD,
+} from "./plays";
+import {
+  type Action,
+  type ApplyResult,
+  type Card,
+  type CardId,
+  type CardView,
+  type Exchange,
+  type GameState,
+  type GameView,
+  isJoker,
+  JOKERS,
+  type LastMove,
+  type Place,
+  type Play,
+  type Rank,
+  type TurnOptions,
 } from "./types";
 
 export const MIN_PLAYERS = 3;
@@ -21,10 +31,21 @@ export const MAX_PLAYERS = 5;
 export const SCORE_TARGET = 10;
 
 const PLACES: Record<number, readonly Place[]> = {
-  3: ["president", "burger", "foet"],
-  4: ["president", "vicepresident", "vicefoet", "foet"],
-  5: ["president", "vicepresident", "burger", "vicefoet", "foet"],
+  3: ["president", "burger", "stront"],
+  4: ["president", "vicepresident", "vicestront", "stront"],
+  5: ["president", "vicepresident", "burger", "vicestront", "stront"],
 };
+
+/** Who swaps how many cards from the second round on; the highest title chooses first. */
+const SWAPS: readonly { high: Place; low: Place; count: number }[] = [
+  { high: "president", low: "stront", count: 2 },
+  { high: "vicepresident", low: "vicestront", count: 1 },
+];
+
+/** The 52 cards and both jokers, unshuffled. */
+export function fullDeck(): Card[] {
+  return [...standardDeck(), ...JOKERS.map((joker) => ({ joker }))];
+}
 
 /** The titles by finishing index (0 = first out) for a table of this size. */
 export function placesFor(playerCount: number): readonly Place[] {
@@ -54,7 +75,7 @@ export function createGame({
   if (count > MAX_PLAYERS) throw new Error("A game takes 5 players at most");
 
   const empty: GameState = {
-    version: 1,
+    version: 3,
     cards: {},
     players: playerNames.map((name) => ({ name, hand: [] })),
     trick: [],
@@ -91,16 +112,19 @@ function seatsAfter(seat: number, count: number): number[] {
   return Array.from({ length: count }, (_, k) => (seat + 1 + k) % count);
 }
 
-function countRank(state: GameState, hand: readonly CardId[], rank: number) {
-  return hand.filter((id) => cardOf(state, id).rank === rank).length;
+/** The rank of a card; a joker has none. */
+const rankOf = (card: Card): Rank | null => (isJoker(card) ? null : card.rank);
+
+function countRank(state: GameState, hand: readonly CardId[], rank: Rank) {
+  return hand.filter((id) => rankOf(cardOf(state, id)) === rank).length;
 }
 
 /**
- * Shuffles a fresh deck and deals all 52 cards, one at a time from the dealer's left. Card
+ * Shuffles a fresh deck and deals all 54 cards, one at a time from the dealer's left. Card
  * ids are new, so they say nothing. When the cards don't divide evenly, the leftover cards
  * go one each to the players with the fewest 2s (ties: in seat order from the dealer's left).
- * Round 1 is started by the player with the most 3s; later rounds by the dealer (the foet),
- * after the exchange.
+ * Round 1 is started by the player with the most 3s; later rounds by the dealer (the stront),
+ * once the president and the vicepresident have chosen what they give away.
  */
 function deal(
   state: GameState,
@@ -108,7 +132,7 @@ function deal(
   round: number,
   places: Place[] | null,
 ): GameState {
-  const [order, rng] = shuffle(standardDeck(), state.rng);
+  const [order, rng] = shuffle(fullDeck(), state.rng);
   const cards: Record<CardId, Card> = {};
   let nextId = state.nextId;
   const deck = order.map((card) => {
@@ -133,31 +157,19 @@ function deal(
     hands[seat]?.push(deck.pop() as CardId);
   }
 
-  let exchange: Exchange[] = [];
-  let starter = dealer;
-  if (places) {
-    exchange = exchangeFor(dealt, hands, places);
-    for (const { from, to, cardIds } of exchange) {
-      hands[from] = (hands[from] ?? []).filter((id) => !cardIds.includes(id));
-      hands[to] = [...(hands[to] ?? []), ...cardIds];
-    }
-  } else {
-    const threes = (seat: number) => countRank(dealt, hands[seat] ?? [], 3);
-    starter = seats.reduce((best, seat) =>
-      threes(seat) > threes(best) ? seat : best,
-    );
-  }
-
-  return {
-    ...state,
-    cards,
+  const threes = (seat: number) => countRank(dealt, hands[seat] ?? [], 3);
+  const starter = places
+    ? dealer
+    : seats.reduce((best, seat) => (threes(seat) > threes(best) ? seat : best));
+  const ready: GameState = {
+    ...dealt,
     players: state.players.map((p, i) => ({ ...p, hand: hands[i] ?? [] })),
     trick: [],
     cleared: [],
     passed: state.players.map(() => false),
     finished: [],
     places,
-    exchange,
+    exchange: [],
     phase: "playing",
     current: starter,
     dealer,
@@ -167,46 +179,83 @@ function deal(
     rng,
     nextId,
   };
+  return places ? nextGiver(ready) : ready;
+}
+
+/** The player with this title in this round; -1 when a table this size doesn't have it. */
+const seatOf = (state: GameState, place: Place) =>
+  state.places?.indexOf(place) ?? -1;
+
+/** How many cards this player may choose to give, and to whom; null for everyone else. */
+function giftOf(state: GameState, player: number) {
+  const swap = SWAPS.find(({ high }) => seatOf(state, high) === player);
+  return swap ? { count: swap.count, to: seatOf(state, swap.low) } : null;
+}
+
+/** This player's cards from the best to the worst. Equal cards: the one dealt first. */
+function bestFirst(state: GameState, player: number): CardId[] {
+  const strength = (id: CardId) => cardPower(cardOf(state, id));
+  return [...(state.players[player]?.hand ?? [])].sort(
+    (a, b) => strength(b) - strength(a),
+  );
+}
+
+/** The next one to choose what they give; after the last one the cards change hands. */
+function nextGiver(state: GameState): GameState {
+  const next = SWAPS.map(({ high }) => seatOf(state, high)).find(
+    (seat) => seat >= 0 && !state.exchange.some((e) => e.from === seat),
+  );
+  if (next === undefined) return changeHands(state);
+  return { ...state, phase: "exchange", current: next };
+}
+
+function give(
+  state: GameState,
+  from: number,
+  to: number,
+  ids: readonly CardId[],
+): GameState {
+  const cards = ids.map((id) => ({ id, card: cardOf(state, id) }));
+  return nextGiver({
+    ...state,
+    exchange: [...state.exchange, { from, to, cards }],
+    turn: state.turn + 1,
+  });
 }
 
 /**
- * The exchange at the start of a round, from the hands as dealt (everyone gives at the same
- * time): the foet gives their 2 best cards to the president and gets the president's 2 worst;
- * with 4 or more players the vicefoet gives their best card to the vicepresident and gets
- * their worst. 2s count as the best cards. Equal cards: the one dealt first.
+ * Everyone gives at the same time: the stront their 2 best cards for the 2 the president chose,
+ * the vicestront their best for the one of the vicepresident. A joker is the best card, then a 2.
+ * The ids stay where they are and get the other's cards (see `Exchange`). Then the stront leads.
  */
-function exchangeFor(
-  state: GameState,
-  hands: readonly CardId[][],
-  places: readonly Place[],
-): Exchange[] {
-  const seatOf = (place: Place) => places.indexOf(place);
-  const strength = (id: CardId) => power(cardOf(state, id).rank);
-  const best = (seat: number, n: number) =>
-    [...(hands[seat] ?? [])]
-      .sort((a, b) => strength(b) - strength(a))
-      .slice(0, n);
-  const worst = (seat: number, n: number) =>
-    [...(hands[seat] ?? [])]
-      .sort((a, b) => strength(a) - strength(b))
-      .slice(0, n);
-
-  const swap = (high: Place, low: Place, n: number): Exchange[] => {
-    const top = seatOf(high);
-    const bottom = seatOf(low);
-    if (top < 0 || bottom < 0) return [];
-    return [
-      { from: bottom, to: top, cardIds: best(bottom, n) },
-      { from: top, to: bottom, cardIds: worst(top, n) },
-    ];
+function changeHands(state: GameState): GameState {
+  const cards = { ...state.cards };
+  const exchange = state.exchange.flatMap((down): Exchange[] => {
+    const up: Exchange = {
+      from: down.to,
+      to: down.from,
+      cards: bestFirst(state, down.to)
+        .slice(0, down.cards.length)
+        .map((id) => ({ id, card: cardOf(state, id) })),
+    };
+    down.cards.forEach((given, i) => {
+      const got = up.cards[i];
+      if (!got) return;
+      cards[given.id] = got.card;
+      cards[got.id] = given.card;
+    });
+    return [up, down];
+  });
+  return {
+    ...state,
+    cards,
+    exchange,
+    phase: "playing",
+    current: state.leader,
   };
-  return [
-    ...swap("president", "foet", 2),
-    ...swap("vicepresident", "vicefoet", 1),
-  ];
 }
 
-/** Deals the next round after a round has been scored: the foet deals, swaps and starts. */
+/** Deals the next round after a round has been scored: the stront deals and, after the exchange, starts. */
 export function startNextRound(state: GameState): GameState {
   if (state.phase !== "round-over" || !state.lastRound) return state;
   const titles = placesFor(state.players.length);
@@ -214,26 +263,24 @@ export function startNextRound(state: GameState): GameState {
   state.lastRound.order.forEach((seat, index) => {
     places[seat] = titles[index] as Place;
   });
-  const foet = state.lastRound.order.at(-1) as number;
-  return deal(state, foet, state.round + 1, places);
+  const stront = state.lastRound.order.at(-1) as number;
+  return deal(state, stront, state.round + 1, places);
 }
 
 /** The play to beat on the current trick, or null when the trick is empty. */
 export function playToBeat(state: GameState): Play | null {
   const last = state.trick.at(-1);
   if (!last) return null;
-  const play = last.cardIds.map((id) => cardOf(state, id));
-  const naturals = play.filter((c) => c.rank !== WILD);
-  return {
-    count: play.length,
-    power: power(naturals[0]?.rank ?? 1),
-  };
+  return playOf(last.cardIds.map((id) => cardOf(state, id)));
 }
 
 export function turnOptions(state: GameState, player: number): TurnOptions {
-  if (state.phase !== "playing" || state.current !== player) {
-    return { kind: "wait" };
+  if (state.current !== player) return { kind: "wait" };
+  if (state.phase === "exchange") {
+    const gift = giftOf(state, player);
+    return gift ? { kind: "give", ...gift } : { kind: "wait" };
   }
+  if (state.phase !== "playing") return { kind: "wait" };
   const toBeat = playToBeat(state);
   return toBeat ? { kind: "follow", ...toBeat } : { kind: "lead" };
 }
@@ -242,7 +289,8 @@ export function turnOptions(state: GameState, player: number): TurnOptions {
  * After a play or a pass: the round ends when one player is left with cards; otherwise the
  * turn goes to the next player in seat order who still has cards and hasn't passed. When that
  * would be the player who made the last play (everyone else passed or is out), the trick is
- * cleared and that player leads; when they went out, the next player with cards leads.
+ * cleared and that player leads; when they went out, the next player with cards leads. Nobody
+ * can beat a joker, so that clears the trick at once.
  */
 function advance(
   state: GameState,
@@ -258,7 +306,8 @@ function advance(
   if (left.length <= 1) return endRound(state, left, lastMove);
 
   const lastPlayer = state.trick.at(-1)?.player ?? mover;
-  for (let k = 1; k < count; k++) {
+  const unbeatable = playToBeat(state)?.power === JOKER_POWER;
+  for (let k = 1; k < count && !unbeatable; k++) {
     const seat = (mover + k) % count;
     if (seat === lastPlayer) break;
     if (hasCards(seat) && !state.passed[seat]) {
@@ -340,25 +389,40 @@ function passTurn(
   return advance(s, player, { kind, cards: [], out: false });
 }
 
+const isOver = ({ phase }: GameState) =>
+  phase === "round-over" || phase === "match-over";
+
 export function applyAction(
   state: GameState,
   player: number,
   action: Action,
 ): ApplyResult {
-  if (state.phase !== "playing") return { ok: false, error: "game-over" };
+  if (isOver(state)) return { ok: false, error: "game-over" };
   if (state.current !== player) return { ok: false, error: "not-your-turn" };
   const options = turnOptions(state, player);
   const hand = state.players[player]?.hand ?? [];
   const illegal: ApplyResult = { ok: false, error: "illegal-move" };
 
+  if (action.type !== "pass") {
+    const ids = action.cardIds;
+    if (new Set(ids).size !== ids.length) return illegal;
+    if (!ids.every((id) => hand.includes(id))) return illegal;
+  }
+
   switch (action.type) {
-    case "play": {
+    case "give": {
       const ids = action.cardIds;
-      if (new Set(ids).size !== ids.length) return illegal;
-      if (!ids.every((id) => hand.includes(id))) return illegal;
+      if (options.kind !== "give") return illegal;
+      if (ids.length !== options.count) return illegal;
+      return { ok: true, state: give(state, player, options.to, ids) };
+    }
+    case "play": {
+      if (options.kind !== "lead" && options.kind !== "follow") return illegal;
+      const ids = action.cardIds;
       const toBeat = options.kind === "follow" ? options : null;
-      const cards = ids.map((id) => cardOf(state, id));
-      if (!isValidPlay(cards, toBeat)) return illegal;
+      const facesOf = (of: readonly CardId[]) =>
+        of.map((id) => cardOf(state, id));
+      if (!isValidPlay(facesOf(ids), toBeat, facesOf(hand))) return illegal;
       return { ok: true, state: playCards(state, player, ids, "play") };
     }
     case "pass": {
@@ -370,21 +434,32 @@ export function applyAction(
 
 /**
  * The hourglass ran out, at a table with other people: the player passes, or, when leading
- * (where passing isn't allowed), plays their lowest single card. Only the table server calls
- * this; it is not an action a player can send.
+ * (where passing isn't allowed), plays their lowest single card. Someone who had to choose
+ * cards to give gives their worst. Only the table server calls this; it is not an action a
+ * player can send.
  */
 export function timeOut(state: GameState, player: number): ApplyResult {
-  if (state.phase !== "playing") return { ok: false, error: "game-over" };
+  if (isOver(state)) return { ok: false, error: "game-over" };
   if (state.current !== player) return { ok: false, error: "not-your-turn" };
-  if (state.trick.length > 0) {
+  const options = turnOptions(state, player);
+  if (options.kind === "give") {
+    const worst = bestFirst(state, player).slice(-options.count);
+    return { ok: true, state: give(state, player, options.to, worst) };
+  }
+  if (options.kind === "follow") {
     return { ok: true, state: passTurn(state, player, "timeout") };
   }
-  const hand = state.players[player]?.hand ?? [];
-  const strength = (id: CardId) => power(cardOf(state, id).rank);
-  const lowest = hand.reduce((low, id) =>
-    strength(id) < strength(low) ? id : low,
-  );
-  return { ok: true, state: playCards(state, player, [lowest], "timeout") };
+  const hand = (state.players[player]?.hand ?? []).map((id) => ({
+    id,
+    card: cardOf(state, id),
+  }));
+  // The weakest comes first, and there is always a single card to lead with.
+  const lowest = legalPlays(hand, null).find((p) => p.count === 1);
+  if (!lowest) return { ok: false, error: "illegal-move" };
+  return {
+    ok: true,
+    state: playCards(state, player, lowest.cardIds, "timeout"),
+  };
 }
 
 export function viewFor(state: GameState, me: number): GameView {
@@ -394,14 +469,14 @@ export function viewFor(state: GameState, me: number): GameView {
   });
   const faceDown = (id: CardId): CardView => ({ id, face: null });
   // Once a round is scored, every hand is shown.
-  const showAll = state.phase !== "playing";
+  const showAll = isOver(state);
 
   const played = Array.from({ length: 14 }, () => 0);
   for (const id of [
     ...state.cleared,
     ...state.trick.flatMap((t) => t.cardIds),
   ]) {
-    const rank = cardOf(state, id).rank;
+    const rank = rankOf(cardOf(state, id)) ?? 0;
     played[rank] = (played[rank] ?? 0) + 1;
   }
 
@@ -432,13 +507,17 @@ export function viewFor(state: GameState, me: number): GameView {
     scoreTarget: state.scoreTarget,
     lastRound: state.lastRound,
     lastMove: state.lastMove,
-    exchange: state.exchange.map((e) => ({
-      from: e.from,
-      to: e.to,
-      cards: e.cardIds.map(
-        showAll || me === e.from || me === e.to ? faceUp : faceDown,
-      ),
-    })),
+    exchange: state.exchange
+      .filter((e) => state.phase !== "exchange" || e.from === me)
+      .map(({ from, to, cards }) => ({
+        from,
+        to,
+        // Only the giver may know which places in the hand these were.
+        cards: cards.map(({ id, card }, i) => ({
+          id: from === me ? id : `x${from}-${i}`,
+          face: showAll || me === from || me === to ? card : null,
+        })),
+      })),
     turn: state.turn,
     options: turnOptions(state, me),
   };

@@ -1,4 +1,4 @@
-/** A standard 52-card deck (French suits), without jokers. Shared by every game. */
+/** A standard 52-card deck (French suits). Shared by every game; some add the two jokers. */
 export const SUITS = ["hearts", "diamonds", "clubs", "spades"] as const;
 export type Suit = (typeof SUITS)[number];
 
@@ -20,6 +20,19 @@ export const KING: Rank = 13;
 export interface Card {
   suit: Suit;
   rank: Rank;
+}
+
+/** The two jokers of a deck. They have no suit and no rank: only some games play with them. */
+export const JOKERS = ["red", "black"] as const;
+export interface Joker {
+  joker: (typeof JOKERS)[number];
+}
+
+/** Any card out of a full pack, for games that play with the jokers. */
+export type PlayingCard = Card | Joker;
+
+export function isJoker(card: PlayingCard): card is Joker {
+  return "joker" in card;
 }
 
 export function isRed(suit: Suit): boolean {

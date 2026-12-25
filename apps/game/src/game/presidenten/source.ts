@@ -1,35 +1,32 @@
-import type { GameView as TablePicture } from "@lutgarden/engine";
 import type { CardId, GameView } from "@lutgarden/presidenten";
 import { useMemo } from "react";
 import type { TableSource } from "../../scene/tableSource";
-import { TWOS } from "../../scene/tableSource";
-import { useSettings } from "../settings";
-import { beforeExchange, fittingCards, usePresidenten } from "./store";
+import { JOKERS_AND_TWOS } from "../../scene/tableSource";
+import type { TablePicture } from "../layout";
+import { useHard } from "../store";
+import { fittingCards, givenCards, usePresidenten } from "./store";
 
 /**
  * Presidenten on the 3D table, which knows Lutgarde's places: the cards of cleared tricks lie
- * face down where Lutgarde's draw pile is, and the current trick lies face up on the pile, each
- * play on top of the one before.
+ * face down where Lutgarde's draw pile is, and so do the cards of the exchange on their way to
+ * their new hands. The current trick lies face up on the pile, each play on top of the one
+ * before.
  */
-export function pictureOf(view: GameView): TablePicture {
+export function pictureOf(view: GameView, handingOver = false): TablePicture {
+  const { hands, middle } = givenCards(view, handingOver);
+  // A joker is put aside as soon as it is played: everyone gets to see it first.
+  const last = view.lastMove?.cleared ? view.lastMove.cards : [];
+  const from = view.cleared.length - last.length;
   return {
     me: view.me,
-    players: view.players.map((p) => ({
-      name: p.name,
-      hand: p.hand,
-      score: p.score,
-    })),
-    drawPile: view.cleared,
-    discardPile: view.trick.flatMap((play) => play.cards),
-    phase: view.phase,
-    current: view.current,
     dealer: view.dealer,
-    round: view.round,
-    scoreLimit: view.scoreTarget,
-    lastRound: null,
-    lastMove: null,
-    turn: view.turn,
-    options: { kind: "wait" },
+    players: hands.map((hand) => ({ hand })),
+    drawPile: [
+      ...view.cleared.map((c, i) => ({ ...c, face: last[i - from] ?? null })),
+      ...middle,
+    ],
+    discardPile: view.trick.flatMap((play) => play.cards),
+    shown: last.length > 0 ? view.cleared.slice(from).map((c) => c.id) : [],
   };
 }
 
@@ -38,13 +35,14 @@ export function usePresidentenSource(): TableSource {
   const dealId = usePresidenten((s) => s.dealId);
   const selected = usePresidenten((s) => s.selected);
   const exchangePending = usePresidenten((s) => s.exchangePending);
+  const sorted = usePresidenten((s) => s.sorted);
   const toggleCard = usePresidenten((s) => s.toggleCard);
   const playSelection = usePresidenten((s) => s.playSelection);
-  // Makkelijk lifts the cards that fit your choice and greys out the rest.
-  const help = useSettings((s) => s.level) === "standard";
+  // Makkelijk, from your settings or the table, lifts the cards that fit your choice and
+  // greys out the rest.
+  const help = !useHard();
 
   return useMemo(() => {
-    const shown = exchangePending ? beforeExchange(view) : view;
     const myTurn = !exchangePending && view.options.kind !== "wait";
     const hand = view.players[view.me]?.hand ?? [];
     const selectable = new Set<CardId>(myTurn ? hand.map((c) => c.id) : []);
@@ -56,7 +54,7 @@ export function usePresidentenSource(): TableSource {
       }
     }
     return {
-      view: pictureOf(shown),
+      view: pictureOf(view, exchangePending),
       dealId,
       selected,
       selectable,
@@ -66,8 +64,8 @@ export function usePresidentenSource(): TableSource {
       play: () => {
         playSelection();
       },
-      handSort: "power",
-      homeFaces: TWOS,
+      handSort: sorted ? "power" : "dealt",
+      homeFaces: JOKERS_AND_TWOS,
     };
   }, [
     view,
@@ -75,6 +73,7 @@ export function usePresidentenSource(): TableSource {
     selected,
     exchangePending,
     help,
+    sorted,
     toggleCard,
     playSelection,
   ]);

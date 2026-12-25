@@ -5,31 +5,35 @@ import { useSettings } from "../settings";
 import { thinkingTime } from "../thinking";
 import { ME, usePresidenten } from "./store";
 
-/** How long the table waits after the deal before the exchanged cards change hands (ms). */
-const EXCHANGE_PAUSE_MS = 700;
+/** How long the exchanged cards take to get to the middle and lie there (ms). */
+const EXCHANGE_PAUSE_MS = 1100;
 
 /**
  * Lets the grandmothers play Presidenten whenever it's not your turn, unless the game is
- * paused. After a deal the exchanged cards change hands first; then, once the cards are still,
- * each grandmother thinks for a moment before she moves.
+ * paused. As president or vicepresident she also chooses the cards she gives away. When all are
+ * given they change hands first; then, once the cards are still, each grandmother thinks for a
+ * moment before she moves.
  */
 export function usePresidentenBots({ paused = false } = {}): void {
   const state = usePresidenten((s) => s.state);
   const exchangePending = usePresidenten((s) => s.exchangePending);
+  const remote = usePresidenten((s) => s.remote);
   const dispatch = usePresidenten((s) => s.dispatch);
   const finishExchange = usePresidenten((s) => s.finishExchange);
   const dealing = useMotion((s) => s.dealing);
 
-  // Right after the deal: the cards of the exchange go from one hand to the other.
+  // The cards of the exchange go from the middle to their new hands. At a table too, where the
+  // grandmothers here have nothing to do but the exchange is still to be seen.
   useEffect(() => {
-    if (paused || dealing || !exchangePending) return;
+    if ((paused && !remote) || dealing || !exchangePending) return;
     const timer = setTimeout(finishExchange, EXCHANGE_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [paused, dealing, exchangePending, finishExchange]);
+  }, [paused, remote, dealing, exchangePending, finishExchange]);
 
   useEffect(() => {
     if (paused || dealing || exchangePending) return;
-    if (state.phase !== "playing" || state.current === ME) return;
+    if (state.phase !== "playing" && state.phase !== "exchange") return;
+    if (state.current === ME) return;
     const player = state.current;
     const strength = usePresidenten.getState().strengths[player] ?? "medium";
     const action = chooseAction(viewFor(state, player), { strength });

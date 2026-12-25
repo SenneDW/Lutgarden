@@ -1,10 +1,5 @@
-import {
-  type Card,
-  type CardId,
-  type GameView,
-  QUEEN,
-} from "@lutgarden/engine";
-import type { HandSort } from "../game/layout";
+import { type CardId, QUEEN } from "@lutgarden/engine";
+import type { Face, HandSort, TablePicture } from "../game/layout";
 
 /**
  * What the 3D table needs from a game, whichever game it is: the cards to draw (as a
@@ -13,7 +8,7 @@ import type { HandSort } from "../game/layout";
  */
 export interface TableSource {
   /** What lies on the table. Other games map their own view onto these places. */
-  view: GameView;
+  view: TablePicture;
   /** Goes up whenever the cards are dealt (again), so the table gathers and deals them. */
   dealId: number;
   /** The cards you have chosen to put down. */
@@ -29,15 +24,18 @@ export interface TableSource {
   play: () => void;
   handSort: HandSort;
   /** The cards fanned out next to the deck on the home screen. */
-  homeFaces: readonly Card[];
+  homeFaces: readonly Face[];
 }
 
 /** Lutgarde's queens do something special, so they lie next to the deck on the home screen. */
-export const QUEENS: Card[] = (
+export const QUEENS: Face[] = (
   ["hearts", "clubs", "diamonds", "spades"] as const
 ).map((suit) => ({ suit, rank: QUEEN }));
 
-/** Presidenten's 2s stand in for any card, so they lie there in that game. */
-export const TWOS: Card[] = (
-  ["hearts", "clubs", "diamonds", "spades"] as const
-).map((suit) => ({ suit, rank: 2 }));
+/** In Presidenten a joker beats everything and a 2 joins any card, so those lie there. */
+export const JOKERS_AND_TWOS: Face[] = [
+  { joker: "red" },
+  { suit: "clubs", rank: 2 },
+  { suit: "hearts", rank: 2 },
+  { joker: "black" },
+];

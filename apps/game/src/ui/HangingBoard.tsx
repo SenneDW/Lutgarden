@@ -8,16 +8,19 @@ import { chalkboard } from "./styles";
 export function HangingBoard({
   labelledBy,
   leaving = false,
+  wide = false,
   children,
 }: {
   labelledBy: string;
   leaving?: boolean;
+  /** Room for a picture beside the text, as for the games on the hub. */
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
       aria-labelledby={labelledBy}
-      className={`relative w-full max-w-[25rem] origin-top ${leaving ? "animate-unhang" : "animate-hang"}`}
+      className={`relative w-full ${wide ? "max-w-[31rem]" : "max-w-[25rem]"} origin-top ${leaving ? "animate-unhang" : "animate-hang"}`}
     >
       {/* The string and the nail the board hangs from. */}
       <svg
@@ -61,6 +64,6 @@ export function ChalkRule() {
   );
 }
 
-/** A text button on the chalkboard, for "Terug" and the like; 36 px tall, so it's easy to tap. */
+/** A text button on the chalkboard, for "Terug" and the like; 40 px tall, so it's easy to tap. */
 export const chalkLink =
-  "pointer-events-auto inline-flex min-h-9 items-center rounded-sm px-2 font-body text-[15px] text-chalk/80 underline underline-offset-4 hover:text-chalk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-chalk";
+  "pointer-events-auto inline-flex min-h-10 items-center rounded-sm px-2 font-body text-[15px] text-chalk/80 underline underline-offset-4 hover:text-chalk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-chalk";

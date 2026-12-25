@@ -1,4 +1,11 @@
-import type { Card, GameState, Place, Rank, Suit } from "./types";
+import {
+  type Card,
+  type GameState,
+  isJoker,
+  type Place,
+  type Rank,
+  type Suit,
+} from "./types";
 
 const SUITS: Record<string, Suit> = {
   h: "hearts",
@@ -8,8 +15,13 @@ const SUITS: Record<string, Suit> = {
 };
 const FACES: Record<string, Rank> = { A: 1, J: 11, Q: 12, K: 13 };
 
-/** A card from short text: "7c" is the 7 of clubs, "Qs" the queen of spades, "10h", "Ad". */
+/**
+ * A card from short text: "7c" is the 7 of clubs, "Qs" the queen of spades, "10h", "Ad"; "*r"
+ * and "*b" are the red and the black joker.
+ */
 export function card(text: string): Card {
+  if (text === "*r") return { joker: "red" };
+  if (text === "*b") return { joker: "black" };
   const suit = SUITS[text.slice(-1)];
   const label = text.slice(0, -1);
   const rank = FACES[label] ?? Number(label);
@@ -67,7 +79,7 @@ export function rigged({
     hand: cards(hand).map(add),
   }));
   return {
-    version: 1,
+    version: 3,
     cards: all,
     players,
     trick: trick.map((t) => ({
@@ -94,6 +106,13 @@ export function rigged({
   };
 }
 
+function same(a: Card, b: Card): boolean {
+  if (isJoker(a) || isJoker(b)) {
+    return isJoker(a) && isJoker(b) && a.joker === b.joker;
+  }
+  return a.suit === b.suit && a.rank === b.rank;
+}
+
 /** The ids in a player's hand, by short card text. */
 export function idsOf(
   state: GameState,
@@ -104,7 +123,7 @@ export function idsOf(
   return cards(text).map((wanted) => {
     const id = hand.find((h) => {
       const c = state.cards[h];
-      return c?.suit === wanted.suit && c.rank === wanted.rank;
+      return c !== undefined && same(c, wanted);
     });
     if (!id)
       throw new Error(`Player ${player} has no ${JSON.stringify(wanted)}`);

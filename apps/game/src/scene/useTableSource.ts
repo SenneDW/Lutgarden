@@ -1,5 +1,5 @@
 import type { CardId } from "@lutgarden/engine";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useHub } from "../game/hub";
 import { usePresidentenSource } from "../game/presidenten/source";
 import { selectableCards } from "../game/selection";
@@ -46,14 +46,15 @@ function useLutgardeSource(): TableSource {
 }
 
 /**
- * The game the table is set for. Both games' sources are always worked out, so switching games
- * on the home screen keeps the same hooks in the same order.
+ * The game played with playing cards that the table is set for. Both games' sources are always
+ * worked out, so switching games on the home screen keeps the same hooks in the same order.
+ * Koehandel has its own cards (see scene/koehandel): meanwhile this deck stays as it was.
  */
 export function useTableSource(): TableSource {
   const game = useHub((s) => s.game);
   const lutgarde = useLutgardeSource();
   const presidenten = usePresidentenSource();
-  // At a table with other people, the table's game counts (for now always Lutgarde).
-  const atTable = useGame((s) => s.mode === "table");
-  return game === "presidenten" && !atTable ? presidenten : lutgarde;
+  const last = useRef(game);
+  if (game !== "koehandel") last.current = game;
+  return last.current === "presidenten" ? presidenten : lutgarde;
 }

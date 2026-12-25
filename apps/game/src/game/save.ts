@@ -1,4 +1,9 @@
-import { type GameState, STRENGTHS, type Strength } from "@lutgarden/engine";
+import {
+  type GameState,
+  STRENGTHS,
+  type Strength,
+  viewFor,
+} from "@lutgarden/engine";
 import { currentName } from "./opponents";
 
 /**
@@ -26,7 +31,10 @@ export function loadGame(): GameState | null {
       ...p,
       name: currentName(p.name),
     }));
-    return { ...state, players } as GameState;
+    const saved = { ...state, players } as GameState;
+    // A damaged save must not take the whole site down: better a new game.
+    viewFor(saved, 0);
+    return saved;
   } catch {
     return null;
   }

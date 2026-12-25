@@ -38,7 +38,7 @@ export function Segmented<T extends string | number>({
           {options.map((option) => (
             <label
               key={option.value}
-              className={`pointer-events-auto flex min-h-9 items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${value === option.value ? "bg-beermat text-maroon" : option.disabled ? "text-chalk/35" : "cursor-pointer text-chalk hover:bg-chalk/10"}`}
+              className={`pointer-events-auto flex min-h-10 items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${value === option.value ? "bg-beermat text-maroon" : option.disabled ? "text-chalk/35" : "cursor-pointer text-chalk hover:bg-chalk/10"}`}
             >
               <input
                 type="radio"

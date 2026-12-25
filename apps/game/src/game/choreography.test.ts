@@ -11,11 +11,17 @@ import {
   deal,
   dealOrder,
   deckLayout,
+  FLIGHT_MS,
   gather,
   stackOrder,
   turn,
 } from "./choreography";
-import { tableShape } from "./layout";
+import {
+  layout,
+  type TableCard,
+  type TablePicture,
+  tableShape,
+} from "./layout";
 
 const shape = tableShape(false);
 const game = createGame({ seed: 11, playerNames: ["You", "Bot"] });
@@ -48,6 +54,23 @@ describe("dealOrder", () => {
       ...[a, a, a, b, b, b],
       ...[a, a, b, b],
     ]);
+  });
+});
+
+describe("your hand while it is dealt", () => {
+  it.each([
+    "suit",
+    "rank",
+    "power",
+    "dealt",
+  ] as const)("fills from left to right, without gaps (%s)", (sort) => {
+    const mine = view.players[view.me]?.hand.map((c) => c.id) ?? [];
+    const poses = layout(view, false, sort);
+    const across = dealOrder(view, sort)
+      .filter((c) => mine.includes(c.id))
+      .map((c) => poses.get(c.id)?.position[0] ?? 0);
+    expect(across).toHaveLength(7);
+    expect(across).toEqual([...across].sort((x, y) => x - y));
   });
 });
 
@@ -188,5 +211,41 @@ describe("turn with a reshuffle", () => {
       expect(moves.paths.get(id)).toHaveLength(3);
       expect(moves.delays.get(id)).toBeGreaterThan(riffled);
     }
+  });
+});
+
+describe("a joker that ends its own trick", () => {
+  const card = (id: string, face: TableCard["face"] = null) => ({ id, face });
+  const joker = { joker: "red" } as const;
+  const before: TablePicture = {
+    me: 0,
+    dealer: 0,
+    players: [{ hand: [card("a")] }, { hand: [card("j"), card("b")] }],
+    drawPile: [card("old")],
+    discardPile: [card("t")],
+  };
+  const after: TablePicture = {
+    ...before,
+    players: [{ hand: [card("a")] }, { hand: [card("b")] }],
+    drawPile: [card("old"), card("t"), card("j", joker)],
+    discardPile: [],
+    shown: ["j"],
+  };
+
+  it("lies face up on the pile first, and then everything goes together", () => {
+    const moves = turn(before, after, tableShape(false));
+    const [stop] = moves.paths.get("j") ?? [];
+    expect(stop?.at).toBe(0);
+    expect(stop?.pose.face).toEqual(joker);
+    expect(stop?.pose.position[0]).toBeGreaterThan(0);
+    const wait = moves.delays.get("j") ?? 0;
+    expect(wait).toBeGreaterThan(FLIGHT_MS);
+    expect(moves.delays.get("t")).toBe(wait);
+    expect(moves.delays.has("old")).toBe(false);
+    expect(moves.lastStart).toBe(wait);
+  });
+
+  it("isn't shown again in the next turn", () => {
+    expect(turn(after, after, tableShape(false)).paths.size).toBe(0);
   });
 });

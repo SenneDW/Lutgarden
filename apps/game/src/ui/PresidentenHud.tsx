@@ -15,22 +15,21 @@ import {
   usePresidenten,
 } from "../game/presidenten/store";
 import { useGame } from "../game/store";
+import { useTables } from "../game/tables";
 import { useSeatSpots } from "../scene/seatSpots";
 import { CardChips } from "./CardChip";
 import {
+  BeerMat,
   capital,
   cardsWord,
   Dots,
   joinNames,
-  MatPrint,
   noteFade,
   PhoneMenu,
-  SCORE_TEXT,
-  ScoreLine,
-  Tally,
+  scoreCardPlace,
   Total,
 } from "./HudBits";
-import { BookIcon, HomeIcon } from "./icons";
+import { BookIcon, HomeIcon, SortIcon } from "./icons";
 import { SettingsMenu } from "./SettingsMenu";
 import {
   chalkboard,
@@ -39,14 +38,23 @@ import {
   paperOutlineButton,
   primaryButton,
 } from "./styles";
+import {
+  chairNote,
+  LeaveTableButton,
+  PauseButton,
+  PauseCard,
+  TableVote,
+  TurnClock,
+} from "./TableBits";
+import { TableRoundButtons } from "./TableRound";
 
 /** The titles as the players see them. */
 export const PLACE_NAMES: Record<Place, string> = {
   president: "president",
   vicepresident: "vicepresident",
   burger: "burger",
-  vicefoet: "vicefoet",
-  foet: "foet",
+  vicestront: "vicestront",
+  stront: "grote stront",
 };
 
 /** The current game's players, and which one is you; set on every render of the HUD. */
@@ -57,13 +65,16 @@ function nameOf(player: number): string {
   return player === me ? "jij" : (names[player] ?? `Speler ${player + 1}`);
 }
 
+/** The same after a word like "aan" or "voor". */
+const toName = (player: number) => (player === me ? "jou" : nameOf(player));
+
 /** The play to beat: the last play on the trick. */
 function lastPlay(view: GameView): Card[] {
   const cards = view.trick.at(-1)?.cards ?? [];
   return cards.flatMap((c) => (c.face ? [c.face] : []));
 }
 
-/** One line about a turn, so you can follow what the grandmothers did. */
+/** One line about a turn, so you can follow what the others did. */
 function lastMoveText(move: LastMove, view: GameView): ReactNode {
   const mine = move.player === me;
   const who = mine ? "Je" : nameOf(move.player);
@@ -72,6 +83,13 @@ function lastMoveText(move: LastMove, view: GameView): ReactNode {
     text = `${who} past.`;
   } else if (move.kind === "timeout" && move.cards.length === 0) {
     text = `${who} was te laat en past.`;
+  } else if (move.kind === "timeout") {
+    text = (
+      <>
+        {who} was te laat en legde de laagste kaart:{" "}
+        <CardChips cards={move.cards} />.
+      </>
+    );
   } else {
     text = (
       <>
@@ -89,13 +107,31 @@ function lastMoveText(move: LastMove, view: GameView): ReactNode {
         : `${capital(nameOf(move.player))} is uit, als ${PLACE_NAMES[place]}.`,
     );
   }
-  if (move.cleared) extra.push("Iedereen paste: de stapel gaat weg.");
+  if (move.cleared) {
+    extra.push(
+      move.cards.length > 0
+        ? "Daar kan niemand boven: de stapel gaat weg."
+        : "Iedereen paste: de stapel gaat weg.",
+    );
+  }
   if (extra.length === 0) return text;
   return (
     <>
       {text} {extra.join(" ")}
     </>
   );
+}
+
+/** Who chooses the cards to give away now, how many, and for whom. */
+function giverOf(view: GameView) {
+  const seatOf = (place: Place) =>
+    view.players.findIndex((p) => p.place === place);
+  const first = view.players[view.current]?.place === "president";
+  return {
+    from: view.current,
+    to: seatOf(first ? "stront" : "vicestront"),
+    what: first ? "twee kaarten" : "een kaart",
+  };
 }
 
 /** At the start of a round: what you gave and got in the exchange, if anything. */
@@ -117,14 +153,22 @@ function refusalText(view: GameView, refused: Refusal): ReactNode {
   if (refused === "not-a-play") {
     return "Die kaarten hebben niet dezelfde waarde. Alleen een 2 mag je bij andere kaarten leggen.";
   }
+  if (refused === "joker-alone") {
+    return "Een joker leg je altijd alleen: eentje slaat alles.";
+  }
+  if (refused === "twos-alone") {
+    return "Een 2 leg je altijd bij een andere kaart, tenzij je alleen nog 2's hebt.";
+  }
+  if (refused === "wrong-count" && view.options.kind === "give") {
+    return `Je moet precies ${cardsWord(view.options.count)} geven.`;
+  }
   if (refused === "wrong-count" && view.options.kind === "follow") {
     return `Je moet precies ${cardsWord(view.options.count)} leggen, of passen.`;
   }
   if (refused === "too-low") {
     return (
       <>
-        Te laag: leg minstens zo hoog als <CardChips cards={lastPlay(view)} />,
-        of pas.
+        Te laag: leg hoger dan <CardChips cards={lastPlay(view)} />, of pas.
       </>
     );
   }
@@ -151,12 +195,21 @@ function statusText(
   if (exchanging) {
     return (
       <>
-        De president en de foet ruilen kaarten
+        De kaarten worden geruild
         <Dots />
       </>
     );
   }
   const options = view.options;
+  if (options.kind === "wait" && view.phase === "exchange") {
+    const { from, to, what } = giverOf(view);
+    return (
+      <>
+        {capital(nameOf(from))} kiest {what} voor {toName(to)}
+        <Dots />
+      </>
+    );
+  }
   if (options.kind === "wait") {
     const out = view.players[view.me]?.finishedAt;
     const prefix =
@@ -172,6 +225,20 @@ function statusText(
   }
   if (refused) return refusalText(view, refused);
   const chosen = chosenCards(view, selected);
+  if (options.kind === "give") {
+    const to = nameOf(options.to);
+    if (chosen.length > 0) {
+      return (
+        <>
+          Je geeft <CardChips cards={chosen} /> aan {to}.
+          {chosen.length < options.count && " Kies er nog één."}
+        </>
+      );
+    }
+    return options.count === 1
+      ? `Kies een kaart voor ${to}. Je krijgt de beste kaart van ${to} terug.`
+      : `Kies twee kaarten voor ${to}. Je krijgt de twee beste van ${to} terug.`;
+  }
   if (chosen.length > 0) {
     return (
       <>
@@ -184,10 +251,32 @@ function statusText(
   }
   return (
     <>
-      Leg {cardsWord(options.count)} die minstens zo hoog{" "}
-      {options.count === 1 ? "is" : "zijn"} als{" "}
+      Leg {cardsWord(options.count)} hoger dan{" "}
       <CardChips cards={lastPlay(view)} />, of pas.
     </>
+  );
+}
+
+/**
+ * Puts your hand in order, at the right just above the turn message. The cards are dealt as
+ * they come, so it is there until you have used it, every round again.
+ */
+function SortButton() {
+  const sorted = usePresidenten((s) => s.sorted);
+  const sortHand = usePresidenten((s) => s.sortHand);
+  const exchanging = usePresidenten((s) => s.exchangePending);
+  const cards = usePresidenten((s) => s.view.players[s.view.me]?.hand.length);
+  const dealing = useMotion((s) => s.dealing);
+  if (sorted || dealing || exchanging || !cards || cards < 2) return null;
+  return (
+    <button
+      type="button"
+      onClick={sortHand}
+      className={`${outlineButton} absolute right-0 bottom-full mb-2 animate-drop-in`}
+    >
+      <SortIcon />
+      Sorteer je kaarten
+    </button>
   );
 }
 
@@ -201,6 +290,10 @@ function TurnControls() {
   const pass = usePresidenten((s) => s.pass);
   const dealing = useMotion((s) => s.dealing);
   const kind = dealing || exchanging ? "wait" : view.options.kind;
+  // Cards to give away go all at once.
+  const ready =
+    selected.length > 0 &&
+    (view.options.kind !== "give" || selected.length === view.options.count);
   const statusKey = dealing
     ? "deal"
     : `${view.turn}-${kind}-${Math.min(selected.length, 2)}-${refused}`;
@@ -217,13 +310,13 @@ function TurnControls() {
       </p>
       {kind !== "wait" && (selected.length > 0 || kind === "follow") && (
         <div className="flex shrink-0 animate-pop-in flex-wrap justify-center gap-3">
-          {selected.length > 0 && (
+          {ready && (
             <button
               type="button"
               onClick={() => playSelection()}
               className={primaryButton}
             >
-              Leg {cardsWord(selected.length)}
+              {kind === "give" ? "Geef" : "Leg"} {cardsWord(selected.length)}
             </button>
           )}
           {kind === "follow" && (
@@ -250,8 +343,15 @@ function TurnControls() {
   );
 }
 
-/** The end of a match: who won and which grandmothers you beat, and who is left. */
-function verdictOf(view: GameView, beatenBefore: readonly string[]): string[] {
+/**
+ * The end of a match: who won and, against the grandmothers here, which of them you beat and
+ * who is left.
+ */
+function verdictOf(
+  view: GameView,
+  beatenBefore: readonly string[],
+  together: boolean,
+): string[] {
   const totals = view.players.map((p) => p.score);
   const best = Math.max(...totals);
   const leaders = totals.flatMap((t, i) => (t === best ? [i] : []));
@@ -265,6 +365,7 @@ function verdictOf(view: GameView, beatenBefore: readonly string[]): string[] {
   } else {
     lines.push(`${capital(nameOf(leaders[0] ?? 0))} wint met ${best} punten.`);
   }
+  if (together) return lines;
   const beaten = beatenIn(view);
   if (beaten.length > 0) lines.push(`Je hebt ${joinNames(beaten)} verslagen.`);
   const all = new Set([...beatenBefore, ...beaten]);
@@ -282,6 +383,7 @@ function RoundSummary() {
   const view = usePresidenten((s) => s.view);
   const nextRound = usePresidenten((s) => s.nextRound);
   const rematch = usePresidenten((s) => s.rematch);
+  const together = usePresidenten((s) => s.remote);
   const goHome = useGame((s) => s.goHome);
   const beaten = usePresidentenProgress((s) => s.beaten);
   const result = view.lastRound;
@@ -293,6 +395,7 @@ function RoundSummary() {
     ? verdictOf(
         view,
         beaten.filter((g) => !thisMatch.includes(g)),
+        together,
       )
     : [];
   const titles = placesFor(view.players.length);
@@ -300,7 +403,7 @@ function RoundSummary() {
   return (
     <section
       aria-live="polite"
-      className="pointer-events-auto w-full max-w-sm animate-pop-in rounded-md border border-card-edge bg-card p-4 text-ink shadow-[0_8px_22px_rgb(0_0_0/0.5)] [animation-delay:450ms] sm:p-5"
+      className={`${scoreCardPlace} pointer-events-auto animate-pop-in rounded-md border border-card-edge bg-card p-4 text-ink shadow-[0_8px_22px_rgb(0_0_0/0.5)] [animation-delay:450ms] sm:p-5`}
     >
       <h2 className="font-chalk text-2xl text-maroon">
         {matchOver ? "Het spel is voorbij" : `Ronde ${view.round} is voorbij`}
@@ -309,7 +412,7 @@ function RoundSummary() {
         Wie eerst uit is, krijgt de meeste punten.{" "}
         {matchOver
           ? `Iemand heeft ${view.scoreTarget} punten, dus het spel stopt.`
-          : `Het spel gaat door tot iemand ${view.scoreTarget} punten heeft. De titels tellen in de volgende ronde: de foet geeft de twee beste kaarten aan de president.`}
+          : `Het spel gaat door tot iemand ${view.scoreTarget} punten heeft. De titels tellen in de volgende ronde: de grote stront geeft de twee beste kaarten aan de president, en die kiest wat de grote stront terugkrijgt.`}
       </p>
       <table className="mt-3 w-full text-[15px] tabular-nums">
         <thead>
@@ -351,7 +454,9 @@ function RoundSummary() {
           ))}
         </div>
       )}
-      {matchOver ? (
+      {together ? (
+        <TableRoundButtons matchOver={matchOver} />
+      ) : matchOver ? (
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button type="button" onClick={rematch} className={paperButton}>
             Nog een spel
@@ -373,44 +478,18 @@ function RoundSummary() {
   );
 }
 
-/** The points pencilled on a printed beer mat, with a tally of the rounds. */
-function BeerMat({ className = "" }: { className?: string }) {
-  const view = usePresidenten((s) => s.view);
-  const scores = view.players.map((p) => `${p.name} ${p.score}`).join(", ");
-  const label = `Punten: ${scores}. Het spel stopt bij ${view.scoreTarget}.`;
-  return (
-    <div
-      role="img"
-      aria-label={label}
-      className={`relative size-24 shrink-0 animate-mat-in motion-reduce:-rotate-8 rounded-full bg-beermat bg-[radial-gradient(circle_at_38%_30%,rgb(255_255_255/0.45),transparent_62%)] text-pencil shadow-[0_3px_8px_rgb(0_0_0/0.5),inset_0_0_0_1.5px_rgb(110_80_40/0.28),inset_0_-3px_6px_rgb(110_80_40/0.12)] [animation-delay:200ms] sm:size-44 ${className}`}
-    >
-      <MatPrint limit={view.scoreTarget} title="PUNTEN" />
-      <div className="absolute inset-x-[19%] top-[28%] bottom-[21%] flex flex-col items-center justify-center">
-        <p
-          className={`grid grid-cols-[auto_auto] items-baseline gap-x-1.5 font-pencil leading-[0.95] tabular-nums sm:gap-x-2.5 ${SCORE_TEXT[view.players.length] ?? SCORE_TEXT[4]}`}
-        >
-          {view.players.map((p) => (
-            <ScoreLine key={p.name} name={p.name} score={p.score} />
-          ))}
-        </p>
-        <div className="hidden sm:block">
-          <Tally count={view.round} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /**
  * A name tag at every other player's seat: the name, the title from the last round, and how
- * many cards they hold, or that they passed or are out.
+ * many cards they hold, or that they passed or are out. At a table it also says when someone
+ * is away, or when a grandmother plays for them.
  */
 function SeatTags() {
   const view = usePresidenten((s) => s.view);
   const exchanging = usePresidenten((s) => s.exchangePending);
+  const chairs = useTables((s) => s.table?.chairs);
   const spots = useSeatSpots((s) => s.spots);
   const dealing = useMotion((s) => s.dealing);
-  const inPlay = view.phase === "playing";
+  const inPlay = view.phase === "playing" || view.phase === "exchange";
   const titles = placesFor(view.players.length);
   return (
     <ul aria-label="Aan tafel" className="absolute inset-0">
@@ -424,6 +503,7 @@ function SeatTags() {
         } else if (inPlay) {
           note = `${cardsWord(p.hand.length)}${p.passed ? " · past" : ""}`;
         }
+        const away = chairNote(chairs?.[i]);
         return (
           <li
             key={p.name}
@@ -448,6 +528,11 @@ function SeatTags() {
                 {note}
               </span>
             )}
+            {away && (
+              <span className="block text-[11px] leading-tight italic opacity-85 sm:text-xs">
+                {away}
+              </span>
+            )}
           </li>
         );
       })}
@@ -460,11 +545,20 @@ export function PresidentenHud({ onOpenRules }: { onOpenRules: () => void }) {
   const view = usePresidenten((s) => s.view);
   const recent = usePresidenten((s) => s.recent);
   const exchanging = usePresidenten((s) => s.exchangePending);
+  const together = usePresidenten((s) => s.remote);
+  const paused = useTables((s) => s.table?.phase === "paused");
   const dealing = useMotion((s) => s.dealing);
   const goHome = useGame((s) => s.goHome);
   const roundDone = view.phase === "round-over" || view.phase === "match-over";
   names = view.players.map((p) => p.name);
   me = view.me;
+  const mat = {
+    players: view.players,
+    round: view.round,
+    limit: view.scoreTarget,
+    title: "PUNTEN",
+    label: "Punten",
+  };
   const myPlace = view.players[view.me]?.place ?? null;
   // The exchange stays in view until the first trick is cleared.
   const exchange =
@@ -495,10 +589,10 @@ export function PresidentenHud({ onOpenRules }: { onOpenRules: () => void }) {
           </div>
           <div className="flex min-w-0 flex-col items-end gap-4">
             <div className="flex items-start gap-2 sm:hidden">
-              <BeerMat className="flex" />
+              <BeerMat {...mat} />
               <div className="animate-drop-in [animation-delay:80ms]">
                 <PhoneMenu
-                  together={false}
+                  together={together}
                   onHome={goHome}
                   onOpenRules={onOpenRules}
                 />
@@ -508,15 +602,19 @@ export function PresidentenHud({ onOpenRules }: { onOpenRules: () => void }) {
               aria-label="Spel"
               className="hidden animate-drop-in gap-2 [animation-delay:80ms] sm:flex"
             >
-              <button
-                type="button"
-                onClick={goHome}
-                aria-label="Menu"
-                title="Menu"
-                className={`${outlineButton} px-3`}
-              >
-                <HomeIcon />
-              </button>
+              {together ? (
+                <LeaveTableButton />
+              ) : (
+                <button
+                  type="button"
+                  onClick={goHome}
+                  aria-label="Menu"
+                  title="Menu"
+                  className={`${outlineButton} px-3`}
+                >
+                  <HomeIcon />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onOpenRules}
@@ -528,7 +626,7 @@ export function PresidentenHud({ onOpenRules }: { onOpenRules: () => void }) {
               </button>
               <SettingsMenu />
             </nav>
-            <BeerMat className="hidden sm:mr-4 sm:flex" />
+            <BeerMat {...mat} className="hidden sm:mr-4 sm:flex" />
           </div>
         </div>
         {!roundDone && (exchange || recent.length > 0) && (
@@ -554,7 +652,23 @@ export function PresidentenHud({ onOpenRules }: { onOpenRules: () => void }) {
       </header>
 
       <footer className="relative flex flex-col items-center gap-2.5 pb-[env(safe-area-inset-bottom)]">
-        {roundDone ? <RoundSummary /> : <TurnControls />}
+        {roundDone ? (
+          <RoundSummary />
+        ) : paused ? (
+          <PauseCard />
+        ) : (
+          <>
+            <SortButton />
+            {together && <TableVote />}
+            {together && (
+              <div className="flex items-center gap-2">
+                <PauseButton />
+                <TurnClock />
+              </div>
+            )}
+            <TurnControls />
+          </>
+        )}
       </footer>
     </div>
   );

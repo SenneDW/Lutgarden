@@ -1,14 +1,12 @@
-import {
-  type CardId,
-  type CardView,
-  DEAL_ROUNDS,
-  type GameView,
-} from "@lutgarden/engine";
+import { type CardId, DEAL_ROUNDS } from "@lutgarden/engine";
 import {
   type CardPose,
   discardPose,
+  type HandSort,
   handOrder,
   stackPose,
+  type TableCard,
+  type TablePicture,
   type TableShape,
 } from "./layout";
 
@@ -26,6 +24,8 @@ const PLAY_STEP_MS = 170;
 const DRAW_PAUSE_MS = 220;
 const DRAW_STEP_MS = 150;
 const GATHER_STEP_MS = 9;
+/** A card that ends its own trick (a joker) lies on the pile this long before all of it goes. */
+const SHOWN_MS = 1600;
 /** Reshuffling the discard pile: pick it up and turn it over, cut it, riffle it. */
 const PICK_UP_STEP_MS = 6;
 const PICK_UP_MS = 620;
@@ -73,12 +73,13 @@ export function duration(moves: Choreography): number {
 
 /**
  * The hand cards in the order the dealer hands them out: 2, 3 and 2 at a time per player,
- * starting left of the dealer. A hand that is bigger than 7 gets the rest 3 at a time.
+ * starting left of the dealer. A hand that is bigger than 7 gets the rest 3 at a time. Yours
+ * comes in the order it lies in (`sort`), so it fills from left to right without gaps.
  */
-export function dealOrder(view: GameView): CardView[] {
+export function dealOrder(view: TablePicture, sort?: HandSort): TableCard[] {
   const count = view.players.length;
-  const queues = view.players.map((_, p) => handOrder(view, p));
-  const order: CardView[] = [];
+  const queues = view.players.map((_, p) => handOrder(view, p, sort));
+  const order: TableCard[] = [];
   for (let round = 0; queues.some((q) => q.length > 0); round++) {
     const size = DEAL_ROUNDS[round] ?? 3;
     for (let k = 1; k <= count; k++) {
@@ -92,27 +93,32 @@ export function dealOrder(view: GameView): CardView[] {
  * The whole deck in one face-down stack, bottom card first: the draw pile, then the start
  * card, then the hands, so the first card to be dealt lies on top.
  */
-export function stackOrder(view: GameView): CardView[] {
-  return [...view.drawPile, ...view.discardPile, ...dealOrder(view).reverse()];
+export function stackOrder(view: TablePicture, sort?: HandSort): TableCard[] {
+  return [
+    ...view.drawPile,
+    ...view.discardPile,
+    ...dealOrder(view, sort).reverse(),
+  ];
 }
 
 export function deckLayout(
-  view: GameView,
+  view: TablePicture,
   shape: TableShape,
+  sort?: HandSort,
 ): Map<CardId, CardPose> {
   const poses = new Map<CardId, CardPose>();
-  stackOrder(view).forEach((card, i) => {
+  stackOrder(view, sort).forEach((card, i) => {
     poses.set(card.id, stackPose(shape, i, card.face));
   });
   return poses;
 }
 
 /** Every card goes back onto the deck, so the stack grows from the bottom up. */
-export function gather(view: GameView): Choreography {
+export function gather(view: TablePicture, sort?: HandSort): Choreography {
   const delays = new Map<CardId, number>();
   const stay = view.drawPile.length;
   let lastStart = 0;
-  stackOrder(view).forEach((card, i) => {
+  stackOrder(view, sort).forEach((card, i) => {
     const delay = Math.max(0, i - stay) * GATHER_STEP_MS;
     delays.set(card.id, delay);
     lastStart = Math.max(lastStart, delay);
@@ -121,10 +127,14 @@ export function gather(view: GameView): Choreography {
 }
 
 /** Deals a round from the deck: the hands card by card, then the start card. */
-export function deal(view: GameView, shape: TableShape): Choreography {
+export function deal(
+  view: TablePicture,
+  shape: TableShape,
+  sort?: HandSort,
+): Choreography {
   const delays = new Map<CardId, number>();
   let t = DEAL_START_MS;
-  for (const card of dealOrder(view)) {
+  for (const card of dealOrder(view, sort)) {
     delays.set(card.id, t);
     t += DEAL_STEP_MS;
   }
@@ -135,7 +145,7 @@ export function deal(view: GameView, shape: TableShape): Choreography {
   }
   return {
     delays,
-    initial: deckLayout(view, shape),
+    initial: deckLayout(view, shape, sort),
     paths: new Map(),
     lastStart: t - DEAL_STEP_MS,
   };
@@ -163,10 +173,13 @@ function shifted(pose: CardPose, dx: number, spin: number): CardPose {
  *    table, and the new order is unknown.
  * 2. The stack is cut in two halves, side by side.
  * 3. The halves are riffled back into one stack, a card from each in turn.
+ *
+ * Cards that went from a hand straight to the stack and are to be shown (`shown`) first go to
+ * the pile, face up; after a while the whole pile goes to the stack.
  */
 export function turn(
-  before: GameView,
-  after: GameView,
+  before: TablePicture,
+  after: TablePicture,
   shape: TableShape,
 ): Choreography {
   const places = new Map<CardId, Place>();
@@ -190,6 +203,19 @@ export function turn(
     delays.set(id, delay);
     lastStart = Math.max(lastStart, delay);
   };
+
+  const shown = after.drawPile.filter(
+    (c) => after.shown?.includes(c.id) && places.get(c.id)?.zone === "hand",
+  );
+  shown.forEach((c, i) => {
+    const pose = discardPose(shape, c, before.discardPile.length + i);
+    paths.set(c.id, [{ pose, at: i * PLAY_STEP_MS }]);
+  });
+  if (shown.length > 0) {
+    for (const c of after.drawPile) {
+      if (places.get(c.id)?.zone !== "draw") schedule(c.id, SHOWN_MS);
+    }
+  }
 
   const played = after.discardPile.filter(
     (c) => places.get(c.id)?.zone !== "discard",

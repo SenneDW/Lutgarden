@@ -1,230 +1,57 @@
 import type { Strength } from "@lutgarden/engine";
 import { useEffect, useRef, useState } from "react";
-import { GAME_NAMES, GAMES, type GameId, useHub } from "../game/hub";
-import {
-  GRANDMOTHERS,
-  type Grandmother,
-  MAX_OPPONENTS,
-  randomOpponents,
-  STRENGTH_LABELS,
-  STRENGTH_OF,
-  usePresidentenProgress,
-  useProgress,
-} from "../game/opponents";
+import { GAME_NAMES, useHub } from "../game/hub";
+import { useKoehandel } from "../game/koehandel/store";
 import { usePresidenten } from "../game/presidenten/store";
-import { useSettings } from "../game/settings";
-import { opponentsOf, useGame } from "../game/store";
-import { codeFromUrl, TABLES_URL } from "../game/tables";
+import { useGame } from "../game/store";
+import { TABLES_URL } from "../game/tables";
 import { useReducedMotion } from "../scene/useReducedMotion";
-import { boardLayer, ChalkRule, chalkLink, HangingBoard } from "./HangingBoard";
-import { Segmented } from "./Segmented";
+import { boardLayer, ChalkRule, HangingBoard } from "./HangingBoard";
+import { ChooseOpponents, PickGrandmothers } from "./home/ChooseOpponents";
+import { GameList } from "./home/GameList";
+import { GameMenu } from "./home/GameMenu";
+import { useGameStatuses } from "./home/games";
+import { PlaceLink } from "./home/PlaceLink";
 import { SettingsMenu } from "./SettingsMenu";
 import { SoundButton } from "./SoundButton";
-import { StrengthChoice } from "./StrengthChoice";
-import { outlineButton, primaryButton } from "./styles";
+import { outlineButton } from "./styles";
 import { TogetherPanel } from "./TogetherPanel";
+
+/** Whether the board hung here before: then you come back from a game. */
+let returning = false;
 
 /** How long the chalkboard takes to come off its nail before the game starts. */
 const LEAVE_MS = 280;
 
-/** "Annie", "Annie en Janine", "Annie, Janine en Lilianne". */
-function joinNames(list: readonly string[]): string {
-  if (list.length <= 1) return list[0] ?? "";
-  return `${list.slice(0, -1).join(", ")} en ${list.at(-1)}`;
-}
-
-/** The four grandmothers in chalk; the ones you beat are crossed out. */
-function Progress({ beaten }: { beaten: readonly Grandmother[] }) {
-  const all = beaten.length === GRANDMOTHERS.length;
+/** The way back to every game of the café, in the corner of a game's board. */
+function OtherGames({ onOpenHub }: { onOpenHub: () => void }) {
   return (
-    <div className="mt-4">
-      <p className="font-body text-sm text-chalk/70">
-        {all ? "Je hebt ze alle vier verslagen!" : "Versla ze alle vier:"}
-      </p>
-      <ul className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 font-chalk text-xl text-chalk">
-        {GRANDMOTHERS.map((name) => {
-          const done = beaten.includes(name);
-          return (
-            <li
-              key={name}
-              className={
-                done ? "text-chalk/55 line-through decoration-2" : undefined
-              }
-            >
-              {name}
-              {done && <span className="sr-only"> (verslagen)</span>}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+    <PlaceLink
+      href="/"
+      onOpen={onOpenHub}
+      className="group pointer-events-auto -ml-3 flex min-h-10 w-fit items-center gap-1.5 rounded-sm px-2 font-body text-[15px] font-bold text-chalk/80 transition-colors hover:text-chalk focus-visible:outline-2 focus-visible:outline-chalk sm:-ml-5"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        className="size-4 transition-transform group-hover:-translate-x-0.5 motion-reduce:transition-none"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="m15 5-7 7 7 7" />
+      </svg>
+      Andere spellen
+    </PlaceLink>
   );
 }
 
 /**
- * Choosing whom to play: one grandmother, each at her own strength from Janine (easy) to Lut
- * (the grandmaster), or two or three of them picked at random, at the strength you choose.
- * A grandmother you beat is crossed out, as on the home screen.
+ * The start screen: a chalkboard above the café table. At the hub every game of the café is on
+ * it; at a game's own address it is that game's menu. Playing together can be opened from both.
  */
-function ChooseOpponents({
-  beaten,
-  onChoose,
-  onBack,
-}: {
-  beaten: readonly Grandmother[];
-  onChoose: (opponents: readonly string[], strength?: Strength) => void;
-  onBack: () => void;
-}) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
-  const more = Array.from({ length: MAX_OPPONENTS - 1 }, (_, i) => i + 2);
-  const strength = useSettings((s) => s.strength);
-  const setStrength = useSettings((s) => s.setStrength);
-
-  return (
-    <div className="mt-3 animate-fade-in">
-      <h2
-        ref={heading}
-        tabIndex={-1}
-        className="font-chalk text-2xl text-chalk outline-none"
-      >
-        Tegen wie speel je?
-      </h2>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {GRANDMOTHERS.map((name) => {
-          const done = beaten.includes(name);
-          return (
-            <button
-              key={name}
-              type="button"
-              onClick={() => onChoose([name])}
-              className={`${outlineButton} flex-col gap-0 py-1`}
-            >
-              <span
-                className={`font-chalk text-xl font-normal ${done ? "line-through decoration-2 opacity-60" : ""}`}
-              >
-                {name}
-              </span>
-              <span className="text-xs font-normal text-cream/75">
-                {STRENGTH_LABELS[STRENGTH_OF[name]]}
-                {done && <span className="sr-only"> (verslagen)</span>}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-3 font-body text-sm text-chalk/75">
-        Of met meer oma's tegelijk:
-      </p>
-      <StrengthChoice value={strength} onChange={setStrength} />
-      <div className="mt-1 grid grid-cols-2 gap-2">
-        {more.map((count) => (
-          <button
-            key={count}
-            type="button"
-            onClick={() => onChoose(randomOpponents(count), strength)}
-            className={outlineButton}
-          >
-            {count} oma's
-          </button>
-        ))}
-      </div>
-      <button type="button" onClick={onBack} className={`${chalkLink} mt-1`}>
-        Terug
-      </button>
-    </div>
-  );
-}
-
-/**
- * Choosing whom to play Presidenten with: two or three grandmothers, each at her own level. You
- * pick them; they sit from your left in the order you picked them.
- */
-function ChoosePresidenten({
-  beaten,
-  onChoose,
-  onBack,
-}: {
-  beaten: readonly Grandmother[];
-  onChoose: (opponents: readonly string[]) => void;
-  onBack: () => void;
-}) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
-  const [chosen, setChosen] = useState<Grandmother[]>([]);
-  const toggle = (name: Grandmother) =>
-    setChosen((list) =>
-      list.includes(name)
-        ? list.filter((n) => n !== name)
-        : list.length < MAX_OPPONENTS
-          ? [...list, name]
-          : list,
-    );
-  const ready = chosen.length >= 2;
-
-  return (
-    <div className="mt-3 animate-fade-in">
-      <h2
-        ref={heading}
-        tabIndex={-1}
-        className="font-chalk text-2xl text-chalk outline-none"
-      >
-        Met wie speel je?
-      </h2>
-      <p className="mt-1 font-body text-sm text-chalk/75">
-        Kies twee of drie oma's. Elke oma speelt op haar eigen niveau.
-      </p>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {GRANDMOTHERS.map((name) => {
-          const done = beaten.includes(name);
-          const on = chosen.includes(name);
-          return (
-            <button
-              key={name}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggle(name)}
-              className={`${on ? primaryButton : outlineButton} flex-col gap-0 py-1`}
-            >
-              <span
-                className={`font-chalk text-xl font-normal ${done ? "line-through decoration-2 opacity-60" : ""}`}
-              >
-                {name}
-              </span>
-              <span
-                className={`text-xs font-normal ${on ? "text-maroon/80" : "text-cream/75"}`}
-              >
-                {STRENGTH_LABELS[STRENGTH_OF[name]]}
-                {done && <span className="sr-only"> (verslagen)</span>}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <button
-        type="button"
-        disabled={!ready}
-        onClick={() => onChoose(chosen)}
-        className={`${primaryButton} mt-3 w-full disabled:cursor-not-allowed disabled:opacity-50`}
-      >
-        {ready ? `Speel met ${joinNames(chosen)}` : "Kies nog een oma"}
-      </button>
-      <button type="button" onClick={onBack} className={`${chalkLink} mt-1`}>
-        Terug
-      </button>
-    </div>
-  );
-}
-
-/** What each game is about, in one line on the menu. */
-const GAME_LINES: Record<GameId, string> = {
-  lutgarde:
-    "Jij tegen de oma's van het café, met een gewoon kaartspel van 52 kaarten. Raak als eerste je kaarten kwijt en hou je strafpunten laag.",
-  presidenten:
-    "Leg hoger dan de vorige en raak als eerste je kaarten kwijt. Wie eerst uit is, wordt president; wie laatst is, de foet.",
-};
-
-/** The start screen: a chalkboard menu hanging above the café table with the deck on it. */
 export function HomeScreen({
   onOpenRules,
   onOpenPrivacy,
@@ -232,51 +59,56 @@ export function HomeScreen({
   onOpenRules: () => void;
   onOpenPrivacy: () => void;
 }) {
-  const view = useGame((s) => s.view);
-  const state = useGame((s) => s.state);
-  const resumable = useGame((s) => s.resumable);
-  const startGame = useGame((s) => s.startGame);
-  const game = useHub((s) => s.game);
-  const setGame = useHub((s) => s.setGame);
-  const presidenten = game === "presidenten";
-  const lutgardeBeaten = useProgress((s) => s.beaten);
-  const presidentenBeaten = usePresidentenProgress((s) => s.beaten);
-  const beaten = presidenten ? presidentenBeaten : lutgardeBeaten;
-  const pView = usePresidenten((s) => s.view);
-  const pResumable = usePresidenten((s) => s.resumable);
+  const hub = useHub();
+  const { menu } = hub;
+  // Without a table server there is no playing together, also not from an invitation.
+  const panel = hub.panel === "together" && !TABLES_URL ? "menu" : hub.panel;
+  const statuses = useGameStatuses();
+  const startLutgarde = useGame((s) => s.startGame);
   const startPresidenten = usePresidenten((s) => s.startGame);
+  const startKoehandel = useKoehandel((s) => s.startGame);
   const reducedMotion = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
-  // A link to a table (/t/KLAVR) opens "Samen spelen" with its code filled in.
-  const [urlCode] = useState(() => (TABLES_URL ? codeFromUrl() : null));
-  const [panel, setPanel] = useState<"menu" | "choose" | "together">(
-    urlCode ? "together" : "menu",
-  );
-  const newGameButton = useRef<HTMLButtonElement>(null);
-  const togetherButton = useRef<HTMLButtonElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const canResume = presidenten
-    ? pResumable && pView.phase !== "match-over"
-    : resumable && view.phase !== "match-over";
-  const strength = useGame((s) => s.strength);
-  const against = presidenten
-    ? joinNames(
-        pView.players.flatMap((p, i) => (i === pView.me ? [] : [p.name])),
-      )
-    : joinNames(opponentsOf(state));
-  const resumeLine = presidenten
-    ? `Ronde ${pView.round} · met ${against}`
-    : `Ronde ${view.round} · tegen ${against} · ${STRENGTH_LABELS[strength].toLowerCase()}`;
+  const title = useRef<HTMLHeadingElement>(null);
+  const newGame = useRef<HTMLButtonElement>(null);
+  const together = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const before = useRef({ menu, panel });
 
-  /** Starts the game you were playing (null), or a new one against these grandmothers. */
-  const start = (opponents: readonly string[] | null, strength?: Strength) => {
+  // Back from a game, whose buttons are gone: the focus starts at the title.
+  useEffect(() => {
+    if (returning && document.activeElement === document.body)
+      title.current?.focus();
+    returning = true;
+  }, []);
+
+  // Moving through the café keeps the focus where you were: on the title of what you opened, or
+  // on what you opened the last panel or menu with. Choosing whom to play focuses its question.
+  useEffect(() => {
+    if (panel === "together") title.current?.focus();
+    const from = before.current;
+    before.current = { menu, panel };
+    if ((from.menu === menu && from.panel === panel) || panel !== "menu") {
+      return;
+    }
+    // Gone somewhere else while the board was coming off its nail: hang it back.
+    clearTimeout(timer.current);
+    setLeaving(false);
+    if (from.panel === "together") together.current?.focus();
+    else if (from.panel === "choose") newGame.current?.focus();
+    else if (menu) title.current?.focus();
+    else {
+      const row = `[data-game="${from.menu}"]`;
+      list.current?.querySelector<HTMLElement>(row)?.focus();
+    }
+  }, [menu, panel]);
+
+  /** Starts the game once the board is off its nail. */
+  const leave = (go: () => void) => {
     if (leaving) return;
-    const go = () =>
-      presidenten
-        ? startPresidenten(opponents)
-        : startGame(opponents, strength);
     if (reducedMotion) {
       go();
       return;
@@ -284,91 +116,103 @@ export function HomeScreen({
     setLeaving(true);
     timer.current = setTimeout(go, LEAVE_MS);
   };
-  const back = () => {
-    const from = panel;
-    setPanel("menu");
-    requestAnimationFrame(() =>
-      (from === "together" ? togetherButton : newGameButton).current?.focus(),
-    );
-  };
+  /** The game you were playing. */
+  const resume = () =>
+    leave(() => {
+      if (menu === "presidenten") startPresidenten(null);
+      else if (menu === "koehandel") startKoehandel(null);
+      else startLutgarde(null);
+    });
+  const playLutgarde = (names: readonly string[], strength?: Strength) =>
+    leave(() => startLutgarde(names, strength));
+  const playWith = (names: readonly string[], quick: boolean) =>
+    leave(() => {
+      if (menu === "koehandel") startKoehandel(names, quick);
+      else startPresidenten(names);
+    });
+
+  const beaten = menu ? statuses[menu].beaten : [];
+  const atHub = menu === null && panel === "menu";
+  let name = menu ? GAME_NAMES[menu] : "Lutgarden";
+  if (panel === "together") name = "Samen spelen";
 
   return (
     <div className={boardLayer}>
-      <HangingBoard labelledBy="home-title" leaving={leaving}>
+      {/* Another board for the hub than for a game: a new key hangs it up again. */}
+      <HangingBoard
+        key={menu ?? "hub"}
+        labelledBy="home-title"
+        leaving={leaving}
+        wide={atHub}
+      >
+        {menu && panel === "menu" && <OtherGames onOpenHub={hub.openHub} />}
         <h1
           id="home-title"
-          className="font-chalk text-5xl leading-tight text-chalk sm:text-6xl sm:short:text-5xl"
+          ref={title}
+          tabIndex={-1}
+          className={`font-chalk leading-tight text-chalk outline-none ${panel === "menu" ? "text-5xl sm:text-6xl sm:short:text-5xl" : "text-4xl sm:text-5xl sm:short:text-4xl"}`}
         >
-          Lutgarden
+          {name}
         </h1>
+        {atHub && (
+          <p className="mt-0.5 font-pencil text-[27px] leading-none text-chalk/80">
+            Welk spel spelen we vandaag?
+          </p>
+        )}
         <ChalkRule />
-        {panel === "choose" && !presidenten && (
-          <ChooseOpponents beaten={beaten} onChoose={start} onBack={back} />
-        )}
-        {panel === "choose" && presidenten && (
-          <ChoosePresidenten beaten={beaten} onChoose={start} onBack={back} />
-        )}
-        {panel === "together" && (
-          <TogetherPanel
-            urlCode={urlCode}
-            onBack={back}
-            onOpenPrivacy={onOpenPrivacy}
-          />
-        )}
-        {panel === "menu" && (
-          <>
-            <Segmented
-              legend="Spel"
-              options={GAMES.map((g) => ({ value: g, label: GAME_NAMES[g] }))}
-              value={game}
-              onChange={setGame}
-            />
-            <p className="mt-3 font-body text-[17px] leading-snug text-chalk/85 text-pretty">
-              {GAME_LINES[game]}
-            </p>
-            <Progress beaten={beaten} />
-            <div className="mt-5 flex flex-col gap-3">
-              {canResume && (
+        {atHub && (
+          <div ref={list}>
+            <GameList onLook={hub.setGame} onOpen={hub.openMenu} />
+            {TABLES_URL && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-chalk/25 pt-4 text-left short:mt-1.5 short:pt-3">
+                <p className="min-w-0 flex-1 basis-44 font-body text-[15px] leading-snug text-chalk/85 text-pretty">
+                  Met vrienden aan één tafel, elk op je eigen toestel. Ook als
+                  je een code kreeg.
+                </p>
                 <button
+                  ref={together}
                   type="button"
-                  onClick={() => start(null)}
-                  className={`${primaryButton} flex-col gap-0 py-1.5 text-base`}
-                >
-                  Verder spelen
-                  <span className="font-pencil text-[22px] leading-none font-normal text-pencil">
-                    {resumeLine}
-                  </span>
-                </button>
-              )}
-              <button
-                ref={newGameButton}
-                type="button"
-                onClick={() => setPanel("choose")}
-                className={
-                  canResume ? outlineButton : `${primaryButton} text-base`
-                }
-              >
-                Nieuw spel
-              </button>
-              {TABLES_URL && !presidenten && (
-                <button
-                  ref={togetherButton}
-                  type="button"
-                  onClick={() => setPanel("together")}
-                  className={outlineButton}
+                  onClick={() => hub.openPanel("together")}
+                  className={`${outlineButton} max-sm:w-full`}
                 >
                   Samen spelen
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={onOpenRules}
-                className={outlineButton}
-              >
-                Spelregels
-              </button>
-            </div>
-          </>
+              </div>
+            )}
+          </div>
+        )}
+        {menu && panel === "menu" && (
+          <GameMenu
+            game={menu}
+            status={statuses[menu]}
+            newGameRef={newGame}
+            togetherRef={together}
+            onResume={resume}
+            onNewGame={() => hub.openPanel("choose")}
+            onTogether={() => hub.openPanel("together")}
+            onOpenRules={onOpenRules}
+          />
+        )}
+        {panel === "choose" && menu === "lutgarde" && (
+          <ChooseOpponents
+            beaten={beaten}
+            onChoose={playLutgarde}
+            onBack={hub.closePanel}
+          />
+        )}
+        {panel === "choose" && menu && menu !== "lutgarde" && (
+          <PickGrandmothers
+            game={menu}
+            beaten={beaten}
+            onChoose={playWith}
+            onBack={hub.closePanel}
+          />
+        )}
+        {panel === "together" && (
+          <TogetherPanel
+            onBack={hub.closePanel}
+            onOpenPrivacy={onOpenPrivacy}
+          />
         )}
       </HangingBoard>
       <p className="absolute right-0 bottom-3 left-0 animate-fade-in text-center text-xs text-cream/60 [animation-delay:600ms] lg:right-6 lg:left-auto">

@@ -71,11 +71,16 @@ export function Tally({ count }: { count: number }) {
   );
 }
 
-/** One player's line on the beer mat: the name, and the score counting up to the new total. */
+/**
+ * One player's line on the beer mat: the name, and the score counting up to the new total. A
+ * name too long for the mat is cut short, so every player keeps to one line.
+ */
 export function ScoreLine({ name, score }: { name: string; score: number }) {
   return (
     <>
-      <span>{name}</span>
+      <span className="overflow-x-clip text-ellipsis whitespace-nowrap">
+        {name}
+      </span>
       <span className="text-right text-[1.2em] leading-[0.8]">
         {useCountUp(score)}
       </span>
@@ -83,11 +88,12 @@ export function ScoreLine({ name, score }: { name: string; score: number }) {
   );
 }
 
-/** The size of the pencilled scores by number of players, so four still fit inside the print. */
+/** The size of the pencilled scores by number of players, so five still fit inside the print. */
 export const SCORE_TEXT: Record<number, string> = {
   2: "text-[17px] sm:text-[30px]",
   3: "text-[15px] sm:text-[25px]",
   4: "text-[13px] sm:text-xl",
+  5: "text-[10.5px] sm:text-[17px]",
 };
 
 /**
@@ -153,6 +159,57 @@ export function MatPrint({
     </svg>
   );
 }
+
+/** The scores pencilled on a printed beer mat, with a tally of the rounds. */
+export function BeerMat({
+  players,
+  round,
+  limit,
+  title,
+  label,
+  className = "",
+}: {
+  players: readonly { name: string; score: number }[];
+  round: number;
+  /** The game stops at this many points. */
+  limit: number;
+  /** What is counted, as printed on the mat. */
+  title: string;
+  /** The same in words, for who can't see the mat. */
+  label: string;
+  className?: string;
+}) {
+  const scores = players.map((p) => `${p.name} ${p.score}`).join(", ");
+  return (
+    <div
+      role="img"
+      aria-label={`${label}: ${scores}. Het spel stopt bij ${limit}.`}
+      className={`relative size-24 shrink-0 animate-mat-in motion-reduce:-rotate-8 rounded-full bg-beermat bg-[radial-gradient(circle_at_38%_30%,rgb(255_255_255/0.45),transparent_62%)] text-pencil shadow-[0_3px_8px_rgb(0_0_0/0.5),inset_0_0_0_1.5px_rgb(110_80_40/0.28),inset_0_-3px_6px_rgb(110_80_40/0.12)] [animation-delay:200ms] sm:size-44 ${className}`}
+    >
+      <MatPrint limit={limit} title={title} />
+      <div className="absolute inset-x-[19%] top-[28%] bottom-[21%] flex flex-col items-center justify-center">
+        <p
+          className={`grid max-w-full grid-cols-[minmax(0,auto)_auto] items-baseline gap-x-1.5 font-pencil leading-[0.95] tabular-nums sm:gap-x-2.5 ${SCORE_TEXT[players.length] ?? SCORE_TEXT[4]}`}
+        >
+          {players.map((p) => (
+            <ScoreLine key={p.name} name={p.name} score={p.score} />
+          ))}
+        </p>
+        <div className="hidden sm:block">
+          <Tally count={round} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Where the score card goes after a round: at the bottom in the middle, over the table, apart
+ * from the rest. Between the score board and the beer mat it can so use the whole height of a
+ * low screen; a card that is taller still scrolls.
+ */
+export const scoreCardPlace =
+  "absolute inset-x-0 bottom-[env(safe-area-inset-bottom)] mx-auto max-h-[calc(100dvh-9rem)] max-w-sm overflow-y-auto sm:max-h-[calc(100dvh-3rem)]";
 
 const MENU_ROW = `${ROW} justify-start font-body text-[15px] font-bold`;
 

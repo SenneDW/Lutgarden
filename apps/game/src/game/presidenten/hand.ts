@@ -1,24 +1,34 @@
 import {
+  beats,
   type Card,
   type CardId,
+  type CardView,
   type GameView,
-  isValidPlay,
+  type HandCard,
+  isJoker,
+  isWild,
+  JOKER_POWER,
+  type LegalPlay,
+  legalPlays,
   type Play,
   playOf,
 } from "@lutgarden/presidenten";
 
 /** What you can do with your hand: pure helpers for the store and the table, tested. */
 
+function myHand(view: GameView): HandCard[] {
+  return (view.players[view.me]?.hand ?? []).flatMap((c) =>
+    c.face ? [{ id: c.id, card: c.face }] : [],
+  );
+}
+
 /** The cards you have chosen, as faces. */
 export function chosenCards(
   view: GameView,
   selected: readonly CardId[],
 ): Card[] {
-  const hand = view.players[view.me]?.hand ?? [];
-  return selected.flatMap((id) => {
-    const face = hand.find((c) => c.id === id)?.face;
-    return face ? [face] : [];
-  });
+  const hand = myHand(view);
+  return selected.flatMap((id) => hand.find((h) => h.id === id)?.card ?? []);
 }
 
 /** The play to beat right now, or null when you lead (or it isn't your turn). */
@@ -28,92 +38,84 @@ export function toBeat(view: GameView): Play | null {
     : null;
 }
 
+/** Whether these cards can be (part of) this play; suits don't matter. */
+function fitsIn(cards: readonly Card[], play: LegalPlay): boolean {
+  if (play.power === JOKER_POWER) {
+    return cards.length === 1 && cards.every(isJoker);
+  }
+  const naturals = cards.filter((c) => !isWild(c));
+  return (
+    cards.length - naturals.length <= play.wilds &&
+    naturals.length <= play.count - play.wilds &&
+    naturals.every((c) => !isJoker(c) && c.rank === play.natural)
+  );
+}
+
 /**
- * The hand cards that can still join your choice into a legal play: same rank as the cards
- * chosen so far (2s join anything), and, when following, enough of them to make the count
- * at a high enough rank. Used on Makkelijk to lift the cards that fit and grey out the rest.
+ * The hand cards that can still join your choice into a legal play. When you choose what to
+ * give away, any card will do. Used on Makkelijk to lift the cards that fit and grey out the
+ * rest.
  */
 export function fittingCards(
   view: GameView,
   selected: readonly CardId[],
 ): Set<CardId> {
-  const options = view.options;
-  if (options.kind === "wait") return new Set();
-  const hand = (view.players[view.me]?.hand ?? []).flatMap((c) =>
-    c.face ? [{ id: c.id, card: c.face }] : [],
-  );
-  const beat = toBeat(view);
+  const { kind } = view.options;
+  if (kind === "wait") return new Set();
+  const hand = myHand(view);
+  const others = hand.filter((h) => !selected.includes(h.id));
+  if (kind === "give") return new Set(others.map((h) => h.id));
+  const plays = legalPlays(hand, toBeat(view));
   const chosen = chosenCards(view, selected);
-  const result = new Set<CardId>();
-  for (const h of hand) {
-    if (selected.includes(h.id)) continue;
-    const together = [...chosen, h.card];
-    const play = playOf(together);
-    if (!play) continue;
-    if (!beat) {
-      result.add(h.id);
-      continue;
-    }
-    if (play.count > beat.count) continue;
-    const others = hand.filter(
-      (o) => o.id !== h.id && !selected.includes(o.id),
-    );
-    // The rank the play would have. With only 2s so far it can still become any rank in
-    // the hand, or stay all 2s (aces).
-    const natural = together.find((c) => c.rank !== 2)?.rank;
-    const ranks = natural
-      ? [natural]
-      : [
-          null,
-          ...new Set(
-            others.flatMap((o) => (o.card.rank === 2 ? [] : [o.card.rank])),
-          ),
-        ];
-    const completes = ranks.some((rank) => {
-      // Complete it with cards of that rank first, then 2s, and see whether it beats the
-      // last play.
-      const filler = [
-        ...others.filter((o) => rank !== null && o.card.rank === rank),
-        ...others.filter((o) => o.card.rank === 2),
-      ]
-        .slice(0, beat.count - play.count)
-        .map((o) => o.card);
-      return isValidPlay([...together, ...filler], beat);
-    });
-    if (completes) result.add(h.id);
-  }
-  return result;
+  return new Set(
+    others
+      .filter((h) => plays.some((p) => fitsIn([...chosen, h.card], p)))
+      .map((h) => h.id),
+  );
 }
 
-/** Your view with the cards of the exchange still in the hands they came from. */
-export function beforeExchange(view: GameView): GameView {
-  if (view.exchange.length === 0) return view;
-  const players = view.players.map((p) => ({ ...p, hand: [...p.hand] }));
-  for (const swap of view.exchange) {
-    const receiver = players[swap.to];
-    const giver = players[swap.from];
-    if (!receiver || !giver) continue;
-    for (const card of swap.cards) {
-      const at = receiver.hand.findIndex((c) => c.id === card.id);
-      if (at >= 0) receiver.hand.splice(at, 1);
-      // In your own hand a card shows its face; in another's it lies face down.
-      giver.hand.push(
-        swap.from === view.me ? card : { id: card.id, face: null },
-      );
-    }
+/**
+ * The exchange as it lies on the table: the cards given away so far are in the middle, face
+ * down, and out of the hands. Before the last one has chosen that is only what you gave; once
+ * everyone gave, for a moment (`handingOver`), it is all of them.
+ */
+export function givenCards(
+  view: GameView,
+  handingOver: boolean,
+): { hands: CardView[][]; middle: CardView[] } {
+  const hands = view.players.map((p) => [...p.hand]);
+  const middle: CardView[] = [];
+  if (view.phase !== "exchange" && !handingOver) return { hands, middle };
+  for (const { from, cards } of view.exchange) {
+    const hand = hands[from] ?? [];
+    // Which places in another's hand they came from you can't know: any will do.
+    const gone = from === view.me ? cards : hand.slice(-cards.length);
+    hands[from] = hand.filter((c) => !gone.some((g) => g.id === c.id));
+    middle.push(...gone);
   }
-  return { ...view, players };
+  return { hands, middle };
 }
 
-/** Why your play was refused, in a sentence. */
-export type Refusal = "not-a-play" | "wrong-count" | "too-low" | null;
+/** Why your play was refused. */
+export type Refusal =
+  | "not-a-play"
+  | "joker-alone"
+  | "twos-alone"
+  | "wrong-count"
+  | "too-low"
+  | null;
 
 export function refusalOf(view: GameView, cards: readonly Card[]): Refusal {
+  const { options } = view;
+  if (options.kind === "give") {
+    return cards.length === options.count ? null : "wrong-count";
+  }
   const play = playOf(cards);
-  if (!play) return "not-a-play";
+  if (!play) return cards.some(isJoker) ? "joker-alone" : "not-a-play";
+  if (cards.every(isWild) && !myHand(view).every((h) => isWild(h.card))) {
+    return "twos-alone";
+  }
   const beat = toBeat(view);
-  if (!beat) return null;
-  if (play.count !== beat.count) return "wrong-count";
-  if (play.power < beat.power) return "too-low";
-  return null;
+  if (!beat || beats(play, beat)) return null;
+  return play.count === beat.count ? "too-low" : "wrong-count";
 }
