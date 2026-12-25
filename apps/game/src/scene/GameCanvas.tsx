@@ -300,7 +300,7 @@ function SpotTracker({
   return null;
 }
 
-/** Just below every build in the pot, where its value is written. */
+/** On the lower part of every build in the pot, clear of your hand: its value is written there. */
 function buildTags({ pot }: TablePicture, shape: TableShape): SeatTag[] {
   if (!pot || !shape.pot) return [];
   const grid = gridFor(
@@ -310,7 +310,7 @@ function buildTags({ pot }: TablePicture, shape: TableShape): SeatTag[] {
   return pot.flatMap((stack): SeatTag[] => {
     if (stack.cards.length < 2 || !shape.pot) return [];
     const { x, z } = potPlace(shape.pot, grid, stack.spot);
-    return [[stack.spot, [x, z + (CARD_HEIGHT * grid.scale) / 2]]];
+    return [[stack.spot, [x, z + CARD_HEIGHT * grid.scale * 0.28]]];
   });
 }
 

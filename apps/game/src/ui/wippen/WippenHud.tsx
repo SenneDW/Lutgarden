@@ -1,5 +1,6 @@
 import type { GameView, LastMove } from "@lutgarden/wippen";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { useMotion } from "../../game/motion";
 import { useGame } from "../../game/store";
 import { useTables } from "../../game/tables";
 import { useWippen } from "../../game/wippen/store";
@@ -57,6 +58,22 @@ function lastMoveText(move: LastMove, view: GameView): ReactNode {
   );
 }
 
+/** Whether the round is over and its last cards, and what was left in the pot, lie on their piles. */
+function useRoundSettled(roundDone: boolean): boolean {
+  const settledAt = useMotion((s) => s.settledAt);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!roundDone) {
+      setSettled(false);
+      return;
+    }
+    const wait = Math.max(0, settledAt - Date.now());
+    const timer = setTimeout(() => setSettled(true), wait);
+    return () => clearTimeout(timer);
+  }, [roundDone, settledAt]);
+  return roundDone && settled;
+}
+
 /** Everything of Wippen that isn't on the table: plain HTML on top of the 3D view. */
 export function WippenHud({ onOpenRules }: { onOpenRules: () => void }) {
   const view = useWippen((s) => s.view);
@@ -65,6 +82,7 @@ export function WippenHud({ onOpenRules }: { onOpenRules: () => void }) {
   const paused = useTables((s) => s.table?.phase === "paused");
   const goHome = useGame((s) => s.goHome);
   const roundDone = view.phase !== "playing";
+  const counting = useRoundSettled(roundDone);
   const myWips = view.players[view.me]?.wips.length ?? 0;
   const mat = {
     players: view.players,
@@ -146,7 +164,7 @@ export function WippenHud({ onOpenRules }: { onOpenRules: () => void }) {
             <BeerMat {...mat} className="hidden sm:mr-4 sm:flex" />
           </div>
         </div>
-        {!roundDone && recent.length > 0 && (
+        {!counting && recent.length > 0 && (
           <ol
             aria-label="Vorige zetten"
             className="flex flex-col items-start gap-1.5"
@@ -165,7 +183,7 @@ export function WippenHud({ onOpenRules }: { onOpenRules: () => void }) {
 
       <footer className="relative flex flex-col items-center gap-2.5 pb-[env(safe-area-inset-bottom)]">
         {roundDone ? (
-          <RoundSummary />
+          counting && <RoundSummary />
         ) : paused ? (
           <PauseCard />
         ) : (

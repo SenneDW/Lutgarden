@@ -49,7 +49,7 @@ export function withGame(
   return { ...settings, game, seats };
 }
 
-/** The games of the café next to each other: which one the table plays. */
+/** The games of the café, two by two so their names fit: which one the table plays. */
 function GameChoice({
   value,
   people,
@@ -63,10 +63,7 @@ function GameChoice({
   return (
     <fieldset className="text-left">
       <legend className="sr-only">Welk spel?</legend>
-      <div
-        className="grid gap-1 rounded-md border-2 border-chalk/40 p-0.5"
-        style={{ gridTemplateColumns: `repeat(${GAMES.length}, 1fr)` }}
-      >
+      <div className="grid grid-cols-2 gap-1 rounded-md border-2 border-chalk/40 p-0.5">
         {GAMES.map((game) => {
           const chosen = game === value;
           // Someone would be left standing at a table for this game.

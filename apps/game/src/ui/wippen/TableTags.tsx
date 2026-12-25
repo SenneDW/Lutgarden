@@ -111,7 +111,7 @@ export function WipMoment({ view }: { view: GameView }) {
     <div
       key={wip.turn}
       aria-live="polite"
-      className="absolute inset-x-0 top-[44%] flex justify-center"
+      className="absolute inset-x-0 top-[38%] flex justify-center sm:top-[30%]"
     >
       <p className="animate-wip text-center font-chalk text-chalk [text-shadow:0_3px_10px_rgb(0_0_0/0.75)]">
         <span className="block text-7xl leading-none sm:text-8xl">Wip!</span>

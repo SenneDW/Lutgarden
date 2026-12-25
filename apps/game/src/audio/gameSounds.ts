@@ -1,5 +1,6 @@
 import { FLIGHT_MS, TAKE_MS } from "../game/choreography";
 import { useKoehandel } from "../game/koehandel/store";
+import { useMotion } from "../game/motion";
 import { usePresidenten } from "../game/presidenten/store";
 import { useGame } from "../game/store";
 import { useWippen } from "../game/wippen/store";
@@ -90,7 +91,12 @@ function followWippen() {
     if (now.view.turn !== before.view.turn && now.view.lastMove?.wip) {
       playEffect("clink", TAKE_MS + FLIGHT_MS / 2);
     }
-    if (roundDone(now.view.phase) && !roundDone(before.view.phase))
-      raiseGlasses();
+    if (roundDone(now.view.phase) && !roundDone(before.view.phase)) {
+      // The last cards take a while here; the table knows how long once it has seen them.
+      setTimeout(() => {
+        const wait = useMotion.getState().settledAt - Date.now();
+        playEffect("clink", Math.max(0, wait) + 400);
+      }, 50);
+    }
   });
 }
