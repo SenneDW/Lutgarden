@@ -15,7 +15,8 @@
   "dependencies": {
     "@lutgarden/engine": "workspace:*",
     "@lutgarden/koehandel": "workspace:*",
-    "@lutgarden/presidenten": "workspace:*"
+    "@lutgarden/presidenten": "workspace:*",
+    "@lutgarden/wippen": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

@@ -8,10 +8,12 @@ import {
   useKoehandelProgress,
   usePresidentenProgress,
   useProgress,
+  useWippenProgress,
 } from "../../game/opponents";
 import { usePresidenten } from "../../game/presidenten/store";
 import { loadPlayed } from "../../game/save";
 import { opponentsOf, useGame } from "../../game/store";
+import { useWippen } from "../../game/wippen/store";
 import { joinNames } from "../TableBits";
 import type { Cover } from "./cover";
 import type { ShelfGame } from "./shelves";
@@ -68,6 +70,19 @@ export const GAME_INTROS: Record<GameId, GameIntro> = {
     colour: "#3c5536",
     cover: { face: { animal: "cow" }, tint: "#b9d08a", ground: "rays" },
   },
+  wippen: {
+    line: "Tel kaarten op, bouw voor later en veeg de tafel leeg.",
+    about:
+      "Neem kaarten uit de pot die samen evenveel waard zijn als een kaart uit je hand, of bouw iets voor je volgende beurt. Neem je de laatste kaart weg, dan heb je een wip.",
+    minutes: 25,
+    fromAge: 8,
+    colour: "#573a58",
+    cover: {
+      face: { suit: "clubs", rank: 11 },
+      tint: "#e2b3a0",
+      ground: "lozenges",
+    },
+  },
 };
 
 /** How far you are in a game: whom you beat, and the game you can go on with. */
@@ -118,12 +133,25 @@ function useKoehandelStatus(): GameStatus {
   return { beaten, resume };
 }
 
+function useWippenStatus(): GameStatus {
+  const beaten = useWippenProgress((s) => s.beaten);
+  const state = useWippen((s) => s.state);
+  const resumable = useWippen((s) => s.resumable);
+  const names = state.players.slice(1).map((p) => p.name);
+  const resume =
+    resumable && state.phase !== "match-over"
+      ? `Ronde ${state.round} · tegen ${joinNames(names)}`
+      : null;
+  return { beaten, resume };
+}
+
 /** How far you are in every game of the café. */
 export function useGameStatuses(): Record<GameId, GameStatus> {
   return {
     lutgarde: useLutgardeStatus(),
     presidenten: usePresidentenStatus(),
     koehandel: useKoehandelStatus(),
+    wippen: useWippenStatus(),
   };
 }
 

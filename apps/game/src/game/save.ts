@@ -5,6 +5,11 @@ import {
   viewFor,
 } from "@lutgarden/engine";
 import { type GameId, isGameId } from "@lutgarden/table";
+import {
+  viewFor as viewWippen,
+  type GameState as WippenState,
+  type Strength as WippenStrength,
+} from "@lutgarden/wippen";
 import { currentName } from "./opponents";
 
 /**
@@ -60,6 +65,44 @@ export function loadStrength(): Strength | null {
     return (STRENGTHS as readonly (string | null)[]).includes(saved)
       ? (saved as Strength)
       : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Your game of Wippen, and how well each player in it plays. */
+const WIPPEN_KEY = "lutgarden:wippen";
+
+export interface SavedWippen {
+  state: WippenState;
+  strengths: WippenStrength[];
+}
+
+export function saveWippen(saved: SavedWippen): void {
+  markPlayed("wippen");
+  try {
+    localStorage.setItem(WIPPEN_KEY, JSON.stringify(saved));
+  } catch {
+    // As above: the game still works, it just won't resume.
+  }
+}
+
+export function loadWippen(): SavedWippen | null {
+  try {
+    const raw = localStorage.getItem(WIPPEN_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as Partial<SavedWippen>;
+    if (
+      saved.state?.version !== 1 ||
+      !Array.isArray(saved.state.players) ||
+      saved.state.players.length < 2 ||
+      !Array.isArray(saved.strengths)
+    ) {
+      return null;
+    }
+    // A damaged save must not take the whole site down: better a new game.
+    viewWippen(saved.state, 0);
+    return saved as SavedWippen;
   } catch {
     return null;
   }

@@ -12,6 +12,7 @@ import type { GameModule } from "../module";
 import { koehandel } from "./koehandel";
 import { lutgarde } from "./lutgarde";
 import { presidenten } from "./presidenten";
+import { wippen } from "./wippen";
 
 type Modules = {
   readonly [G in GameId]: GameModule<
@@ -21,7 +22,7 @@ type Modules = {
   >;
 };
 
-const MODULES: Modules = { lutgarde, presidenten, koehandel };
+const MODULES: Modules = { lutgarde, presidenten, koehandel, wippen };
 
 /**
  * The module of a game, for a table that doesn't know which game it has. TypeScript can't see

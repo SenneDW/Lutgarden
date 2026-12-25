@@ -1,10 +1,11 @@
 import type { CardId } from "@lutgarden/engine";
 import { useMemo, useRef } from "react";
-import { useHub } from "../game/hub";
+import { type GameId, useHub } from "../game/hub";
 import { usePresidentenSource } from "../game/presidenten/source";
 import { selectableCards } from "../game/selection";
 import { useSettings } from "../game/settings";
 import { useGame, useHard } from "../game/store";
+import { useWippenSource } from "../game/wippen/source";
 import { QUEENS, type TableSource } from "./tableSource";
 
 /** Lutgarde on the table: your game here, or your view of a table's game. */
@@ -46,15 +47,18 @@ function useLutgardeSource(): TableSource {
 }
 
 /**
- * The game played with playing cards that the table is set for. Both games' sources are always
+ * The game played with playing cards that the table is set for. Every game's source is always
  * worked out, so switching games on the home screen keeps the same hooks in the same order.
  * Koehandel has its own cards (see scene/koehandel): meanwhile this deck stays as it was.
  */
 export function useTableSource(): TableSource {
   const game = useHub((s) => s.game);
-  const lutgarde = useLutgardeSource();
-  const presidenten = usePresidentenSource();
-  const last = useRef(game);
+  const sources: Record<Exclude<GameId, "koehandel">, TableSource> = {
+    lutgarde: useLutgardeSource(),
+    presidenten: usePresidentenSource(),
+    wippen: useWippenSource(),
+  };
+  const last = useRef<keyof typeof sources>("lutgarde");
   if (game !== "koehandel") last.current = game;
-  return last.current === "presidenten" ? presidenten : lutgarde;
+  return sources[last.current];
 }

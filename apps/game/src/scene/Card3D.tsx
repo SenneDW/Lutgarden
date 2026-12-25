@@ -89,6 +89,9 @@ const WHITE_DIM = WHITE.clone().multiply(DIM);
 const STOCK = new Color("#e6dfd0");
 const WHITE_STOCK = WHITE.clone().multiply(STOCK);
 
+/** The bright edge around a chosen card on the table. */
+const EDGE: Vec3 = [1.12, 1.085, 1];
+
 const euler = new Euler();
 const scratch = new Vector3();
 function quaternionOf(rotation: Vec3): Quaternion {
@@ -148,11 +151,13 @@ export function Card3D({
   const hoverLift = interactive && hovered ? HOVER_LIFT : raised ? RAISE : 0;
   const pickLift = pose.kind === "money" ? MONEY_PICK_LIFT : PICK_LIFT;
   const up = picked ? pickLift + hoverLift * 0.3 : hoverLift;
+  const { open = false } = pose;
   useLayoutEffect(() => {
-    // In the card's own frame: up along its face.
-    liftTarget.current.set(0, up, 0);
+    // In the card's own frame: up along its face, or off the table it lies on.
+    if (open) liftTarget.current.set(0, up * 0.1, up * 0.55);
+    else liftTarget.current.set(0, up, 0);
     invalidate();
-  }, [up, invalidate]);
+  }, [up, open, invalidate]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: what is on top changed.
   useLayoutEffect(() => invalidate(), [buried, invalidate]);
@@ -348,6 +353,11 @@ export function Card3D({
 
   return (
     <group ref={group} {...handlers}>
+      {open && picked && (
+        <mesh geometry={faceGeometry} position-z={-CARD_THICKNESS} scale={EDGE}>
+          <meshBasicMaterial color="#ffe9b0" toneMapped={false} />
+        </mesh>
+      )}
       <mesh geometry={bodyGeometry} castShadow receiveShadow>
         <meshStandardMaterial
           color={playing ? WHITE_STOCK : STOCK}

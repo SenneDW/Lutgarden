@@ -1,7 +1,9 @@
-import { FLIGHT_MS } from "../game/choreography";
+import { FLIGHT_MS, TAKE_MS } from "../game/choreography";
 import { useKoehandel } from "../game/koehandel/store";
+import { useMotion } from "../game/motion";
 import { usePresidenten } from "../game/presidenten/store";
 import { useGame } from "../game/store";
+import { useWippen } from "../game/wippen/store";
 import { playEffect } from "./effects";
 import { koehandelSounds } from "./koehandelSounds";
 
@@ -21,6 +23,7 @@ export function followGame() {
   followLutgarde();
   followPresidenten();
   followKoehandel();
+  followWippen();
 }
 
 function followLutgarde() {
@@ -70,5 +73,30 @@ function followKoehandel() {
     }
     if (roundDone(now.view.phase) && !roundDone(before.view.phase))
       raiseGlasses();
+  });
+}
+
+function followWippen() {
+  useWippen.subscribe((now, before) => {
+    const chosen = ({ card, pot }: typeof now.choice) =>
+      pot.length + (card ? 1 : 0);
+    if (
+      chosen(now.choice) > chosen(before.choice) ||
+      (now.choice.card && now.choice.card !== before.choice.card)
+    ) {
+      playEffect("pick");
+    }
+    if (now.view === before.view || now.remote !== before.remote) return;
+    // Someone emptied the pot: a glass on that, once the cards are on their pile.
+    if (now.view.turn !== before.view.turn && now.view.lastMove?.wip) {
+      playEffect("clink", TAKE_MS + FLIGHT_MS / 2);
+    }
+    if (roundDone(now.view.phase) && !roundDone(before.view.phase)) {
+      // The last cards take a while here; the table knows how long once it has seen them.
+      setTimeout(() => {
+        const wait = useMotion.getState().settledAt - Date.now();
+        playEffect("clink", Math.max(0, wait) + 400);
+      }, 50);
+    }
   });
 }

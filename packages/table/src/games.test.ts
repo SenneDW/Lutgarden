@@ -33,7 +33,9 @@ import {
 const LONG = 30_000;
 
 const TWO = PEOPLE.slice(0, 2);
-const OTHERS = ["presidenten", "koehandel"] as const;
+const OTHERS = ["presidenten", "koehandel", "wippen"] as const;
+/** The games for three to five players. */
+const FROM_THREE = ["presidenten", "koehandel"] as const;
 const most = (game: GameId) => Math.max(...SEATS[game]);
 
 const settings = (game: GameId, change: Partial<NewTable> = {}): NewTable => ({
@@ -230,19 +232,23 @@ describe("chairs", () => {
     }) as const;
 
   it("needs as many people as the game does, unless grandmothers fill in", () => {
-    for (const game of OTHERS) {
+    for (const game of FROM_THREE) {
       const s = tableFor(game, TWO);
       expect(errorOf(s, start(s, false))).toBe("too-few");
       expect(step(s, start(s, true)).chairs).toHaveLength(4);
       const three = tableFor(game, PEOPLE.slice(0, 3), { seats: 5 });
       expect(step(three, start(three, false)).seats).toBe(3);
     }
-    const lutgarde = tableFor("lutgarde", TWO);
-    expect(step(lutgarde, start(lutgarde, false)).seats).toBe(2);
+    for (const game of ["lutgarde", "wippen"] as const) {
+      const two = tableFor(game, TWO);
+      expect(step(two, start(two, false)).seats).toBe(2);
+      const alone = tableFor(game, PEOPLE.slice(0, 1));
+      expect(errorOf(alone, start(alone, false))).toBe("too-few");
+    }
   });
 
   it("seats five people, and no sixth", () => {
-    for (const game of OTHERS) {
+    for (const game of FROM_THREE) {
       const s = tableFor(game, PEOPLE, { seats: 5 });
       expect(s.chairs.every((c) => c.kind === "person")).toBe(true);
       const late = { type: "hello", key: `${EVA}x`, name: "Fien" } as const;
@@ -322,8 +328,8 @@ describe("another game in the waiting room", () => {
 });
 
 describe("what a player sees of a game", () => {
-  it("shows nobody else's cards in Lutgarde and Presidenten", () => {
-    for (const game of ["lutgarde", "presidenten"] as const) {
+  it("shows nobody else's cards in the games with playing cards", () => {
+    for (const game of ["lutgarde", "presidenten", "wippen"] as const) {
       const start = startedFor(game, PEOPLE.slice(0, 3), true);
       playUntil({ state: start, now: T0 }, (s) => {
         for (const [chair, [key]] of PEOPLE.slice(0, 3).entries()) {
@@ -450,6 +456,10 @@ describe("messages of every game", () => {
       { type: "give", cardIds: ["__proto__", "c0"] },
       { type: "jump", cardId: "constructor" },
       { type: "pass" },
+      { type: "take", cardId: "c0", potIds: ids },
+      { type: "take", cardId: "__proto__", potIds: ["constructor"] },
+      { type: "build", cardId: "c5", potIds: ["toString"], value: 7 },
+      { type: "lay", cardId: "__proto__" },
       { type: "auction" },
       { type: "bid", amount: 4700 },
       { type: "bid", amount: 7 },
@@ -491,6 +501,8 @@ describe("messages of every game", () => {
     });
     expect(parsed("lutgarde", 5)).toBeNull();
     expect(parsed("presidenten", 2)).toBeNull();
+    expect(parsed("wippen", 2)).toMatchObject({ game: "wippen", seats: 2 });
+    expect(parsed("wippen", 5)).toBeNull();
     expect(parsed("koehandel", "3")).toBeNull();
     expect(parsed("poker", 3)).toBeNull();
     expect(parsed("toString", 3)).toBeNull();

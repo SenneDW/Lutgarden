@@ -49,6 +49,7 @@ export const OPPONENTS: Readonly<Record<GameId, { min: number; max: number }>> =
     lutgarde: { min: 1, max: MAX_OPPONENTS },
     presidenten: { min: 2, max: 3 },
     koehandel: { min: 2, max: 4 },
+    wippen: { min: 1, max: 3 },
   };
 
 export function isGrandmother(name: string): name is Grandmother {
@@ -137,3 +138,6 @@ export const usePresidentenProgress = progressStore(
 
 /** Who you have beaten at Koehandel. */
 export const useKoehandelProgress = progressStore("lutgarden:beaten:koehandel");
+
+/** Who you have beaten at Wippen. */
+export const useWippenProgress = progressStore("lutgarden:beaten:wippen");

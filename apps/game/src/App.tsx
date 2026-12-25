@@ -5,6 +5,7 @@ import { usePresidentenBots } from "./game/presidenten/useBots";
 import { useGame } from "./game/store";
 import { useTables } from "./game/tables";
 import { useBotTurns } from "./game/useBotTurns";
+import { useWippenBots } from "./game/wippen/useBots";
 import { GameCanvas } from "./scene/GameCanvas";
 import { DeckPreview } from "./ui/DeckPreview";
 import { HomeScreen } from "./ui/HomeScreen";
@@ -17,6 +18,8 @@ import { PrivacyDialog } from "./ui/PrivacyDialog";
 import { RulesDialog } from "./ui/RulesDialog";
 import { TableNotices } from "./ui/TableBits";
 import { WaitingRoom } from "./ui/WaitingRoom";
+import { WippenHud } from "./ui/wippen/WippenHud";
+import { WippenRules } from "./ui/wippen/WippenRules";
 
 type Dialog = "rules" | "privacy" | null;
 
@@ -36,6 +39,7 @@ function Game() {
   const chosen = useHub((s) => s.game);
   const presidenten = chosen === "presidenten";
   const koehandel = chosen === "koehandel";
+  const wippen = chosen === "wippen";
   const [dialog, setDialog] = useState<Dialog>(null);
   const home = screen === "home";
   const close = () => setDialog(null);
@@ -62,6 +66,9 @@ function Game() {
   useKoehandelBots({
     paused: home || dialog !== null || together || !koehandel,
   });
+  useWippenBots({
+    paused: home || dialog !== null || together || !wippen,
+  });
 
   let screenContent: ReactNode;
   if (home && seated) {
@@ -77,6 +84,8 @@ function Game() {
     screenContent = <KoehandelHud onOpenRules={() => setDialog("rules")} />;
   } else if (presidenten) {
     screenContent = <PresidentenHud onOpenRules={() => setDialog("rules")} />;
+  } else if (wippen) {
+    screenContent = <WippenHud onOpenRules={() => setDialog("rules")} />;
   } else {
     screenContent = <Hud onOpenRules={() => setDialog("rules")} />;
   }
@@ -96,8 +105,13 @@ function Game() {
         onClose={close}
         backLabel={home ? "Terug naar het menu" : undefined}
       />
+      <WippenRules
+        open={dialog === "rules" && wippen}
+        onClose={close}
+        backLabel={home ? "Terug naar het menu" : undefined}
+      />
       <RulesDialog
-        open={dialog === "rules" && !presidenten && !koehandel}
+        open={dialog === "rules" && chosen === "lutgarde"}
         onClose={close}
         backLabel={home ? "Terug naar het menu" : undefined}
       />

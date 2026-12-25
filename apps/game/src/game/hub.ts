@@ -15,6 +15,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   lutgarde: "Lutgarden",
   presidenten: "Presidenten",
   koehandel: "Koehandel",
+  wippen: "Wippen",
 };
 
 /** The address of a game's menu. A table's link (/t/KLAVR) keeps its own address. */

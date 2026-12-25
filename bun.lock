@@ -19,6 +19,7 @@
         "@lutgarden/koehandel": "workspace:*",
         "@lutgarden/presidenten": "workspace:*",
         "@lutgarden/table": "workspace:*",
+        "@lutgarden/wippen": "workspace:*",
         "@react-three/fiber": "^9.8.2",
         "@strudel/web": "1.4.0",
         "@vercel/analytics": "^2.0.1",
@@ -100,6 +101,18 @@
         "@lutgarden/engine": "workspace:*",
         "@lutgarden/koehandel": "workspace:*",
         "@lutgarden/presidenten": "workspace:*",
+        "@lutgarden/wippen": "workspace:*",
+      },
+      "devDependencies": {
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2",
+      },
+    },
+    "packages/wippen": {
+      "name": "@lutgarden/wippen",
+      "version": "0.1.0",
+      "dependencies": {
+        "@lutgarden/cards": "workspace:*",
       },
       "devDependencies": {
         "typescript": "^7.0.2",
@@ -287,6 +300,8 @@
     "@lutgarden/table": ["@lutgarden/table@workspace:packages/table"],
 
     "@lutgarden/tables": ["@lutgarden/tables@workspace:apps/tables"],
+
+    "@lutgarden/wippen": ["@lutgarden/wippen@workspace:packages/wippen"],
 
     "@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 

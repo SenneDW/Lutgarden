@@ -5,6 +5,7 @@ import { useKoehandel } from "../game/koehandel/store";
 import { usePresidenten } from "../game/presidenten/store";
 import { useGame } from "../game/store";
 import { TABLES_URL } from "../game/tables";
+import { useWippen } from "../game/wippen/store";
 import { useReducedMotion } from "../scene/useReducedMotion";
 import { boardLayer, ChalkRule, HangingBoard } from "./HangingBoard";
 import { ChooseOpponents, PickGrandmothers } from "./home/ChooseOpponents";
@@ -68,6 +69,7 @@ export function HomeScreen({
   const startLutgarde = useGame((s) => s.startGame);
   const startPresidenten = usePresidenten((s) => s.startGame);
   const startKoehandel = useKoehandel((s) => s.startGame);
+  const startWippen = useWippen((s) => s.startGame);
   const reducedMotion = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
   const [hasCode, setHasCode] = useState(false);
@@ -128,6 +130,7 @@ export function HomeScreen({
       if (!menu) hub.openMenu(game);
       if (game === "presidenten") startPresidenten(null);
       else if (game === "koehandel") startKoehandel(null);
+      else if (game === "wippen") startWippen(null);
       else startLutgarde(null);
     });
   const playLutgarde = (names: readonly string[], strength?: Strength) =>
@@ -135,6 +138,7 @@ export function HomeScreen({
   const playWith = (names: readonly string[], quick: boolean) =>
     leave(() => {
       if (menu === "koehandel") startKoehandel(names, quick);
+      else if (menu === "wippen") startWippen(names);
       else startPresidenten(names);
     });
 

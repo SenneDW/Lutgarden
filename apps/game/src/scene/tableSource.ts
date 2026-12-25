@@ -1,4 +1,4 @@
-import { type CardId, QUEEN } from "@lutgarden/engine";
+import { ACE, type CardId, QUEEN } from "@lutgarden/engine";
 import type { Face, HandSort, TablePicture } from "../game/layout";
 
 /**
@@ -38,4 +38,12 @@ export const JOKERS_AND_TWOS: Face[] = [
   { suit: "clubs", rank: 2 },
   { suit: "hearts", rank: 2 },
   { joker: "black" },
+];
+
+/** In Wippen these are worth points on their own. */
+export const TEN_AND_ACES: Face[] = [
+  { suit: "hearts", rank: ACE },
+  { suit: "diamonds", rank: 10 },
+  { suit: "spades", rank: 2 },
+  { suit: "clubs", rank: ACE },
 ];

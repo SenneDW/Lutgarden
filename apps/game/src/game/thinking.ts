@@ -1,6 +1,7 @@
 import type { Action } from "@lutgarden/engine";
 import type { Action as KoehandelAction, LogEntry } from "@lutgarden/koehandel";
 import type { Action as PresidentenAction } from "@lutgarden/presidenten";
+import type { Action as WippenAction } from "@lutgarden/wippen";
 
 /** Without thinking time: just long enough to see whose turn it is (ms), as before. */
 export const QUICK_MS = 900;
@@ -11,10 +12,11 @@ export const MAX_THINKING_MS = 4200;
  * How long a grandmother thinks before her move (ms), like a player at a real table. Every
  * move takes a moment, with some variation; laying down several cards takes longer, and so
  * does finding a card to jump with. Passing in the opening is quick: there was nothing to
- * choose. With thinking time off, every move takes `QUICK_MS`.
+ * choose. In Wippen building takes longest, and taking more cards longer. With thinking time off,
+ * every move takes `QUICK_MS`.
  */
 export function thinkingTime(
-  action: Action | PresidentenAction,
+  action: Action | PresidentenAction | WippenAction,
   thinking: boolean,
   random: () => number = Math.random,
 ): number {
@@ -23,7 +25,11 @@ export function thinkingTime(
   let ms: number;
   if (action.type === "pass") ms = 900 + variation * 500;
   else if (action.type === "jump") ms = 2000 + variation * 1200;
-  else ms = 1300 + variation * 1100 + (action.cardIds.length - 1) * 400;
+  else if (action.type === "lay") ms = 1100 + variation * 900;
+  else if (action.type === "take" || action.type === "build") {
+    const looking = action.type === "build" ? 1900 : 1200;
+    ms = looking + variation * 1000 + (action.potIds.length - 1) * 300;
+  } else ms = 1300 + variation * 1100 + (action.cardIds.length - 1) * 400;
   return Math.round(Math.min(MAX_THINKING_MS, ms));
 }
 

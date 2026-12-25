@@ -1,10 +1,11 @@
 # The café: several card games
 
-Lutgarden is a café with three card games: **Lutgarde**, **Presidenten** and **Koehandel**.
+Lutgarden is a café with four card games: **Lutgarde**, **Presidenten**, **Koehandel** and
+**Wippen**.
 (Players see the first one under the name of the café, *Lutgarden*; in the code, its address and
 these docs it is `lutgarde`, so the two don't get mixed up.) You
 play each of them against the grandmothers, or together with friends at a table. This is how the
-games fit in, which rules we build, and what to do to add a fourth.
+games fit in, which rules we build, and what to do to add another.
 
 ## What players see
 
@@ -15,8 +16,8 @@ games fit in, which rules we build, and what to do to add a fourth.
   played last, with *Speel verder*. Pointing at a box lays that game's cards there. Next to them
   you open a table with friends or fill in their code. See [The hub](#the-hub).
 - **The grandmothers** are the same four people in every game, each at her own level.
-- **Every game has its own address:** `/lutgarde`, `/presidenten` and `/koehandel`, with its own
-  menu and rules.
+- **Every game has its own address:** `/lutgarde`, `/presidenten`, `/koehandel` and `/wippen`, with
+  its own menu and rules.
 - **Playing together works for every game.** Whoever opens a table chooses the game, and can
   change it in the waiting room. Invite codes, the hourglass, votes and grandmothers filling in
   work the same everywhere (see [multiplayer.md](multiplayer.md)). A link such as `/t/KLAVR` says
@@ -29,6 +30,7 @@ games fit in, which rules we build, and what to do to add a fourth.
 | Lutgarde | 2 to 4 | one to three | rounds, until someone has 100 penalty points |
 | Presidenten | 3 to 5 | two or three | rounds, until someone has 10 points |
 | Koehandel | 3 to 5 | two to four | one long match, with a shorter version |
+| Wippen | 2 to 4 | one to three | rounds, until someone has 21 points |
 
 ## Koehandel: the rules we build
 
@@ -122,6 +124,48 @@ Variants for later, from Wikipedia
 not end on a 2, four of a kind reverses the order (*revolutie*), the 10 as *aflegkaart* that
 clears the pile.
 
+## Wippen: the rules we build
+
+The rules of the Dutch Wikibooks page
+([Kaartspel/Wippen](https://nl.wikibooks.org/wiki/Kaartspel/Wippen)). The rules are in
+`packages/wippen`; the texts are our own.
+
+- **Players and deal.** 2 to 4 players and the 52 cards. Everyone gets four cards, two at a time,
+  and four lie open in the middle: the pot. When all hands are empty everyone gets four new ones,
+  until the stock is gone; the pot gets no more. The player left of the dealer starts.
+- **A turn** plays one card from your hand: take with it, build with it, or lay it in the pot.
+- **Taking.** An ace is 1 and number cards are worth their number. You take cards of the same value,
+  or cards that add up to it, as many groups at once as there are. A jack, queen or king takes one
+  of the same rank, or all three when three lie open.
+- **Building.** You put your card with cards from the pot, for a value up to 10 that you still hold.
+  The build can only be taken whole, by anyone with that value. While your build lies there you
+  keep a card for it in your hand.
+- **Raising** (*bovenbouwen*). You add a card from your hand to a single build, yours or someone
+  else's, for a higher value that you hold. The build is then yours.
+- **Doubling** (*dubbel bouwen*). Several groups of the same value in one build. Its value is fixed.
+- **Laying down** is always allowed, except with the last card for a build of your own.
+- **A wip**: you take the last card out of the pot. One card goes crosswise in your pile.
+- **The end of a round.** What is left in the pot goes to whoever took last; that is no wip.
+- **Score.** Most cards 2, most spades 2, ♦10 2, ♠2 1, each ace 1, each wip 1.
+
+Where the page leaves something open, our choices (`packages/wippen/src/game.ts` has the numbers):
+
+- **The match ends** after the round in which someone reaches 21 points; the most points wins, and a
+  tie is a shared win.
+- **A tie for the most cards or spades** gives nobody those points.
+- **No wips on the last deal**: with the last hands of a round, emptying the pot gives no point.
+- **Nobody has to take.** The page says who can take a card must, so nobody saves cards for the last
+  trick. We let you build or lay a card down instead, as in Cassino, so you can keep a card for
+  later.
+- **One build per value.** Building for a value that already lies there joins that build and makes
+  it double.
+- **A pot that starts with four of a kind** is shuffled and dealt again.
+- **The same dealer** deals the whole round; the next round it is the player on their left.
+- **Too late at a table:** the table takes what it can, your own build first and otherwise the most
+  cards, or lays your lowest card down. It never builds for you.
+
+Variants for later: two decks for five or six players, only the most cards count, no building.
+
 ## How it's built
 
 ```
@@ -129,6 +173,7 @@ packages/cards/        Card, Suit, Rank, a deck and the seeded random generator
 packages/engine/       Lutgarde: rules and grandmothers
 packages/presidenten/  Presidenten: rules and grandmothers
 packages/koehandel/    Koehandel: rules and grandmothers, with its own animals and money
+packages/wippen/       Wippen: rules and grandmothers
 packages/table/        a table for playing together, for every game (a GameModule per game)
 apps/tables/           the table server: a Worker that runs packages/table
 apps/game/             the hub, and per game a store, a HUD, a rules dialog and its place in 3D
@@ -184,9 +229,12 @@ version:
 - **When you last played a game** is kept by `save.ts` under `lutgarden:played`, next to the saved
   games and not in them: older saves stay good, they just come last until you play them again.
 - **Stores.** `store.ts` has what every game shares (the screen, sitting at a table) and Lutgarde;
-  Presidenten and Koehandel have their own store in `game/presidenten/` and `game/koehandel/`.
+  Presidenten, Koehandel and Wippen have their own store in `game/presidenten/`,
+  `game/koehandel/` and `game/wippen/`.
   Each shows either your own game or your view of the table's game.
 - **The 3D table** reads a `TableSource` (`scene/tableSource.ts`) that each game fills in.
+  Wippen's open pot and piles of won cards are an optional part of it; where they lie, on a wide
+  screen and on a phone, is in `game/wippen/shape.ts`.
 - **HUD and rules** are per game; the pieces they share are in `ui/HudBits.tsx`.
 
 ### The hub
@@ -233,5 +281,5 @@ developing and isn't in a build.
 
 ## Still to do
 
-- New screenshots for the README and a new text for the Lab entry, with all three games.
+- New screenshots for the README and a new text for the Lab entry, with all four games.
 - Deploying: the table server first, then the game.

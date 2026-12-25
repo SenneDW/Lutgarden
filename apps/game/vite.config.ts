@@ -5,8 +5,8 @@ import { defineConfig } from "vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
-    // three.js alone is ~600 kB; one chunk of ~1.2 MB (~330 kB gzipped) is fine for a game.
-    chunkSizeWarningLimit: 1500,
+    // three.js alone is ~600 kB; one chunk of ~1.5 MB (~430 kB gzipped) is fine for a game.
+    chunkSizeWarningLimit: 1700,
   },
   test: {
     environment: "node",
