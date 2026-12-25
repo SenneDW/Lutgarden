@@ -2,7 +2,7 @@
   <img src="docs/hero.svg" alt="Lutgarden: jij tegen de oma's van het café, met kaarten op een groene kaartmat in een bruin café." width="100%">
 </p>
 
-<h3 align="center">Drie kaartspellen in 3D tegen de oma's van het bruin café. Of samen met je vrienden. 🃏</h3>
+<h3 align="center">Vier kaartspellen in 3D tegen de oma's van het bruin café. Of samen met je vrienden. 🃏</h3>
 
 <p align="center">
   <a href="https://lutgarden.sennedewever.be"><b>👉 Speel gratis op lutgarden.sennedewever.be</b></a>
@@ -26,13 +26,14 @@ eerste tien keer. 😄
 ## Maak kennis met Lutgarden ✨
 
 Lutgarden is dat café, in 3D in je browser. Het begon met Lutgarde, het spel van de oma's zelf.
-Ondertussen liggen er nog twee spellen klaar:
+Ondertussen liggen er nog drie spellen klaar:
 
 | | |
 |---|---|
 | **Lutgarde** | Leg dubbels en straten, en spring als er niets past. Wie eerst zijn kaarten kwijt is, wint de ronde. De anderen schrijven strafpunten op, tot iemand aan 100 komt. |
 | **Presidenten** | Leg telkens hoger dan de vorige. Wie eerst uit is, wordt president. De laatste is de grote stront, en die geeft in de volgende ronde zijn twee beste kaarten af. |
 | **Koehandel** | Bied op dieren, of leg een buur een stapeltje geld voor dat hij niet mag zien. Alleen volle kwartetten tellen, en bluffen mag. |
+| **Wippen** | Tel kaarten uit de pot op tot je kaart, en neem ze mee. Of bouw iets voor je volgende beurt, en hoop dat niemand je voor is. Wie de pot leegmaakt, heeft een wip. |
 
 Je speelt tegen Lut, Annie, Lilianne en Janine, elk op haar eigen niveau. Of je opent een tafel
 en speelt samen met je vrienden, elk op je eigen toestel.
@@ -41,7 +42,7 @@ en speelt samen met je vrienden, elk op je eigen toestel.
 
 | | |
 |---|---|
-| **1. Kies je spel** | Ze staan alle drie op het krijtbord. De regels vind je erbij. |
+| **1. Kies je spel** | Ze staan alle vier op het krijtbord. De regels vind je erbij. |
 | **2. Kies met wie je speelt** | Met de oma's, of open een tafel en stuur je vrienden de code. |
 | **3. Versla de vier oma's** | Van Janine tot en met Lut, in elk spel opnieuw. |
 
@@ -79,11 +80,17 @@ Vier koeien zijn in Koehandel 800 punten waard. Heb je twee kwartetten, dan telt
 met drie kwartetten maal drie. Bied je meer dan je hebt? Dan moet je al je geld laten zien en
 begint de veiling opnieuw. In het korte spel gaan er telkens twee dieren tegelijk onder de hamer.
 
+### 🧮 Rekenen met een 9
+
+In Wippen neem je met een 9 ook de 5 en de 4 die samen in de pot liggen. Leg je een 3 op die 5,
+dan bouw je voor de 8 in je hand. Een andere speler met een 8 kan ze wel vóór jou nemen. De
+ruiten 10 is 2 punten waard en elke aas 1, dus wie telt wat al weg is, staat sterker.
+
 ### 🧑‍🤝‍🧑 Samen aan één tafel
 
-Open een tafel, kies het spel en stuur de code of de link. Aan een tafel Lutgarde spelen tot vier
-mensen mee, bij Presidenten en Koehandel tot vijf, elk op hun eigen gsm of laptop. Lege stoelen
-vul je met oma's. Na het spel speel je nog eens, of ga je terug naar de tafel om een ander spel te
+Open een tafel, kies het spel en stuur de code of de link. Aan een tafel Lutgarde of Wippen
+spelen tot vier mensen mee, bij Presidenten en Koehandel tot vijf, elk op hun eigen gsm of
+laptop. Lege stoelen vul je met oma's. Na het spel speel je nog eens, of ga je terug naar de tafel om een ander spel te
 kiezen of een stoel bij te zetten.
 
 <p align="center"><img src="docs/screenshots/06-samen.jpg" alt="Samen spelen: Mila schuift aan met de code" width="90%"></p>
@@ -91,8 +98,8 @@ kiezen of een stoel bij te zetten.
 ### 🎚️ Zoals aan een echte tafel, of met wat hulp
 
 Op **Standaard** krijg je geen hulp: wat je legt, ligt er, en in Lutgarde kost een fout je
-kaarten. Op **Makkelijk** zie je welke kaarten passen, en in Koehandel hoeveel geld de anderen
-nog hebben, zover je dat kan weten. Handig om een spel te leren.
+kaarten. Op **Makkelijk** zie je welke kaarten passen, in Wippen waarmee je kan nemen of
+bouwen, en in Koehandel hoeveel geld de anderen nog hebben, zover je dat kan weten. Handig om een spel te leren.
 
 ### 📖 De regels, met voorbeelden
 
@@ -123,7 +130,7 @@ Lutgarden werkt even goed op je gsm als op je laptop.
 Ja. Geen account, geen e-mailadres, geen reclame.
 
 **Welke spellen zijn er?**
-Lutgarde, Presidenten en Koehandel. Van elk spel blijft bewaard waar je zat, dus je kan gerust
+Lutgarde, Presidenten, Koehandel en Wippen. Van elk spel blijft bewaard waar je zat, dus je kan gerust
 wisselen.
 
 **Wat gebeurt er met mijn spel?**
@@ -161,8 +168,8 @@ Alle projecten staan op **[lab.sennedewever.be](https://lab.sennedewever.be)**.
 <details>
 <summary><b>For developers: how Lutgarden is built</b></summary>
 
-Three card games in the browser, with simple 3D cards: **Lutgarde**, **Presidenten** and
-**Koehandel**. You play against the café's grandmothers (Lut, Annie, Lilianne and Janine, played by
+Four card games in the browser, with simple 3D cards: **Lutgarde**, **Presidenten**,
+**Koehandel** and **Wippen**. You play against the café's grandmothers (Lut, Annie, Lilianne and Janine, played by
 the computer), or together at one table, each on your own device: open a table under **Samen
 spelen** and send the others its code or link. How the games fit together, and the rules we build,
 is in [docs/hub.md](docs/hub.md); playing together is in [docs/multiplayer.md](docs/multiplayer.md).
@@ -178,10 +185,11 @@ open, the same dealer deals again, whatever the number of players.
 
 For your own play there are two levels, chosen under the gear icon. **Standaard** (the default)
 plays like a real table: no help, and in Lutgarde a mistake costs you. **Makkelijk** shows which
-cards fit, and in Koehandel what you could know of the others' money.
+cards fit, in Wippen what you can take or build, and in Koehandel what you could know of the
+others' money.
 
-The rules are in `packages/engine` (Lutgarde), `packages/presidenten` and `packages/koehandel`; the
-players read them in the game (`apps/game/src/ui`).
+The rules are in `packages/engine` (Lutgarde), `packages/presidenten`,
+`packages/koehandel` and `packages/wippen`; the players read them in the game (`apps/game/src/ui`).
 
 ### Run it
 
@@ -209,6 +217,7 @@ packages/cards/        a deck of cards and the seeded random generator every gam
 packages/engine/       Lutgarde: rules and grandmothers; pure TypeScript, tested with Vitest
 packages/presidenten/  Presidenten, likewise
 packages/koehandel/    Koehandel, likewise, with its own animals and money
+packages/wippen/       Wippen, likewise
 packages/table/        a table for playing any of them together: seats, hourglass, votes
 apps/game/             Vite + React + React Three Fiber; deployed on Vercel (Root Directory apps/game)
 apps/tables/           the table server: a Cloudflare Worker with one Durable Object per table

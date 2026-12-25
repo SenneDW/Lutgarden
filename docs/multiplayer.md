@@ -2,8 +2,8 @@
 
 Playing the café's games with other people at one table, each on their own device: with invite
 codes, a 120-second hourglass per turn, and the grandmothers filling in where people are missing.
-It works the same for Lutgarde, Presidenten and Koehandel; how a table drives a game without
-knowing its rules is in [hub.md](hub.md).
+It works the same for Lutgarde, Presidenten, Koehandel and Wippen; how a table drives a game
+without knowing its rules is in [hub.md](hub.md).
 
 Tables with an invite code are built. The café floor with numbered tables, and knocking, are still
 a plan (see [Steps](#steps)).
@@ -20,8 +20,8 @@ a plan (see [Steps](#steps)).
 - **Invite code.** Every table has a short code (five letters, such as `KLAVR`) and a link,
   `lutgarden.sennedewever.be/t/KLAVR`. The code always lets you straight in, whatever the access.
 - **Waiting.** The table waits for people. Whoever opened it (the host) starts when they want,
-  and can fill the empty chairs with grandmothers. A table is opened for one game: Lutgarde has 2,
-  3 or 4 chairs, Presidenten and Koehandel 3, 4 or 5. It plays *Makkelijk* or *Standaard*, and the
+  and can fill the empty chairs with grandmothers. A table is opened for one game: Lutgarde
+  and Wippen have 2, 3 or 4 chairs, Presidenten and Koehandel 3, 4 or 5. It plays *Makkelijk* or *Standaard*, and the
   grandmothers play *Makkelijk*, *Gemiddeld*, *Moeilijk* or *Grootmeester* (tables opened before
   there was a choice play *Moeilijk*). Koehandel also has a quick game. The host can change all of
   this in the waiting room, the game too. It can't start with fewer at the table than the game
@@ -34,6 +34,8 @@ a plan (see [Steps](#steps)).
   - *Presidenten*: they pass, lead with their lowest card, or give away their worst cards.
   - *Koehandel*: they auction, pass, sell, pay as cheaply as they can or accept the offer; when an
     offer is due, they offer their lowest card.
+  - *Wippen*: they take what they can, their own build first and otherwise the most cards; with
+    nothing to take, their lowest card goes into the pot. It never builds for them.
 - **Not responding.** After a player has been too late twice in a row, the others are asked:
   *"Annie reageert niet. Laat je een oma overnemen?"* **Ja** / **Nee, wacht nog**.
   - Everyone else at the table says yes: a grandmother takes the chair. When the player comes
@@ -71,6 +73,7 @@ packages/table/        the table logic as pure functions, with a GameModule per 
 packages/engine/       Lutgarde's rules; the same code runs in the browser and on the server
 packages/presidenten/  Presidenten's rules, likewise
 packages/koehandel/    Koehandel's rules, likewise
+packages/wippen/       Wippen's rules, likewise
 ```
 
 ### Why Cloudflare, not Vercel alone
@@ -208,7 +211,7 @@ What the tables keep, and the text for the in-game Privacy page.
 3. **Extras.** Playing again at the same table and changing it in the waiting room (*built*), and
    watching a table.
 4. **Every game of the café.** *Built.* Tables play Presidenten and Koehandel too, for up to five
-   people. The server has to be deployed before the game (see [hub.md](hub.md)).
+   people, and Wippen for up to four. The server has to be deployed before the game (see [hub.md](hub.md)).
 
 The Worker runs on the free Cloudflare plan, only at `lutgarden-tafels.sennedewever.be` (a
 custom domain on the `sennedewever.be` zone; no `workers.dev` address). Deploy it with
