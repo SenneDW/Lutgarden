@@ -13,9 +13,19 @@ import type {
   GameState as PresidentenState,
   GameView as PresidentenView,
 } from "@lutgarden/presidenten";
+import type {
+  Action as WippenAction,
+  GameState as WippenState,
+  GameView as WippenView,
+} from "@lutgarden/wippen";
 
 /** The games of the café. A table is opened for one of them. */
-export const GAMES = ["lutgarde", "presidenten", "koehandel"] as const;
+export const GAMES = [
+  "lutgarde",
+  "presidenten",
+  "koehandel",
+  "wippen",
+] as const;
 export type GameId = (typeof GAMES)[number];
 
 export function isGameId(value: unknown): value is GameId {
@@ -27,6 +37,7 @@ export const SEATS: Readonly<Record<GameId, readonly number[]>> = {
   lutgarde: [2, 3, 4],
   presidenten: [3, 4, 5],
   koehandel: [3, 4, 5],
+  wippen: [2, 3, 4],
 };
 
 /** What a player sees of each game, and what they can do in it. */
@@ -34,11 +45,13 @@ export interface GameViews {
   lutgarde: LutgardeView;
   presidenten: PresidentenView;
   koehandel: KoehandelView;
+  wippen: WippenView;
 }
 export interface GameActions {
   lutgarde: LutgardeAction;
   presidenten: PresidentenAction;
   koehandel: KoehandelAction;
+  wippen: WippenAction;
 }
 export type AnyAction = GameActions[GameId];
 export type AnyView = GameViews[GameId];
@@ -48,5 +61,6 @@ export interface GameStates {
   lutgarde: LutgardeState;
   presidenten: PresidentenState;
   koehandel: KoehandelState;
+  wippen: WippenState;
 }
 export type AnyState = GameStates[GameId];

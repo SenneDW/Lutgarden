@@ -19,6 +19,7 @@
         "@lutgarden/koehandel": "workspace:*",
         "@lutgarden/presidenten": "workspace:*",
         "@lutgarden/table": "workspace:*",
+        "@lutgarden/wippen": "workspace:*",
         "@react-three/fiber": "^9.8.2",
         "@strudel/web": "1.4.0",
         "@vercel/analytics": "^2.0.1",
@@ -100,6 +101,7 @@
         "@lutgarden/engine": "workspace:*",
         "@lutgarden/koehandel": "workspace:*",
         "@lutgarden/presidenten": "workspace:*",
+        "@lutgarden/wippen": "workspace:*",
       },
       "devDependencies": {
         "typescript": "^7.0.2",
