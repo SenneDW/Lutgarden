@@ -255,6 +255,9 @@ in `ui/home/games.ts` makes that list out of `GAME_INTROS`, `SEATS` and the save
 - **The shelves** (`Shelf.tsx`) measure their room and make the boxes as large as fits. They are
   divided as evenly as possible, and bottles fill what is left. When they can't all fit, the
   shelves scroll; the bar always stays on the screen.
+- **The wood** (`WallShelf.tsx`) is one drawing for every shelf, on the hub and on a game's page. It
+  gets its length and where the boxes stand, and draws the top, the grain, the brackets and the shadow
+  under each box. Its ends lean the way the side of a box does, so the two look right together.
 - **Choosing by players and length** comes up from seven games (`FILTER_FROM`), with only the
   choices some game has.
 - **A box** (`GameBox.tsx`) is HTML and CSS around one picture. From 208 × 270 px on it gets the

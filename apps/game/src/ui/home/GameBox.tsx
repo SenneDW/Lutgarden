@@ -316,7 +316,7 @@ export function GameBox({
       </span>
       <span
         aria-hidden="true"
-        className="relative z-10 mt-1 flex items-center gap-1.5 bg-card px-2 pt-1 pb-1.5 font-body text-[13px] leading-[1.15] whitespace-nowrap text-ink shadow-[0_2px_4px_rgb(0_0_0/0.5)]"
+        className="relative z-10 mt-2.5 flex items-center gap-1.5 bg-card in-data-big:mt-3 px-2 pt-1 pb-1.5 font-body text-[13px] leading-[1.15] whitespace-nowrap text-ink shadow-[0_2px_4px_rgb(0_0_0/0.5)]"
       >
         <Tally beaten={game.beaten} always={game.resume !== null} />
         {game.resume ? (

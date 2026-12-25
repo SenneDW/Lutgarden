@@ -16,6 +16,7 @@ import {
   shelfPlan,
   UNDER_BOX,
 } from "./shelves";
+import { WallShelf } from "./WallShelf";
 
 /** The room for the shelves (px): the width of the list, and what is free below its top. */
 function useRoom(list: RefObject<HTMLElement | null>) {
@@ -41,13 +42,58 @@ function useRoom(list: RefObject<HTMLElement | null>) {
   return room;
 }
 
-/** The wooden edge of the shelf under one place; next to each other they make one plank. */
-export function Plank({ top }: { top: number }) {
+/** The wood of one shelf, from one side of the wall to the other. */
+function Plank({
+  plan,
+  width,
+  row,
+  from,
+  count,
+}: {
+  plan: ShelfPlan;
+  /** The width of the list; the shelf sticks out a little on both sides. */
+  width: number;
+  /** Which shelf it is, from the top. */
+  row: number;
+  /** The first place with a box, and how many boxes there are from there. */
+  from: number;
+  count: number;
+}) {
+  const { box, slot, side, columns } = plan;
+  // Room for a paper ticket on the front, and for the next shelf below it.
+  const large = box.width >= 208;
+  const scale = large ? 0.85 : 0.7;
+  const units = (px: number) => px / scale;
+  const back = units(box.height * 0.016 + 1);
+  // Next to the list there is less room on a phone.
+  const out = width < 560 ? 12 : 22;
+  const lean = 1.6 * (12 + back);
+  // Small boxes stand close to the shelf above them: there only the ends show a bracket.
+  const places = large
+    ? Array.from({ length: columns + 1 }, (_, i) => i)
+    : [0, columns];
   return (
-    <span
-      aria-hidden="true"
-      className="absolute inset-x-0 h-4 bg-[#8a5a33] bg-[linear-gradient(rgb(255_220_170/0.35),transparent_22%_70%,rgb(0_0_0/0.35)),repeating-linear-gradient(90deg,rgb(60_30_10/0.18)_0_3px,transparent_3px_11px)] shadow-[0_9px_12px_rgb(0_0_0/0.55)]"
-      style={{ top }}
+    <WallShelf
+      scale={scale}
+      top={row * (box.height + UNDER_BOX) + box.height}
+      left={units(-out)}
+      right={units(width + out) - lean}
+      lean={{ left: lean * 0.7, right: lean }}
+      back={back}
+      boxes={Array.from({ length: count }, (_, i) => ({
+        x: units(side + slot * (from + i) + (slot - box.width) / 2),
+        width: units(box.width),
+      }))}
+      brackets={places.map((i) => {
+        // Between two boxes, and in from the ends.
+        const inset = i === 0 ? 24 : i === columns ? -60 : -12;
+        return units(
+          (i === 0 ? 0 : side + slot * i) + (i === columns ? side : 0) + inset,
+        );
+      })}
+      drop={large ? 30 : 16}
+      lamp={0.5}
+      seed={row * 7}
     />
   );
 }
@@ -70,7 +116,6 @@ function Leftover({
       className="relative"
       style={{ gridColumn: `span ${places + (end ? 1 : 0)}` }}
     >
-      <Plank top={plan.box.height} />
       <span
         aria-hidden="true"
         className="relative flex items-end justify-center gap-3"
@@ -108,6 +153,7 @@ export function Shelf<G extends ShelfGame>({
 
   const used = plan ? plan.shelves.length * (plan.box.height + UNDER_BOX) : 0;
 
+  const planks: ReactNode[] = [];
   const places: ReactNode[] = [];
   if (plan) {
     const shelves = divide(games.length, plan.columns);
@@ -131,11 +177,20 @@ export function Shelf<G extends ShelfGame>({
             first={first}
           />
         );
+      planks.push(
+        <Plank
+          key={shelf}
+          plan={plan}
+          width={room.width}
+          row={s}
+          from={left}
+          count={count}
+        />,
+      );
       places.push(leftover("left", left, s));
       for (const game of games.slice(at, at + count)) {
         places.push(
           <li key={game.id} className="relative flex justify-center">
-            <Plank top={plan.box.height} />
             <GameBox
               game={game}
               box={plan.box}
@@ -164,23 +219,26 @@ export function Shelf<G extends ShelfGame>({
       }}
     >
       {plan && (
-        <ul
-          ref={listRef}
-          aria-label="Alle spellen"
-          className="grid"
-          style={{
-            gridTemplateColumns: columns,
-            gridAutoRows: plan.box.height + UNDER_BOX,
-          }}
-          onPointerLeave={() => onLook(null)}
-          onBlur={(event: FocusEvent<HTMLElement>) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) {
-              onLook(null);
-            }
-          }}
-        >
-          {places}
-        </ul>
+        <div className="relative">
+          {planks}
+          <ul
+            ref={listRef}
+            aria-label="Alle spellen"
+            className="relative grid"
+            style={{
+              gridTemplateColumns: columns,
+              gridAutoRows: plan.box.height + UNDER_BOX,
+            }}
+            onPointerLeave={() => onLook(null)}
+            onBlur={(event: FocusEvent<HTMLElement>) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                onLook(null);
+              }
+            }}
+          >
+            {places}
+          </ul>
+        </div>
       )}
     </div>
   );

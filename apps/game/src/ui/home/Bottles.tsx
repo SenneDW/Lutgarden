@@ -84,15 +84,22 @@ export function Bottles({
   return Array.from({ length: Math.max(0, many) }, (_, i) => {
     const thing = THINGS[(first + i) % THINGS.length] ?? THINGS[0];
     const key = `${first}-${i}`;
-    return thing.glass ? (
-      <Bottle
-        key={key}
-        height={tall * thing.size}
-        glass={thing.glass}
-        mark={thing.mark}
-      />
-    ) : (
-      <Beer key={key} height={tall * thing.size} />
+    return (
+      <span key={key} className="relative">
+        {/* Its shadow, where it stands on the wood. */}
+        <span className="absolute inset-x-0 -right-[12%] -bottom-[3px] h-2 rounded-[50%] bg-black/75 blur-[2px]" />
+        <span className="relative block">
+          {thing.glass ? (
+            <Bottle
+              height={tall * thing.size}
+              glass={thing.glass}
+              mark={thing.mark}
+            />
+          ) : (
+            <Beer height={tall * thing.size} />
+          )}
+        </span>
+      </span>
     );
   });
 }

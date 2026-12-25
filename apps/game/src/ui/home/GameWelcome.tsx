@@ -7,9 +7,9 @@ import { chalkLink } from "../HangingBoard";
 import { primaryButton } from "../styles";
 import { StandingBox } from "./GameBox";
 import { PlayWith } from "./PlayWith";
-import { Plank } from "./Shelf";
 import type { ShelfGame } from "./shelves";
 import { tasteImage } from "./tasteCards";
+import { WallShelf } from "./WallShelf";
 import type { ShortRule, Welcome } from "./welcomes";
 
 const shade = "[text-shadow:0_1px_3px_rgb(0_0_0/0.8)]";
@@ -25,10 +25,17 @@ export function BoxInFront({ game }: { game: ShelfGame }) {
   else if (middle) box = { width: 264, height: 374 };
   return (
     <div className="relative mr-[calc(9%+0.5rem)] shrink-0 animate-pop-in pb-4">
-      {/* It stands on a plank of its own, a little wider than the box. */}
-      <div className="absolute top-0 right-[-17%] bottom-4 left-[-8%]">
-        <Plank top={box.height} />
-      </div>
+      <WallShelf
+        scale={box.width / 340}
+        top={box.height}
+        left={-34}
+        right={354}
+        lean={{ left: 29, right: 44 }}
+        back={7.5}
+        boxes={[{ x: 0, width: 340 }]}
+        brackets={[34, 260]}
+        lamp={0.85}
+      />
       <StandingBox game={game} box={box} />
     </div>
   );
