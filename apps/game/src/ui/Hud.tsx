@@ -28,6 +28,7 @@ import {
   joinNames,
   noteFade,
   PhoneMenu,
+  SeatName,
   scoreCardPlace,
   Total,
 } from "./HudBits";
@@ -509,9 +510,7 @@ function SeatTags() {
                 : "border-chalk/60 bg-chalkboard text-chalk"
             }`}
           >
-            <span className="block font-chalk text-[15px] leading-tight sm:text-lg">
-              {p.name}
-            </span>
+            <SeatName name={p.name} />
             {inPlay && (
               <span className="block text-[11px] leading-tight opacity-85 sm:text-xs">
                 {cardsWord(p.hand.length)}

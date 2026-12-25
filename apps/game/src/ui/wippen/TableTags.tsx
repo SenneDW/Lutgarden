@@ -3,7 +3,7 @@ import { useMotion } from "../../game/motion";
 import { useTables } from "../../game/tables";
 import { useWippen } from "../../game/wippen/store";
 import { useBuildSpots, useSeatSpots } from "../../scene/seatSpots";
-import { cardsWord } from "../HudBits";
+import { cardsWord, SeatName } from "../HudBits";
 import { chairNote } from "../TableBits";
 import { buildName, wipsWord } from "./sentences";
 
@@ -48,9 +48,7 @@ export function SeatTags({ view }: { view: GameView }) {
                   : "border-chalk/60 bg-chalkboard text-chalk"
               } ${wip?.player === i ? "animate-hop" : ""}`}
             >
-              <span className="block font-chalk text-[15px] leading-tight sm:text-lg">
-                {p.name}
-              </span>
+              <SeatName name={p.name} />
               {inPlay && (
                 <span className="block text-[11px] leading-tight opacity-85 sm:text-xs">
                   {cardsWord(p.hand.length)}

@@ -26,6 +26,7 @@ import {
   joinNames,
   noteFade,
   PhoneMenu,
+  SeatName,
   scoreCardPlace,
   Total,
 } from "./HudBits";
@@ -515,9 +516,7 @@ function SeatTags() {
                 : "border-chalk/60 bg-chalkboard text-chalk"
             } ${p.passed && inPlay ? "opacity-75" : ""}`}
           >
-            <span className="block font-chalk text-[15px] leading-tight sm:text-lg">
-              {p.name}
-            </span>
+            <SeatName name={p.name} />
             {p.place && (
               <span className="block text-[11px] leading-tight font-bold sm:text-xs">
                 {capital(PLACE_NAMES[p.place])}

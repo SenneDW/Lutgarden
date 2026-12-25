@@ -5,6 +5,7 @@ import { useMotion } from "../../game/motion";
 import { useHard } from "../../game/store";
 import { useTables } from "../../game/tables";
 import { useSeatSpots } from "../../scene/seatSpots";
+import { SeatName } from "../HudBits";
 import { chairNote } from "../TableBits";
 import { cardsWord } from "./sentences";
 
@@ -59,9 +60,7 @@ export function SeatTags({ view }: { view: GameView }) {
                 : `border-chalk/60 bg-chalkboard ${passed ? "text-chalk/60" : "text-chalk"}`
             }`}
           >
-            <span className="block font-chalk text-[15px] leading-tight sm:text-lg">
-              {p.name}
-            </span>
+            <SeatName name={p.name} />
             {role && (
               <span className="block text-xs leading-tight font-bold sm:text-sm">
                 {role}

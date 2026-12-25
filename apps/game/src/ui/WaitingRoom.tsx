@@ -96,7 +96,7 @@ function Invite({ code }: { code: string }) {
       </p>
       {/* On a low screen the link hides and the button sits beside the code. */}
       <div className="short:flex short:flex-wrap short:items-center short:justify-between short:gap-x-3">
-        <p className="mt-1 font-chalk text-4xl tracking-[0.2em] text-chalk short:text-2xl sm:short:text-3xl">
+        <p className="mt-1 font-chalk text-4xl tracking-[0.2em] text-chalk short:text-xl short:tracking-[0.12em] sm:short:text-3xl sm:short:tracking-[0.2em]">
           {code}
         </p>
         <p className="mt-1 font-body text-sm break-all text-chalk/75 select-all short:hidden">

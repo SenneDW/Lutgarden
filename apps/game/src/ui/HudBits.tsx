@@ -32,6 +32,25 @@ export function Dots() {
   );
 }
 
+/** Names up to here fit next to each other on a phone in the sign lettering. */
+const SHORT_NAME = 9;
+
+/**
+ * The name on the tag at a player's seat. A long name gets the narrower text font, so it stays
+ * clear of the sign in the corner; only a wide screen has room for the sign lettering. On a phone
+ * the tags sit close together, and a name that is still too long is cut short.
+ */
+export function SeatName({ name }: { name: string }) {
+  const long = name.length > SHORT_NAME;
+  return (
+    <span
+      className={`block text-[15px] leading-tight sm:text-lg ${long ? "-mx-1.5 max-w-[23vw] truncate font-body font-bold sm:mx-0 sm:max-w-none xl:font-chalk xl:font-normal" : "font-chalk"}`}
+    >
+      {name}
+    </span>
+  );
+}
+
 export function Total({ score, points }: { score: number; points: number }) {
   return <>{useCountUp(score, score - points)}</>;
 }
