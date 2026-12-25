@@ -43,10 +43,10 @@ export function playOf(cards: readonly Card[]): Play | null {
   return { count: cards.length, power: strength };
 }
 
-/** Whether a play beats the last one: as many cards and a higher power, or a joker. */
+/** Whether a play beats the last one: higher, with at least as many cards, or a joker. */
 export function beats(play: Play, toBeat: Play): boolean {
   if (play.power === JOKER_POWER) return true;
-  return play.count === toBeat.count && play.power > toBeat.power;
+  return play.count >= toBeat.count && play.power > toBeat.power;
 }
 
 /**

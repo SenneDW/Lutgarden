@@ -80,8 +80,12 @@ function RulesContent() {
             enkele, een paar, drie of vier gelijke.
           </li>
           <li>
-            De volgende legt evenveel kaarten die hoger zijn, of een joker. Even
+            De volgende legt gelijke kaarten die hoger zijn, of een joker. Even
             hoog is niet genoeg. Wil of kan je niet, dan pas je.
+          </li>
+          <li>
+            Meer kaarten leggen mag, minder niet. Ligt er één kaart en leg jij
+            een paar, dan moet de volgende er ook minstens twee leggen.
           </li>
           <li>
             Wie past, doet niet meer mee in die slag. Je mag pas weer leggen in
@@ -99,7 +103,8 @@ function RulesContent() {
           <Chip rank="8" suit="♣" /> of <Chip rank="B" suit="♥" />
           <Chip rank="2" suit="♣" />, maar niet <Chip rank="7" suit="♦" />
           <Chip rank="7" suit="♣" />, want dat is even hoog. Ook{" "}
-          <Chip rank="H" suit="♥" /> alleen mag niet: je moet er twee leggen.
+          <Chip rank="H" suit="♥" /> alleen mag niet: je moet er minstens twee
+          leggen.
         </Example>
       </Section>
 

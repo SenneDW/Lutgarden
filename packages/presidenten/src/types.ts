@@ -145,8 +145,9 @@ export interface GameState {
 
 /**
  * - play: one or more cards of the same rank, with 2s standing in for that rank. When
- *   following: as many cards as the last play, and stronger. Or one joker, on anything. Only
- *   someone with nothing but 2s left may play 2s on their own; they count as aces.
+ *   following: at least as many cards as the last play, and stronger. Or one joker, on
+ *   anything. Only someone with nothing but 2s left may play 2s on their own; they count as
+ *   aces.
  * - pass: only when following; final for the rest of the trick.
  * - give: the president or vicepresident chooses the cards to give away.
  */
@@ -165,7 +166,7 @@ export type ApplyError = "game-over" | "not-your-turn" | "illegal-move";
 /**
  * What a player can do right now.
  * - lead: the trick is empty: play any valid play (no pass).
- * - follow: play exactly `count` cards with a higher power than `power`, or a joker, or pass.
+ * - follow: play `count` or more cards with a higher power than `power`, or a joker, or pass.
  * - give: choose `count` cards for player `to`.
  */
 export type TurnOptions =

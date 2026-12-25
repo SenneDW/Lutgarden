@@ -88,6 +88,16 @@ describe("fittingCards", () => {
     expect(fittingCards(v, [])).toEqual(new Set(["h2", "h3"]));
   });
 
+  it("offers a whole pair on a single card", () => {
+    // To beat: a 7 (power 4).
+    const v = view([c(5), c(5, "spades"), c(8), c(8, "spades")], {
+      kind: "follow",
+      count: 1,
+      power: 4,
+    });
+    expect(fittingCards(v, ["h2"])).toEqual(new Set(["h3"]));
+  });
+
   it("offers nothing when it isn't your turn", () => {
     const v = view([c(5)], { kind: "wait" });
     expect(fittingCards(v, []).size).toBe(0);
@@ -99,8 +109,14 @@ describe("refusalOf", () => {
   it("refuses cards of different ranks", () => {
     expect(refusalOf(follow, [c(9), c(10)])).toBe("not-a-play");
   });
-  it("refuses the wrong number of cards", () => {
+  it("refuses too few cards, and allows more", () => {
     expect(refusalOf(follow, [c(9)])).toBe("wrong-count");
+    const three = [c(9), c(9, "clubs"), c(9, "spades")];
+    expect(refusalOf(follow, three)).toBeNull();
+  });
+  it("says that more cards are too low when they aren't higher", () => {
+    const three = [c(8), c(8, "clubs"), c(8, "spades")];
+    expect(refusalOf(follow, three)).toBe("too-low");
   });
   it("refuses a play that isn't higher, and allows a joker", () => {
     expect(refusalOf(follow, [c(7), c(7, "clubs")])).toBe("too-low");

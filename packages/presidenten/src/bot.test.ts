@@ -93,15 +93,18 @@ describe("chooseAction", () => {
     }
   });
 
-  it("at medium, doesn't break up a pair to follow a single", () => {
+  it("puts a pair down whole on a single, rather than break it up", () => {
     const state = rigged({
       hands: ["5c", "9c 9d 4h 3s", "Kc Ks Ac"],
       trick: [{ player: 0, cards: "8h" }],
       current: 1,
     });
-    expect(chooseAction(viewFor(state, 1), { strength: "medium" })).toEqual({
-      type: "pass",
-    });
+    for (const strength of ["medium", "hard", "master"] as const) {
+      expect(chooseAction(viewFor(state, 1), { strength })).toEqual({
+        type: "play",
+        cardIds: idsOf(state, 1, "9c 9d"),
+      });
+    }
   });
 
   it("at medium, leads its lowest rank in full", () => {
@@ -168,9 +171,10 @@ describe("chooseAction", () => {
       type: "play",
       cardIds: idsOf(state, 1, "Ac"),
     });
-    // Medium won't break up its pair of aces for that.
+    // Medium doesn't look ahead: its aces go down together.
     expect(chooseAction(viewFor(state, 1), { strength: "medium" })).toEqual({
-      type: "pass",
+      type: "play",
+      cardIds: idsOf(state, 1, "Ac Ad"),
     });
   });
 
