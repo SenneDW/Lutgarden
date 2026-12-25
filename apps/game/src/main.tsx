@@ -1,7 +1,7 @@
 import "@fontsource/alegreya/400.css";
 import "@fontsource/alegreya/400-italic.css";
 import "@fontsource/alegreya/700.css";
-import "@fontsource/fredericka-the-great/400.css";
+import "@fontsource/caprasimo/400.css";
 import "@fontsource/reenie-beanie/400.css";
 import { Analytics } from "@vercel/analytics/react";
 import { StrictMode } from "react";
@@ -29,7 +29,7 @@ function fontsReady(): Promise<unknown> {
   const fonts = [
     "700 84px Alegreya",
     "400 16px Alegreya",
-    '400 30px "Fredericka the Great"',
+    "400 30px Caprasimo",
     '400 30px "Reenie Beanie"',
   ];
   const loading = Promise.all(fonts.map((font) => document.fonts.load(font)));

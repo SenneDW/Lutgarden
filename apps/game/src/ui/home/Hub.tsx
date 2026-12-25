@@ -87,7 +87,7 @@ export function Hub<G extends ShelfGame>({
             >
               Lutgarden
             </h1>
-            <p className="ml-0.5 font-pencil text-[21px] leading-none whitespace-nowrap text-cream max-[22rem]:text-[17px] sm:text-[27px] low:hidden">
+            <p className="mt-1 ml-0.5 font-body text-[17px] leading-none whitespace-nowrap text-cream italic max-[22rem]:text-[15px] sm:text-[21px] low:hidden">
               Welk spel spelen we vandaag?
             </p>
           </div>
@@ -103,7 +103,7 @@ export function Hub<G extends ShelfGame>({
         </output>
         {shown.length === 0 && (
           <div className="mb-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-center">
-            <p className="font-pencil text-[27px] leading-none text-cream">
+            <p className="font-body text-[21px] leading-none text-cream italic">
               Daar hebben we geen spel voor in het rek.
             </p>
             <button

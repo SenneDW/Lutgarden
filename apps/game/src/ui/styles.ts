@@ -1,7 +1,11 @@
-/** Shared class names for the café look: chalkboards with a wooden frame and cream buttons. */
+/** Shared class names for the café look: enamel signs and cream buttons. */
 
+/**
+ * A glossy green enamel sign. The border is enamel too, so the white line just inside it runs a
+ * little in from the edge; the caller picks how far with `border-*`.
+ */
 export const chalkboard =
-  "rounded-[4px] border-frame bg-chalkboard bg-[radial-gradient(ellipse_at_25%_15%,rgb(255_255_255/0.07),transparent_65%)] shadow-[0_4px_10px_rgb(0_0_0/0.45)]";
+  "rounded-[14px] border-chalkboard bg-chalkboard bg-[linear-gradient(115deg,rgb(255_255_255/0.13),transparent_38%_72%,rgb(0_0_0/0.18))] bg-origin-border shadow-[inset_0_0_0_1.5px_rgb(244_241_232/0.55),0_-1px_0_rgb(255_255_255/0.2),0_4px_10px_rgb(0_0_0/0.45)]";
 
 const button =
   "pointer-events-auto inline-flex min-h-11 items-center justify-center gap-1 rounded-md border-2 px-4 py-2 font-body text-[15px] font-bold transition hover:-translate-y-0.5 active:translate-y-0 motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-chalk";

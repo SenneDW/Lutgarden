@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { chalkboard } from "./styles";
 
 /**
- * A chalkboard hanging on a string from a nail, above the café table: the home menu and the
+ * An enamel sign hanging on a string from a nail, above the café table: the home menu and the
  * waiting room at a table. `leaving` lets it swing off before the game starts.
  */
 export function HangingBoard({
@@ -51,7 +51,7 @@ export function HangingBoard({
 export const boardLayer =
   "pointer-events-none absolute inset-0 flex justify-center overflow-y-auto p-4 pt-14 pb-10 sm:items-center sm:justify-start sm:p-10 lg:pl-20 sm:short:py-2";
 
-/** A thin chalk line between the title and what follows. */
+/** A thin line between the title and what follows. */
 export function ChalkRule() {
   return (
     <div
@@ -61,6 +61,6 @@ export function ChalkRule() {
   );
 }
 
-/** A text button on the chalkboard, for "Terug" and the like; 40 px tall, so it's easy to tap. */
+/** A text button on the sign, for "Terug" and the like; 40 px tall, so it's easy to tap. */
 export const chalkLink =
   "pointer-events-auto inline-flex min-h-10 items-center rounded-sm px-2 font-body text-[15px] text-chalk/80 underline underline-offset-4 hover:text-chalk focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-chalk";

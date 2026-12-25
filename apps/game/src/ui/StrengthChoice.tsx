@@ -3,7 +3,7 @@ import { useId } from "react";
 import { STRENGTH_LABELS } from "../game/opponents";
 
 /**
- * How well the grandmothers play: the four levels written in chalk, the chosen one underlined.
+ * How well the grandmothers play: the four levels next to each other, the chosen one underlined.
  * Every word is always bold, so choosing one never moves the others.
  */
 export function StrengthChoice({

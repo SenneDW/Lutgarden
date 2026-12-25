@@ -2,7 +2,7 @@
   <!-- Lutgarden in its own café style; colours from the game. An SVG in an <img> loads no web
        fonts, so each style names the game's font first and falls back to system fonts. -->
   <style>
-    .chalk { font-family: "Fredericka the Great", Georgia, "Times New Roman", serif; }
+    .sign { font-family: Caprasimo, "Cooper Black", Georgia, "Times New Roman", serif; }
     .serif { font-family: Alegreya, Georgia, "Times New Roman", serif; }
     .pencil { font-family: "Reenie Beanie", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
     @keyframes hang { 0% { opacity: 0; transform: translateY(-30px) rotate(-4deg); } 45% { opacity: 1; transform: rotate(2deg); } 75% { transform: rotate(-.8deg); } 100% { opacity: 1; transform: none; } }
@@ -37,10 +37,12 @@
       <stop offset=".55" stop-color="#000" stop-opacity="0"/>
       <stop offset="1" stop-color="#000" stop-opacity=".45"/>
     </radialGradient>
-    <radialGradient id="board" cx=".25" cy=".15" r=".9">
-      <stop offset="0" stop-color="#2d3933"/>
-      <stop offset=".7" stop-color="#1f2a24"/>
-    </radialGradient>
+    <linearGradient id="board" x1="0" y1="0" x2="1" y2=".6">
+      <stop offset="0" stop-color="#355347"/>
+      <stop offset=".4" stop-color="#17392c"/>
+      <stop offset=".72" stop-color="#17392c"/>
+      <stop offset="1" stop-color="#132f24"/>
+    </linearGradient>
     <radialGradient id="felt" cx=".5" cy=".45" r=".7">
       <stop offset="0" stop-color="#53704b"/>
       <stop offset=".7" stop-color="#46613f"/>
@@ -66,16 +68,6 @@
       <feComposite in="dark" in2="SourceAlpha" operator="in" result="specks"/>
       <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="specks"/></feMerge>
     </filter>
-    <!-- Chalk: rough edges and a dusty, uneven stroke. -->
-    <filter id="chalk" x="-5%" y="-10%" width="110%" height="120%">
-      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="n"/>
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G" result="rough"/>
-      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -2 1.85" result="dust"/>
-      <feComposite in="rough" in2="dust" operator="in"/>
-    </filter>
-    <filter id="smudge" x="-30%" y="-100%" width="160%" height="300%">
-      <feGaussianBlur stdDeviation="9"/>
-    </filter>
   </defs>
   <g clip-path="url(#round)">
     <!-- The wooden café table, lit by a warm lamp. -->
@@ -83,26 +75,21 @@
     <rect width="1200" height="420" fill="url(#streaks)"/>
     <rect width="1200" height="420" fill="url(#seams)"/>
     <rect width="1200" height="420" fill="url(#lamp)"/>
-    <!-- The chalkboard menu on its string and nail, as on the game's home screen. -->
+    <!-- The enamel sign on its string and nail, as on the game's home screen. -->
     <g class="board">
       <polyline points="182,62 296,28 410,62" fill="none" stroke="#c9b48a" stroke-width="2"/>
       <g filter="url(#deep)">
-        <rect x="48" y="62" width="496" height="296" rx="5" fill="#7a4e2c"/>
-        <rect x="49.5" y="63.5" width="493" height="293" rx="4" fill="none" stroke="#9a6a42" stroke-opacity=".6" stroke-width="2"/>
-        <rect x="60" y="74" width="472" height="272" fill="url(#board)" stroke="#4a2f1e" stroke-width="2"/>
-      </g>
-      <g fill="#f4f1e8" filter="url(#smudge)" opacity=".05">
-        <ellipse cx="170" cy="300" rx="90" ry="16"/>
-        <ellipse cx="430" cy="110" rx="70" ry="12"/>
+        <rect x="48" y="62" width="496" height="296" rx="16" fill="url(#board)"/>
+        <rect x="60" y="74" width="472" height="272" rx="7" fill="none" stroke="#f4f1e8" stroke-opacity=".6" stroke-width="2"/>
       </g>
       <circle cx="296" cy="28" r="6" fill="#a08c68"/>
       <circle cx="294.5" cy="26.5" r="2" fill="#d8c8a4" opacity=".7"/>
-      <g fill="#f4f1e8" text-anchor="middle" filter="url(#chalk)">
-        <text class="pencil" x="296" y="124" font-size="32" opacity=".78">Alleen of samen aan tafel</text>
-        <text class="chalk" x="296" y="210" font-size="86" textLength="380" lengthAdjust="spacingAndGlyphs">Lutgarden</text>
-        <path d="M196 238C246 234 340 235 396 237" fill="none" stroke="#f4f1e8" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
+      <g fill="#f4f1e8" text-anchor="middle">
+        <text class="serif" font-style="italic" x="296" y="124" font-size="25" opacity=".85">Alleen of samen aan tafel</text>
+        <text class="sign" x="296" y="210" font-size="76" textLength="390" lengthAdjust="spacingAndGlyphs">Lutgarden</text>
+        <path d="M196 238H396" fill="none" stroke="#f4f1e8" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
         <text class="serif" x="296" y="282" font-size="24" opacity=".88">Jij tegen de oma's van het café</text>
-        <text class="chalk" x="296" y="322" font-size="22" letter-spacing=".5" opacity=".92">Lut · Annie · Lilianne · Janine</text>
+        <text class="sign" x="296" y="322" font-size="20" letter-spacing=".5" opacity=".92">Lut · Annie · Lilianne · Janine</text>
       </g>
     </g>
     <!-- The green card mat with its cream line. -->

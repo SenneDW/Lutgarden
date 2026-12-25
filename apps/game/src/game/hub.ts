@@ -6,7 +6,7 @@ import { useGame } from "./store";
  * The games of the café and where you are in it. The hub (`/`) shows every game; each game has
  * its own menu at its own address (`/koehandel`), its own saved game and its own grandmothers
  * beaten. The address is the truth: the browser's back and forward buttons walk through the same
- * places as the buttons on the chalkboard, and a reload keeps you where you were.
+ * places as the buttons on the sign, and a reload keeps you where you were.
  */
 export { GAMES, type GameId };
 
@@ -26,7 +26,7 @@ export function gameFromPath(path: string): GameId | null {
   return isGameId(name) ? name : null;
 }
 
-/** What the chalkboard shows: the menu itself, choosing whom to play, or playing together. */
+/** What the sign shows: the menu itself, choosing whom to play, or playing together. */
 export type Panel = "menu" | "choose" | "together";
 
 export interface Place {

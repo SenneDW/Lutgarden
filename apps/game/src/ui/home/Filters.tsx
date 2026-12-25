@@ -35,7 +35,7 @@ function Choice<T extends string | number>({
     >
       <span
         id={id}
-        className="font-pencil text-[22px] leading-none whitespace-nowrap text-cream max-sm:w-[5.9rem] max-[22rem]:w-[5rem] max-[22rem]:text-[19px] sm:text-[25px]"
+        className="font-body text-[17px] leading-none whitespace-nowrap text-cream italic max-sm:w-[5.9rem] max-[22rem]:w-[5rem] max-[22rem]:text-[15px] sm:text-[19px]"
       >
         {legend}
       </span>

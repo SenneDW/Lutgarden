@@ -155,9 +155,9 @@ function groundOf({ tint, ground }: ShelfGame["cover"]): string {
   }
 }
 
-/** The name in thick printed letters: the edge around them fills up the thin ones. */
+/** The name in thick printed letters. */
 const lettering =
-  "font-chalk whitespace-nowrap text-card [paint-order:stroke_fill] [-webkit-text-stroke:0.045em_#f6eedb] [text-shadow:0.05em_0.07em_0_rgb(0_0_0/0.55),0_0_0.18em_rgb(0_0_0/0.45)]";
+  "font-chalk whitespace-nowrap text-card [text-shadow:0.05em_0.07em_0_rgb(0_0_0/0.55),0_0_0.18em_rgb(0_0_0/0.45)]";
 
 /** The front of the box: the name, someone from its cards, what you do in it, and the facts. */
 function Front({ game, height }: { game: ShelfGame; height: number }) {
@@ -201,7 +201,7 @@ function Front({ game, height }: { game: ShelfGame; height: number }) {
           Kaartspel
         </span>
         <span
-          className={`relative block text-[clamp(1.125rem,13.5cqw,2.75rem)] leading-[1.1] ${lettering}`}
+          className={`relative block text-[clamp(1rem,12cqw,2.75rem)] leading-[1.1] ${lettering}`}
         >
           {game.name}
         </span>

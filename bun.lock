@@ -13,7 +13,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@fontsource/alegreya": "^5.3.1",
-        "@fontsource/fredericka-the-great": "^5.3.1",
+        "@fontsource/caprasimo": "^5",
         "@fontsource/reenie-beanie": "^5.3.1",
         "@lutgarden/engine": "workspace:*",
         "@lutgarden/koehandel": "workspace:*",
@@ -206,7 +206,7 @@
 
     "@fontsource/alegreya": ["@fontsource/alegreya@5.3.1", "", {}, "sha512-KT3tcvvMKftMdxqDAwjb8j6Xy/ww/yvmbcfxKMIDeGzbG0vF4Ago7vzpIj6b8IgVWU9emOHlIowC23ZEgYRHdA=="],
 
-    "@fontsource/fredericka-the-great": ["@fontsource/fredericka-the-great@5.3.1", "", {}, "sha512-wlAELShqEnuRxlrfRGBpfhN5ikdR6O2u7nTU6VTjdPGuC2/1iVop364l7u8felv0lCqLZCvsp75y2E5AVbX3og=="],
+    "@fontsource/caprasimo": ["@fontsource/caprasimo@5.3.1", "", {}, "sha512-uU7QliipHNEmJAn6zT33yrjbPq6A0gqoBIyD90R+VJHknErCMbD47iDVFC3udDeU+tzfj7IOLRaHfJEKQO/alA=="],
 
     "@fontsource/reenie-beanie": ["@fontsource/reenie-beanie@5.3.1", "", {}, "sha512-84s6kE0vZ99eyFG+iIRA9P4xedjXHvQvo1zmdpcFzGkz2Vy8Jt01lHraaeqH11Tu9sZc18CDRyVjEcq/QHuGZw=="],
 

@@ -506,7 +506,7 @@ function SeatTags() {
             className={`absolute -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-md border-2 px-2.5 py-0.5 text-center whitespace-nowrap shadow-[0_2px_6px_rgb(0_0_0/0.45)] transition-colors motion-reduce:transition-none ${
               turn
                 ? "border-beermat bg-beermat text-maroon"
-                : "border-frame bg-chalkboard text-chalk"
+                : "border-chalk/60 bg-chalkboard text-chalk"
             }`}
           >
             <span className="block font-chalk text-[15px] leading-tight sm:text-lg">

@@ -15,7 +15,7 @@ interface PaperDialogProps {
 }
 
 /**
- * A modal on paper in a wooden frame, with a chalkboard header: the rules and the card
+ * A modal on paper in a wooden frame, with an enamel header: the rules and the card
  * overview. Closes with Esc, the × button, the button at the bottom or a click beside it.
  */
 export function PaperDialog({
@@ -53,7 +53,7 @@ export function PaperDialog({
       <div className="flex max-h-[calc(90dvh-12px)] flex-col select-text">
         <header className="flex items-center justify-between gap-4 border-b-[6px] border-frame bg-chalkboard px-5 py-3 text-chalk sm:px-7">
           <div>
-            <p className="font-pencil text-2xl leading-none text-chalk/70">
+            <p className="font-body text-lg leading-none text-chalk/70 italic">
               Lutgarden
             </p>
             <h2 id={titleId} className="font-chalk text-3xl">

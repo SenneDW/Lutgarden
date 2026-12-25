@@ -308,7 +308,7 @@ function WaitingBoard({
   return (
     <div className={boardLayer}>
       <HangingBoard labelledBy="table-title">
-        <p className="font-pencil text-[27px] leading-none text-chalk/80">
+        <p className="font-body text-[20px] leading-none text-chalk/80 italic">
           Aan tafel voor
         </p>
         <h1
