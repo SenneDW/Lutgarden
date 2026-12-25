@@ -63,8 +63,8 @@ function RulesContent() {
       <Section title="Je beurt">
         <p>
           Je speelt altijd één kaart uit je hand. Je neemt er iets mee, je bouwt
-          ermee, of je legt ze in de pot. In de pot leggen mag alleen als je met
-          geen enkele kaart iets kan nemen.
+          ermee, of je legt ze in de pot. In de pot leggen mag altijd, ook als
+          je iets kan nemen: zo hou je een kaart bij voor later.
         </p>
       </Section>
 

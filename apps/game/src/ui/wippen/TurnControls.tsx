@@ -67,8 +67,8 @@ function statusText(
       <>
         Je speelt <CardChip card={card.face} />.{" "}
         {moves && !works
-          ? "Daarmee kan je niets nemen of bouwen."
-          : "Tik in de pot aan wat je ermee wil nemen of bouwen."}
+          ? "Daarmee kan je niets nemen of bouwen, wel in de pot leggen."
+          : "Tik in de pot aan wat je ermee wil nemen of bouwen, of leg ze in de pot."}
       </>
     );
   }

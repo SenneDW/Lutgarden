@@ -143,7 +143,7 @@ The rules of the Dutch Wikibooks page
 - **Raising** (*bovenbouwen*). You add a card from your hand to a single build, yours or someone
   else's, for a higher value that you hold. The build is then yours.
 - **Doubling** (*dubbel bouwen*). Several groups of the same value in one build. Its value is fixed.
-- **Laying down** is only allowed when no card in your hand can take anything.
+- **Laying down** is always allowed, except with the last card for a build of your own.
 - **A wip**: you take the last card out of the pot. One card goes crosswise in your pile.
 - **The end of a round.** What is left in the pot goes to whoever took last; that is no wip.
 - **Score.** Most cards 2, most spades 2, ♦10 2, ♠2 1, each ace 1, each wip 1.
@@ -154,8 +154,9 @@ Where the page leaves something open, our choices (`packages/wippen/src/game.ts`
   tie is a shared win.
 - **A tie for the most cards or spades** gives nobody those points.
 - **No wips on the last deal**: with the last hands of a round, emptying the pot gives no point.
-- **Building instead of taking is allowed**, also when you could take something. Only laying down
-  isn't.
+- **Nobody has to take.** The page says who can take a card must, so nobody saves cards for the last
+  trick. We let you build or lay a card down instead, as in Cassino, so you can keep a card for
+  later.
 - **One build per value.** Building for a value that already lies there joins that build and makes
   it double.
 - **A pot that starts with four of a kind** is shuffled and dealt again.

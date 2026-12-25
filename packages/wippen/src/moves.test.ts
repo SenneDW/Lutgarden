@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   builtBy,
-  canTake,
   legalMoves,
   problemWith,
   splitInto,
   takesWith,
 } from "./moves";
-import { build, card, lay, pot, situation, take } from "./test-helpers";
+import {
+  build,
+  card,
+  lay,
+  type PotCode,
+  pot,
+  situation,
+  take,
+} from "./test-helpers";
 import type { Action } from "./types";
 
 const problem = (hand: string, lying: Parameters<typeof pot>, action: Action) =>
@@ -63,7 +70,7 @@ describe("taking", () => {
     expect(problem("Kh", ["10c", "3d"], take("Kh", "10c", "3d"))).toBe(
       "no-match",
     );
-    expect(canTake(card("Jh"), pot("10c", "Ad"))).toBe(false);
+    expect(takesWith(card("Jh"), pot("10c", "Ad"))).toEqual([]);
   });
 
   it("takes one jack, queen or king, but three when three lie there", () => {
@@ -106,17 +113,19 @@ describe("taking", () => {
 });
 
 describe("laying a card down", () => {
-  it("is allowed when nothing in your hand can take", () => {
+  it("is always allowed, also when you could take something", () => {
     expect(problem("7h Kd", ["8c", "9d"], lay("7h"))).toBeNull();
     expect(problem("7h Kd", [], lay("Kd"))).toBeNull();
+    expect(problem("7h Kd", ["Kc"], lay("7h"))).toBeNull();
+    expect(problem("7h Kd", ["3c", "4c"], lay("7h"))).toBeNull();
+    expect(problem("7h Kd", [["5c 2d", { value: 7 }]], lay("7h"))).toBeNull();
   });
 
-  it("isn't when any card in your hand can take something", () => {
-    expect(problem("7h Kd", ["Kc"], lay("7h"))).toBe("must-take");
-    expect(problem("7h Kd", ["3c", "4c"], lay("Kd"))).toBe("must-take");
-    expect(problem("7h Kd", [["5c 2d", { value: 7 }]], lay("Kd"))).toBe(
-      "must-take",
-    );
+  it("isn't with the last card for a build of yours", () => {
+    const mine: PotCode = ["5c 2d", { value: 7, owner: 0 }];
+    expect(problem("7h Kd", [mine], lay("7h"))).toBe("keep-for-build");
+    expect(problem("7h Kd", [mine], lay("Kd"))).toBeNull();
+    expect(problem("7h 7s", [mine], lay("7h"))).toBeNull();
   });
 });
 
@@ -235,7 +244,7 @@ describe("listing the moves", () => {
     expect(has("5c")).toBe(true);
     expect(has("5c", "3d", "6s")).toBe(true);
     expect(has("6c", "Ad")).toBe(true);
-    // The nine takes 3 + 6, so nothing may be laid down.
-    expect(moves.some((m) => m.type === "lay")).toBe(false);
+    // The nine takes 3 + 6, but any card may be laid down instead.
+    expect(moves.filter((m) => m.type === "lay")).toHaveLength(4);
   });
 });

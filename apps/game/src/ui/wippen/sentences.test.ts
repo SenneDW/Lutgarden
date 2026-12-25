@@ -101,12 +101,6 @@ describe("refusalText", () => {
     const lay: Action = { type: "lay", cardId: "7s" };
     expect(refusalText(table, lay, "keep-for-build")).toContain("bouw voor 7");
   });
-
-  it("doesn't give away what you could take", () => {
-    const table = view(["7s", "2c"], [loose("7d")]);
-    const lay: Action = { type: "lay", cardId: "2c" };
-    expect(refusalText(table, lay, "must-take")).not.toMatch(/\d/);
-  });
 });
 
 describe("stackName", () => {

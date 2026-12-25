@@ -123,6 +123,11 @@ describe("fittingCards (Makkelijk)", () => {
     expect(sorted(table, "9s", ["4d"])).toEqual(["4d", "5h", "9s"]);
   });
 
+  it("doesn't lift a card only because it may be laid down", () => {
+    expect(sorted(view(["9s", "12c"], ["9d"]), null)).toEqual(["9s"]);
+    expect(sorted(view(["9s", "12c"], ["9d"]), "12c")).toEqual(["9s"]);
+  });
+
   it("lifts your whole hand when nothing can be taken or built", () => {
     expect(sorted(view(["9s", "12c"], ["11d"]), null)).toEqual(["12c", "9s"]);
   });

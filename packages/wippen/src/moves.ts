@@ -159,15 +159,6 @@ export function builtBy(
   return typeof built === "string" ? null : built;
 }
 
-/** Whether a card can take anything from the pot. */
-export function canTake(card: Card, pot: readonly PotView[]): boolean {
-  const value = numberOf(card);
-  if (value === null) return pot.some((s) => looseRank(s) === card.rank);
-  if (pot.some((s) => s.build?.value === value)) return true;
-  const numbers = pot.filter(isLooseNumber).map((s) => looseRank(s) as number);
-  return groupsAddingUpTo(numbers, value).length > 0;
-}
-
 /** What is wrong with a move, or null when it is allowed. */
 export function problemWith(
   situation: Situation,
@@ -176,17 +167,15 @@ export function problemWith(
   const { me, hand, pot } = situation;
   const card = hand.find((c) => c.id === action.cardId);
   if (!card) return "unknown-card";
-  if (action.type === "lay") {
-    return hand.some((c) => canTake(c.face, pot)) ? "must-take" : null;
-  }
-  const stacks = stacksOf(pot, action.potIds);
+  // Laying a card down uses nothing from the pot.
+  const stacks = action.type === "lay" ? [] : stacksOf(pot, action.potIds);
   if (!stacks) return "unknown-card";
   const rest = without(hand, card.id);
 
   if (action.type === "take") {
     const problem = takeProblem(card.face, stacks, pot);
     if (problem) return problem;
-  } else {
+  } else if (action.type === "build") {
     const built = buildOf(card.face, stacks, action.value);
     if (typeof built === "string") return built;
     if (!holds(rest, action.value)) return "no-card-for-build";

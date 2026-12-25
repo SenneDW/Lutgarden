@@ -17,7 +17,6 @@ export {
 export {
   type Built,
   builtBy,
-  canTake,
   legalMoves,
   MAX_VALUE,
   numberOf,

@@ -102,7 +102,7 @@ describe("a turn", () => {
       ok: false,
       error: "not-your-turn",
     });
-    expect(applyAction(s, 0, lay("9h"))).toEqual({
+    expect(applyAction(s, 0, take("9h", "3h"))).toEqual({
       ok: false,
       error: "illegal-move",
     });

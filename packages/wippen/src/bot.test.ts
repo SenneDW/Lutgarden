@@ -55,7 +55,7 @@ describe("the grandmothers", () => {
     );
   });
 
-  // 720 whole matches: seconds on a quiet computer, more when every package tests at once.
+  // 1080 whole matches: seconds on a quiet computer, more when every package tests at once.
   it(
     "each beats the one before, one against one and with four",
     {
@@ -69,7 +69,8 @@ describe("the grandmothers", () => {
           [weaker, stronger],
           [weaker, weaker, weaker, stronger],
         ]) {
-          const games = 120;
+          // With four, one win in four is fair: that takes more games to tell from luck.
+          const games = 60 * strengths.length;
           const { players } = simulate({ games, strengths, seed: 11 });
           const fair = games / strengths.length;
           expect(players.at(-1)?.wins).toBeGreaterThan(fair * 1.1);

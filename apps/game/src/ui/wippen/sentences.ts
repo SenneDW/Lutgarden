@@ -103,8 +103,6 @@ export function refusalText(
         ? `Jouw bouw voor ${value} ligt nog in de pot: hou je laatste ${value} in je hand.`
         : "Die kaart heb je nog nodig voor je bouw.";
     }
-    case "must-take":
-      return "Je kan nog iets nemen. Een kaart in de pot leggen mag alleen als geen enkele kaart iets kan nemen.";
   }
 }
 

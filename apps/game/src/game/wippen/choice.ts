@@ -85,13 +85,15 @@ export function refusalOf(view: GameView, action: Action): MoveProblem | null {
 
 /**
  * The cards that can still join your choice into a move that takes or builds. Used on Makkelijk to
- * lift the cards that fit and grey out the rest. When nothing can be taken or built, every card in
- * your hand may be laid down.
+ * lift the cards that fit and grey out the rest. Any card may be laid down, so that only counts
+ * when nothing can be taken or built: then your whole hand is lifted.
  */
 export function fittingCards(view: GameView, choice: Choice): Set<CardId> {
   const now = mySituation(view);
   if (!now) return new Set();
-  const moves = legalMoves(now);
+  const all = legalMoves(now);
+  const useful = all.filter((m) => m.type !== "lay");
+  const moves = useful.length > 0 ? useful : all;
   const { card, pot } = choice;
   const fitting = new Set<CardId>();
   for (const move of moves) {

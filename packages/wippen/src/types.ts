@@ -2,7 +2,7 @@
  * Wippen: a fishing game with a deck of 52 cards, for 2 to 4 players. Everyone holds four cards
  * and four more lie open in the pot. In turn, you play one card: take cards from the pot with it
  * (the same rank, or number cards that add up to it), build towards a card you still hold, or lay
- * it down when there is nothing to take. Emptying the pot is a "wip", worth a point. When the
+ * it down. Emptying the pot is a "wip", worth a point. When the
  * hands are empty everyone gets four new cards, until the deck is gone and the round is scored.
  */
 
@@ -132,7 +132,7 @@ export interface GameState {
  * - take: with these cards from the pot. A build is taken whole.
  * - build: put it with these cards from the pot, to be worth `value` together (or each group of
  *   them), for a card of that value you still hold.
- * - lay: in the pot; only when no card in your hand can take anything.
+ * - lay: in the pot, also when you could take something.
  */
 export type Action =
   | { type: "take"; cardId: CardId; potIds: CardId[] }
@@ -161,9 +161,7 @@ export type MoveProblem =
   /** Jacks, queens and kings don't add up. */
   | "faces-dont-build"
   /** This is your last card for a build of yours: it has to take that build. */
-  | "keep-for-build"
-  /** There is still something to take, so you can't just lay a card down. */
-  | "must-take";
+  | "keep-for-build";
 
 export interface PlayerView {
   name: string;
