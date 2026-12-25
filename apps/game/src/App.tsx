@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { GAME_NAMES, useHub } from "./game/hub";
+import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import { GAME_NAMES, type GameId, useHub } from "./game/hub";
 import { useKoehandelBots } from "./game/koehandel/useBots";
 import { usePresidentenBots } from "./game/presidenten/useBots";
 import { useGame } from "./game/store";
@@ -23,6 +23,10 @@ type Dialog = "rules" | "privacy" | null;
 /** The name of the tab at the hub, the same as in index.html. */
 const TITLE = "Lutgarden: kaartspellen in het bruin café";
 
+/** The name of the tab at a game; the game that shares the café's name says it once. */
+const titleOf = (game: GameId) =>
+  game === "lutgarde" ? GAME_NAMES[game] : `${GAME_NAMES[game]} · Lutgarden`;
+
 function Game() {
   const screen = useGame((s) => s.screen);
   const together = useGame((s) => s.mode === "table");
@@ -39,7 +43,7 @@ function Game() {
   const menu = useHub((s) => s.menu);
   const at = home && !seated ? menu : chosen;
   useEffect(() => {
-    document.title = at ? `${GAME_NAMES[at]} · Lutgarden` : TITLE;
+    document.title = at ? titleOf(at) : TITLE;
   }, [at]);
   // The browser's back button closes what lies over the screen as well.
   useEffect(() => {
@@ -102,9 +106,22 @@ function Game() {
   );
 }
 
+/** The hub with made-up games (`?hub=14`), only while developing: a build leaves it out. */
+const HubPreview = import.meta.env.DEV
+  ? lazy(async () => ({
+      default: (await import("./ui/HubPreview")).HubPreview,
+    }))
+  : null;
+
 export function App() {
-  if (new URLSearchParams(window.location.search).has("deck")) {
-    return <DeckPreview />;
+  const query = new URLSearchParams(window.location.search);
+  if (query.has("deck")) return <DeckPreview />;
+  if (HubPreview && query.has("hub")) {
+    return (
+      <Suspense>
+        <HubPreview query={query} />
+      </Suspense>
+    );
   }
   return <Game />;
 }

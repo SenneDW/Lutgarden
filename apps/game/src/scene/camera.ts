@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three";
-import { NARROW_ASPECT, type Vec3 } from "../game/layout";
+import { NARROW_ASPECT, type TableShape, type Vec3 } from "../game/layout";
 
 /** Where the camera is and what it looks at, for every game and screen. Pure, so it can be tested. */
 export interface CameraSpot {
@@ -44,6 +44,25 @@ export function homeSpot(width: number, height: number): CameraSpot {
     shiftX: -Math.min(70, Math.max(0, (1440 - width) * 0.24)),
     shiftY: 0,
   };
+}
+
+/**
+ * At the hub: the deck and the cards beside it, seen close enough to fill the room that is kept
+ * for them on the bar, up to the edge of the mat. Every game's cards fit in it, so looking at
+ * another one moves nothing.
+ */
+export function hubSpot(
+  shape: TableShape,
+  free: Free,
+  width: number,
+  height: number,
+): CameraSpot {
+  const { drawX, matWidth, pileZ } = shape;
+  const points: Vec3[] = [-0.75, 1.1].flatMap((z): Vec3[] => [
+    [drawX - 0.6, 0, pileZ + z],
+    [matWidth / 2 + 0.1, 0, pileZ + z],
+  ]);
+  return framedSpot(points, free, width, height);
 }
 
 /** Lutgarde's and Presidenten's table. */

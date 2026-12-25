@@ -41,7 +41,7 @@ en speelt samen met je vrienden, elk op je eigen toestel.
 
 | | |
 |---|---|
-| **1. Kies je spel** | Ze staan alle drie op het krijtbord. De regels vind je erbij. |
+| **1. Kies je spel** | Ze staan alle drie in het rek achter de toog. De regels vind je erbij. |
 | **2. Kies met wie je speelt** | Met de oma's, of open een tafel en stuur je vrienden de code. |
 | **3. Versla de vier oma's** | Van Janine tot en met Lut, in elk spel opnieuw. |
 

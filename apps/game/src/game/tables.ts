@@ -98,6 +98,9 @@ export function codeFromUrl(): string | null {
   return match?.[1] ? cleanCode(match[1]) : null;
 }
 
+/** What a code looks like, as an example: it has no vowels, so it never spells a word. */
+export const EXAMPLE_CODE = "KLVRS";
+
 /** The link that brings someone to this table. */
 export const tableLink = (code: string) =>
   `${window.location.origin}/t/${code}`;

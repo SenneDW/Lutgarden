@@ -24,4 +24,4 @@ A card game in the browser with simple 3D cards. See `README.md` for how it's bu
 ## Checks
 
 `bun run lint`, `bun run typecheck`, `bun run test` at the root, and for visible changes a look
-in the browser (`bun run dev`, http://localhost:5180; `?deck` shows every card face).
+in the browser (`bun run dev`, http://localhost:5180; `?deck` shows every card face, `?hub=14` the hub with made-up games).

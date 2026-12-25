@@ -1,4 +1,6 @@
 import { type GameId, SEATS } from "@lutgarden/table";
+import { useState } from "react";
+import { GAME_NAMES, GAMES, gamePath } from "../../game/hub";
 import { useKoehandel } from "../../game/koehandel/store";
 import {
   type Grandmother,
@@ -8,10 +10,11 @@ import {
   useProgress,
 } from "../../game/opponents";
 import { usePresidenten } from "../../game/presidenten/store";
+import { loadPlayed } from "../../game/save";
 import { opponentsOf, useGame } from "../../game/store";
-import { cardImage } from "../cardImages";
-import { animalCardImage, moneyCardImage } from "../koehandel/images";
 import { joinNames } from "../TableBits";
+import type { Cover } from "./cover";
+import type { ShelfGame } from "./shelves";
 
 /** How each game is introduced: on the hub's board, and on its own menu. */
 export interface GameIntro {
@@ -19,8 +22,14 @@ export interface GameIntro {
   line: string;
   /** A little more, on its own menu. */
   about: string;
-  /** Three of its cards (pictures), the last one on top. */
-  cards: () => string[];
+  /** About how long one match takes with two or three grandmothers, in minutes. */
+  minutes: number;
+  /** From which age you can play it, as on the box of a real game. */
+  fromAge: number;
+  /** The colour of its box on the shelf: dark enough for cream letters. */
+  colour: string;
+  /** What is printed on the front of its box. */
+  cover: Cover;
 }
 
 export const GAME_INTROS: Record<GameId, GameIntro> = {
@@ -28,39 +37,38 @@ export const GAME_INTROS: Record<GameId, GameIntro> = {
     line: "Leg dubbels en straten en raak als eerste je kaarten kwijt.",
     about:
       "Jij tegen de oma's van het café, met een gewoon kaartspel van 52 kaarten. Raak als eerste je kaarten kwijt en hou je strafpunten laag.",
-    cards: () => [
-      cardImage({ suit: "hearts", rank: 7 }),
-      cardImage({ suit: "clubs", rank: 7 }),
-      cardImage({ suit: "spades", rank: 12 }),
-    ],
+    minutes: 35,
+    fromAge: 8,
+    colour: "#6e2f22",
+    cover: {
+      face: { suit: "spades", rank: 12 },
+      tint: "#e9c46f",
+      ground: "rays",
+    },
   },
   presidenten: {
     line: "Leg hoger dan de vorige. Wie eerst uit is, wordt president.",
     about:
       "Leg hoger dan de vorige en raak als eerste je kaarten kwijt. Wie eerst uit is, wordt president; wie laatst is, de grote stront.",
-    cards: () => [
-      cardImage({ suit: "spades", rank: 3 }),
-      cardImage({ suit: "diamonds", rank: 13 }),
-      cardImage({ joker: "red" }),
-    ],
+    minutes: 15,
+    fromAge: 8,
+    colour: "#2f4763",
+    cover: {
+      face: { suit: "diamonds", rank: 13 },
+      tint: "#a9c6d8",
+      ground: "stripes",
+    },
   },
   koehandel: {
     line: "Bied op dieren, bluf met je geld en verzamel kwartetten.",
     about:
       "Bied op de dieren, sluit een koehandel met je buren en bluf met je geld. Alleen volledige kwartetten tellen, en elk kwartet erbij maakt ze allemaal meer waard.",
-    cards: () => [
-      moneyCardImage(50),
-      animalCardImage("rooster"),
-      animalCardImage("cow"),
-    ],
+    minutes: 25,
+    fromAge: 10,
+    colour: "#3c5536",
+    cover: { face: { animal: "cow" }, tint: "#b9d08a", ground: "rays" },
   },
 };
-
-/** "2 tot 4 spelers". */
-export function playersLine(game: GameId): string {
-  const seats = SEATS[game];
-  return `${Math.min(...seats)} tot ${Math.max(...seats)} spelers`;
-}
 
 /** How far you are in a game: whom you beat, and the game you can go on with. */
 export interface GameStatus {
@@ -117,4 +125,20 @@ export function useGameStatuses(): Record<GameId, GameStatus> {
     presidenten: usePresidentenStatus(),
     koehandel: useKoehandelStatus(),
   };
+}
+
+/** Every game of the café as a box on the hub's shelf. */
+export function useShelfGames(): ShelfGame<GameId>[] {
+  const statuses = useGameStatuses();
+  // The hub comes up anew after every game, so the times are read once.
+  const [played] = useState(loadPlayed);
+  return GAMES.map((id) => ({
+    id,
+    name: GAME_NAMES[id],
+    href: gamePath(id),
+    seats: SEATS[id],
+    playedAt: played[id] ?? 0,
+    ...GAME_INTROS[id],
+    ...statuses[id],
+  }));
 }

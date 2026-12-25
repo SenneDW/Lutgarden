@@ -1451,6 +1451,14 @@ function sash(ctx: Ctx, card: PlayingCard, color: string) {
   ctx.restore();
 }
 
+/** Only the upper half of a boer, dame, heer or joker, on nothing: as on the box of a game. */
+export function drawFigure(ctx: Ctx, card: PlayingCard) {
+  if (isJoker(card)) fool(ctx, card);
+  else if (card.rank === KING) heer(ctx, card);
+  else if (card.rank === QUEEN) dame(ctx, card);
+  else boer(ctx, card);
+}
+
 /**
  * The whole picture of a boer, dame, heer or joker in a panel of COURT_WIDTH × COURT_HEIGHT, with its
  * frame. The second half is the first one turned round.
@@ -1476,12 +1484,7 @@ export function drawCourt(ctx: Ctx, card: PlayingCard) {
         q.lineTo(0, MID + SLANT);
         q.closePath();
       });
-      within(ctx, half, () => {
-        if (isJoker(card)) fool(ctx, card);
-        else if (card.rank === KING) heer(ctx, card);
-        else if (card.rank === QUEEN) dame(ctx, card);
-        else boer(ctx, card);
-      });
+      within(ctx, half, () => drawFigure(ctx, card));
       if (!isJoker(card)) drawPip(ctx, card.suit, color, 28, 33, 40);
     });
     twice(() => sash(ctx, card, color));

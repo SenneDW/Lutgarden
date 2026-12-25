@@ -1,6 +1,6 @@
 import type { Strength } from "@lutgarden/engine";
 import { useEffect, useRef, useState } from "react";
-import { GAME_NAMES, useHub } from "../game/hub";
+import { GAME_NAMES, type GameId, useHub } from "../game/hub";
 import { useKoehandel } from "../game/koehandel/store";
 import { usePresidenten } from "../game/presidenten/store";
 import { useGame } from "../game/store";
@@ -8,13 +8,12 @@ import { TABLES_URL } from "../game/tables";
 import { useReducedMotion } from "../scene/useReducedMotion";
 import { boardLayer, ChalkRule, HangingBoard } from "./HangingBoard";
 import { ChooseOpponents, PickGrandmothers } from "./home/ChooseOpponents";
-import { GameList } from "./home/GameList";
 import { GameMenu } from "./home/GameMenu";
-import { useGameStatuses } from "./home/games";
+import { useGameStatuses, useShelfGames } from "./home/games";
+import { Hub } from "./home/Hub";
 import { PlaceLink } from "./home/PlaceLink";
 import { SettingsMenu } from "./SettingsMenu";
 import { SoundButton } from "./SoundButton";
-import { outlineButton } from "./styles";
 import { TogetherPanel } from "./TogetherPanel";
 
 /** Whether the board hung here before: then you come back from a game. */
@@ -49,8 +48,9 @@ function OtherGames({ onOpenHub }: { onOpenHub: () => void }) {
 }
 
 /**
- * The start screen: a chalkboard above the café table. At the hub every game of the café is on
- * it; at a game's own address it is that game's menu. Playing together can be opened from both.
+ * The start screen. At the hub that is the shelf with every game of the café, behind the bar; at
+ * a game's own address a chalkboard above the café table with that game's menu. Playing together
+ * can be opened from both.
  */
 export function HomeScreen({
   onOpenRules,
@@ -64,18 +64,20 @@ export function HomeScreen({
   // Without a table server there is no playing together, also not from an invitation.
   const panel = hub.panel === "together" && !TABLES_URL ? "menu" : hub.panel;
   const statuses = useGameStatuses();
+  const games = useShelfGames();
   const startLutgarde = useGame((s) => s.startGame);
   const startPresidenten = usePresidenten((s) => s.startGame);
   const startKoehandel = useKoehandel((s) => s.startGame);
   const reducedMotion = useReducedMotion();
   const [leaving, setLeaving] = useState(false);
+  const [hasCode, setHasCode] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const title = useRef<HTMLHeadingElement>(null);
   const newGame = useRef<HTMLButtonElement>(null);
   const together = useRef<HTMLButtonElement>(null);
-  const list = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const before = useRef({ menu, panel });
 
   // Back from a game, whose buttons are gone: the focus starts at the title.
@@ -101,8 +103,11 @@ export function HomeScreen({
     else if (from.panel === "choose") newGame.current?.focus();
     else if (menu) title.current?.focus();
     else {
-      const row = `[data-game="${from.menu}"]`;
-      list.current?.querySelector<HTMLElement>(row)?.focus();
+      // The shelves measure their room first; right after that the boxes are on them.
+      const box = `[data-game="${from.menu}"]`;
+      const find = () => list.current?.querySelector<HTMLElement>(box)?.focus();
+      const soon = setTimeout(find);
+      return () => clearTimeout(soon);
     }
   }, [menu, panel]);
 
@@ -116,11 +121,13 @@ export function HomeScreen({
     setLeaving(true);
     timer.current = setTimeout(go, LEAVE_MS);
   };
-  /** The game you were playing. */
-  const resume = () =>
+  /** The game you were playing: from its menu, or straight from the bar. */
+  const resume = (game: GameId) =>
     leave(() => {
-      if (menu === "presidenten") startPresidenten(null);
-      else if (menu === "koehandel") startKoehandel(null);
+      // From the bar you pass its menu, so back leads there, as from any game.
+      if (!menu) hub.openMenu(game);
+      if (game === "presidenten") startPresidenten(null);
+      else if (game === "koehandel") startKoehandel(null);
       else startLutgarde(null);
     });
   const playLutgarde = (names: readonly string[], strength?: Strength) =>
@@ -133,17 +140,38 @@ export function HomeScreen({
 
   const beaten = menu ? statuses[menu].beaten : [];
   const atHub = menu === null && panel === "menu";
-  let name = menu ? GAME_NAMES[menu] : "Lutgarden";
-  if (panel === "together") name = "Samen spelen";
+  if (atHub) {
+    return (
+      <Hub
+        games={games}
+        together={TABLES_URL !== null}
+        leaving={leaving}
+        titleRef={title}
+        listRef={list}
+        togetherRef={together}
+        hadCode={hasCode}
+        onLay={(game) => hub.setGame(game.id)}
+        onOpen={(game) => hub.openMenu(game.id)}
+        onResume={(game) => resume(game.id)}
+        onTogether={(withCode) => {
+          setHasCode(withCode);
+          hub.openPanel("together");
+        }}
+        onCode={hub.openInvitation}
+      />
+    );
+  }
+
+  const name =
+    panel === "together" || !menu ? "Samen spelen" : GAME_NAMES[menu];
 
   return (
     <div className={boardLayer}>
-      {/* Another board for the hub than for a game: a new key hangs it up again. */}
+      {/* Another board for every game: a new key hangs it up again. */}
       <HangingBoard
         key={menu ?? "hub"}
         labelledBy="home-title"
         leaving={leaving}
-        wide={atHub}
       >
         {menu && panel === "menu" && <OtherGames onOpenHub={hub.openHub} />}
         <h1
@@ -154,42 +182,19 @@ export function HomeScreen({
         >
           {name}
         </h1>
-        {atHub && (
-          <p className="mt-0.5 font-pencil text-[27px] leading-none text-chalk/80">
-            Welk spel spelen we vandaag?
-          </p>
-        )}
         <ChalkRule />
-        {atHub && (
-          <div ref={list}>
-            <GameList onLook={hub.setGame} onOpen={hub.openMenu} />
-            {TABLES_URL && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 border-chalk/25 pt-4 text-left short:mt-1.5 short:pt-3">
-                <p className="min-w-0 flex-1 basis-44 font-body text-[15px] leading-snug text-chalk/85 text-pretty">
-                  Met vrienden aan één tafel, elk op je eigen toestel. Ook als
-                  je een code kreeg.
-                </p>
-                <button
-                  ref={together}
-                  type="button"
-                  onClick={() => hub.openPanel("together")}
-                  className={`${outlineButton} max-sm:w-full`}
-                >
-                  Samen spelen
-                </button>
-              </div>
-            )}
-          </div>
-        )}
         {menu && panel === "menu" && (
           <GameMenu
             game={menu}
             status={statuses[menu]}
             newGameRef={newGame}
             togetherRef={together}
-            onResume={resume}
+            onResume={() => resume(menu)}
             onNewGame={() => hub.openPanel("choose")}
-            onTogether={() => hub.openPanel("together")}
+            onTogether={() => {
+              setHasCode(false);
+              hub.openPanel("together");
+            }}
             onOpenRules={onOpenRules}
           />
         )}
@@ -210,6 +215,7 @@ export function HomeScreen({
         )}
         {panel === "together" && (
           <TogetherPanel
+            codeFirst={hasCode}
             onBack={hub.closePanel}
             onOpenPrivacy={onOpenPrivacy}
           />

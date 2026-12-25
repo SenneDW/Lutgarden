@@ -95,8 +95,18 @@ function drawCorner(pen: Pen, animal: Animal) {
   );
 }
 
+/** An animal as it sits on its card, on nothing: as on the box of a game. */
+export function drawAnimalPortrait(ctx: Ctx, animal: Animal) {
+  const { bust, head, card } = PORTRAITS[animal];
+  const pen: Pen = { ctx, weight: 1, icon: false };
+  at(pen, card.x, card.y, card.scale, 0, () => {
+    bust(pen);
+    head(pen);
+  });
+}
+
 export function drawAnimalCard(ctx: Ctx, animal: Animal) {
-  const { wall, bust, head, card } = PORTRAITS[animal];
+  const { wall } = PORTRAITS[animal];
   const pen: Pen = { ctx, weight: 1, icon: false };
   const seed = ANIMALS.indexOf(animal);
   paper(ctx, 100 + seed);
@@ -105,10 +115,7 @@ export function drawAnimalCard(ctx: Ctx, animal: Animal) {
   frame.roundRect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, 14);
   within(pen, frame, () => {
     drawWall(ctx, wall);
-    at(pen, card.x, card.y, card.scale, 0, () => {
-      bust(pen);
-      head(pen);
-    });
+    drawAnimalPortrait(ctx, animal);
     bothWays(ctx, () => drawCorner(pen, animal));
   });
   ink(pen, frame, 6);
