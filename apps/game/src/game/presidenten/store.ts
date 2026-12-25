@@ -18,6 +18,7 @@ import {
   STRENGTH_OF,
   usePresidentenProgress,
 } from "../opponents";
+import { markPlayed } from "../save";
 import { useGame } from "../store";
 import {
   chosenCards,
@@ -125,6 +126,7 @@ function load(): Saved | null {
 }
 
 function save(saved: Saved): void {
+  markPlayed("presidenten");
   try {
     localStorage.setItem(KEY, JSON.stringify(saved));
   } catch {

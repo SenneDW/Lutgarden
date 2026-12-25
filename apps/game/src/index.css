@@ -3,6 +3,8 @@
 /* A screen that is low for its width, like a laptop: the boards tighten up so they fit without
    scrolling. */
 @custom-variant short (@media (max-height: 880px));
+/* A phone on its side: only the most needed stays. */
+@custom-variant low (@media (max-height: 480px));
 
 /* Bruin café: a wooden table, a chalkboard, beer mats and an old deck of cards. */
 @theme {
@@ -37,6 +39,8 @@
   /* Both wait until the cards of the wip have reached their pile. */
   --animate-hop: hop 0.9s ease-in-out 1.2s both;
   --animate-wip: wip 2.6s ease-out 1.2s both;
+  --animate-fade-out: fade-out 0.3s ease-in both;
+  --animate-lift-away: lift-away 0.3s ease-in both;
 }
 
 @keyframes drop-in {
@@ -100,6 +104,20 @@
   to {
     opacity: 0;
     transform: translateY(-30px) rotate(-3deg);
+  }
+}
+
+/* The shelves go up out of sight, and the table is free. */
+@keyframes lift-away {
+  to {
+    opacity: 0;
+    transform: translateY(-40%);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }
 
@@ -169,10 +187,6 @@
   }
 }
 
-html {
-  scrollbar-gutter: stable;
-}
-
 html,
 body,
 #root {
@@ -232,6 +246,8 @@ dialog[open]::backdrop {
     --animate-fade-in: none;
     --animate-hop: none;
     --animate-wip: wip-still 2.6s linear 0.2s both;
+    --animate-fade-out: none;
+    --animate-lift-away: none;
   }
   .thinking-dots > span {
     animation: none;

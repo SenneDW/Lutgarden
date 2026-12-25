@@ -1,9 +1,9 @@
 import { type GameId, type NewTable, SEATS } from "@lutgarden/table";
-import { useId } from "react";
 import { GAME_NAMES, GAMES } from "../../game/hub";
 import { LEVELS, levelHint } from "../levels";
 import { Segmented } from "../Segmented";
 import { StrengthChoice } from "../StrengthChoice";
+import { GameChoice } from "./GameChoice";
 
 /** Koehandel's full game, or the "vluggertje" with two animals at a time. */
 export function LengthChoice({
@@ -49,47 +49,12 @@ export function withGame(
   return { ...settings, game, seats };
 }
 
-/** The games of the café, two by two so their names fit: which one the table plays. */
-function GameChoice({
-  value,
-  people,
-  onChange,
-}: {
-  value: GameId;
-  people: number;
-  onChange: (game: GameId) => void;
-}) {
-  const name = useId();
-  return (
-    <fieldset className="text-left">
-      <legend className="sr-only">Welk spel?</legend>
-      <div className="grid grid-cols-2 gap-1 rounded-md border-2 border-chalk/40 p-0.5">
-        {GAMES.map((game) => {
-          const chosen = game === value;
-          // Someone would be left standing at a table for this game.
-          const tooSmall = Math.max(...SEATS[game]) < people;
-          return (
-            <label
-              key={game}
-              className={`pointer-events-auto flex min-h-10 items-center justify-center rounded font-body text-[15px] font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${chosen ? "bg-beermat text-maroon" : tooSmall ? "text-chalk/35" : "cursor-pointer text-chalk hover:bg-chalk/10"}`}
-            >
-              <input
-                type="radio"
-                name={name}
-                value={game}
-                checked={chosen}
-                disabled={tooSmall}
-                onChange={() => onChange(game)}
-                className="sr-only"
-              />
-              {GAME_NAMES[game]}
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
+/** Every game a table can play. */
+const OPTIONS = GAMES.map((id) => ({
+  id,
+  name: GAME_NAMES[id],
+  seats: SEATS[id],
+}));
 
 /**
  * How a table plays: the game, the chairs that game allows, the level, and the grandmothers who
@@ -110,6 +75,7 @@ export function TableFields({
   return (
     <div>
       <GameChoice
+        games={OPTIONS}
         value={game}
         people={people}
         onChange={(next) => onChange(withGame(value, next, people))}

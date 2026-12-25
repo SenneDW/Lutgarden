@@ -1,6 +1,8 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
+  Fog,
+  type Group,
   PerspectiveCamera,
   RepeatWrapping,
   SRGBColorSpace,
@@ -26,11 +28,13 @@ import {
   tableShape,
 } from "../game/layout";
 import { gridFor, potFrame, potPlace } from "../game/wippen/shape";
+import { useBarSpot } from "./barSpot";
 import {
   type CameraSpot,
   FIELD_OF_VIEW,
   framedSpot,
   homeSpot,
+  hubSpot,
   koehandelFree,
   OVERVIEW_OPEN,
   potFree,
@@ -53,6 +57,8 @@ import { useReducedMotion } from "./useReducedMotion";
 import { useTableSource } from "./useTableSource";
 
 const BACKGROUND = "#170c05";
+const FOG_NEAR = 16;
+const FOG_FAR = 34;
 const MAT_THICKNESS = 0.03;
 /** The tabletop: how far it reaches past the mat at the sides and the back, and past your hand. */
 const TABLE_SIDE = 1.7;
@@ -62,6 +68,8 @@ const TABLE_THICKNESS = 0.1;
 /** The rounded-off edge of the tabletop. */
 const TABLE_BEVEL = 0.05;
 const TABLE_RADIUS = 0.6;
+/** How many times longer the tabletop is as the bar of the hub. */
+const BAR_STRETCH = 9;
 /** How far below the tabletop the café floor is. */
 const FLOOR_DROP = 1.6;
 const FLOOR_WIDTH = 60;
@@ -124,6 +132,13 @@ function CameraRig({ home, spot }: { home: boolean; spot: CameraSpot }) {
       camera.position.y += Math.sin(t * 0.21) * 0.12;
     }
     camera.lookAt(c.look);
+    // From further away, as at the hub, the café's haze starts further away too.
+    const { fog } = state.scene;
+    if (fog instanceof Fog) {
+      const back = Math.max(0, c.position.distanceTo(c.look) + 2 - FOG_NEAR);
+      fog.near = FOG_NEAR + back;
+      fog.far = FOG_FAR + back;
+    }
     if (!settled || drift) state.invalidate();
   });
 
@@ -138,9 +153,10 @@ type Mat = Pick<TableShape, "matWidth" | "matDepth" | "matZ" | "myHandZ">;
  * rounded edge, big enough for the mat and every hand, so the table reads as a table: past its
  * edge the café drops away to an amber wooden floor. The top is a photo of a real worn tabletop
  * (Poly Haven, CC0), toned down to a neutral dark brown so the red card backs stand out,
- * and turned so the grain runs across the table.
+ * and turned so the grain runs across the table. At the hub it is `long`: a bar that goes on
+ * past both sides of the screen, and that draws in to a table as the camera moves to it.
  */
-function Tabletop({ shape }: { shape: Mat }) {
+function Tabletop({ shape, long }: { shape: Mat; long: boolean }) {
   const width = shape.matWidth + 2 * TABLE_SIDE;
   const back = shape.matZ - shape.matDepth / 2 - TABLE_BACK;
   const near = shape.myHandZ + TABLE_NEAR;
@@ -165,9 +181,25 @@ function Tabletop({ shape }: { shape: Mat }) {
     texture.rotation = Math.PI / 2;
     return texture;
   }, [gl, invalidate]);
-  // Square tiles of OAK_TILE; the quarter turn lays the photo's upright grain along the width.
-  // The photo stays when the table gets another size, so it doesn't have to load again.
-  oak.repeat.set(width / OAK_TILE, depth / OAK_TILE);
+  const top = useRef<Group>(null);
+  const reducedMotion = useReducedMotion();
+  const stretch = useRef(long ? BAR_STRETCH : 1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: another length starts the change.
+  useLayoutEffect(() => invalidate(), [long, invalidate]);
+  useFrame((state, delta) => {
+    const to = long ? BAR_STRETCH : 1;
+    const k = 1 - Math.exp(-Math.min(delta, 0.05) * CAMERA_RATE * 2);
+    stretch.current += (to - stretch.current) * k;
+    if (reducedMotion || Math.abs(to - stretch.current) < 1e-3) {
+      stretch.current = to;
+    } else {
+      state.invalidate();
+    }
+    top.current?.scale.setX(stretch.current);
+    // Square tiles of OAK_TILE; the quarter turn lays the photo's upright grain along the width.
+    // The photo stays when the table gets another size, so it doesn't have to load again.
+    oak.repeat.set((width * stretch.current) / OAK_TILE, depth / OAK_TILE);
+  });
   const floor = useMemo(() => {
     const boards = floorTexture();
     // One texture holds 12 boards of about 0.4 table units wide, running towards you.
@@ -193,7 +225,7 @@ function Tabletop({ shape }: { shape: Mat }) {
   const topY = -MAT_THICKNESS;
   return (
     <>
-      <group position={[0, topY, centreZ]} rotation-x={-Math.PI / 2}>
+      <group ref={top} position={[0, topY, centreZ]} rotation-x={-Math.PI / 2}>
         <mesh
           geometry={slab}
           position-z={-TABLE_THICKNESS - TABLE_BEVEL}
@@ -219,7 +251,15 @@ function Tabletop({ shape }: { shape: Mat }) {
 }
 
 /** A café table with a green card mat on it. */
-function Table({ shape, spots }: { shape: Mat; spots: readonly MatSpot[] }) {
+function Table({
+  shape,
+  spots,
+  long,
+}: {
+  shape: Mat;
+  spots: readonly MatSpot[];
+  long: boolean;
+}) {
   const { matWidth, matDepth } = shape;
   const top = useMemo(
     () => roundedFace(matWidth, matDepth, MAT_RADIUS),
@@ -239,7 +279,7 @@ function Table({ shape, spots }: { shape: Mat; spots: readonly MatSpot[] }) {
 
   return (
     <>
-      <Tabletop shape={shape} />
+      <Tabletop shape={shape} long={long} />
       <group
         position={[0, -MAT_THICKNESS, shape.matZ]}
         rotation-x={-Math.PI / 2}
@@ -353,20 +393,27 @@ function useSetting(
   const view = useKoehandel((s) => s.view);
   const others = view.players.length - 1;
   const { quick } = view;
+  const onBar = useBarSpot((s) => s.spot);
 
   const setting = useMemo((): Omit<Setting, "tags"> => {
     if (home || !koehandel) {
       // At home every game lies on the same mat, so looking over the games changes nothing
       // but the cards.
       const shape = home ? tableShape(narrow) : played;
-      const pot = shape.pot && narrow;
-      return {
-        mat: shape,
-        spots: pileSpots(shape),
-        camera: pot
-          ? framedSpot(potFrame(shape), potFree(width, height), width, height)
-          : (home ? homeSpot : tableSpot)(width, height),
-      };
+      let camera = tableSpot(width, height);
+      if (home) {
+        camera = onBar
+          ? hubSpot(shape, onBar, width, height)
+          : homeSpot(width, height);
+      } else if (shape.pot && narrow) {
+        camera = framedSpot(
+          potFrame(shape),
+          potFree(width, height),
+          width,
+          height,
+        );
+      }
+      return { mat: shape, spots: pileSpots(shape), camera };
     }
     const shape = koehandelShape(narrow, others);
     return {
@@ -379,7 +426,18 @@ function useSetting(
         height,
       ),
     };
-  }, [home, koehandel, played, narrow, others, quick, width, height, overview]);
+  }, [
+    home,
+    koehandel,
+    played,
+    narrow,
+    others,
+    quick,
+    width,
+    height,
+    overview,
+    onBar,
+  ]);
 
   const chairs = chairsOf(view, koehandelShape(narrow, others));
   return {
@@ -399,6 +457,7 @@ function Scene({ home }: { home: boolean }) {
   const others = view.players.length - 1;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the shape only depends on these.
   const shape = useMemo(() => shapeFor(view, narrow), [open, others, narrow]);
+  const atBar = useBarSpot((s) => s.spot !== null) && home;
   const { mat, spots, tags, camera } = useSetting(
     home,
     koehandel,
@@ -411,11 +470,19 @@ function Scene({ home }: { home: boolean }) {
   return (
     <>
       <CameraRig home={home} spot={camera} />
+      {/* The lamp over the far end of the bar; dark when there is only the table. */}
+      <pointLight
+        position={[15, 5, 3]}
+        intensity={atBar ? 15 : 0}
+        decay={0}
+        distance={17}
+        color="#ffb873"
+      />
       {!home && <SpotTracker tags={tags} store={useSeatSpots} />}
       {!home && open && !koehandel && (
         <SpotTracker tags={buildTags(view, shape)} store={useBuildSpots} />
       )}
-      <Table shape={mat} spots={spots} />
+      <Table shape={mat} spots={spots} long={atBar} />
       <DeckGroup place={placeOf(!koehandel)} side={-1} narrow={narrow}>
         <PlayingCards
           home={home || koehandel}
@@ -445,7 +512,7 @@ export function GameCanvas({ home }: { home: boolean }) {
       className="absolute! inset-0"
     >
       <color attach="background" args={[BACKGROUND]} />
-      <fog attach="fog" args={[BACKGROUND, 16, 34]} />
+      <fog attach="fog" args={[BACKGROUND, FOG_NEAR, FOG_FAR]} />
       <ambientLight intensity={0.5} color="#ffd6a3" />
       {/* The lamp above the table: warm light in the middle, dimmer towards the edges. */}
       <spotLight

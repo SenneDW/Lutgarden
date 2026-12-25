@@ -10,8 +10,9 @@ import { useGame } from "./store";
  */
 export { GAMES, type GameId };
 
+/** The first game carries the name of the café; in the code and its address it is `lutgarde`. */
 export const GAME_NAMES: Record<GameId, string> = {
-  lutgarde: "Lutgarde",
+  lutgarde: "Lutgarden",
   presidenten: "Presidenten",
   koehandel: "Koehandel",
   wippen: "Wippen",
@@ -99,6 +100,8 @@ interface Hub extends Place {
   openPanel: (panel: Exclude<Panel, "menu">) => void;
   /** From a panel back to the menu (or the hub) it was opened from. */
   closePanel: () => void;
+  /** To the table with this code, as if you opened its link: your name, and you can sit down. */
+  openInvitation: (code: string) => void;
 }
 
 const start: Place =
@@ -132,6 +135,10 @@ export const useHub = create<Hub>((set, get) => ({
     }
     // Straight from an invitation: there is nothing to go back to but the hub.
     get().openHub();
+  },
+  openInvitation: (code) => {
+    visit(`/t/${code}`, null);
+    set({ menu: null, panel: "together" });
   },
 }));
 

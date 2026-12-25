@@ -1,13 +1,21 @@
 # The café: several card games
 
 Lutgarden is a café with four card games: **Lutgarde**, **Presidenten**, **Koehandel** and
-**Wippen**. You play each of them against the grandmothers, or together with friends at a table. This is how the
+**Wippen**.
+(Players see the first one under the name of the café, *Lutgarden*; in the code, its address and
+these docs it is `lutgarde`, so the two don't get mixed up.) You
+play each of them against the grandmothers, or together with friends at a table. This is how the
 games fit in, which rules we build, and what to do to add another.
 
 ## What players see
 
-- **The home screen is the bar.** At `/` every game is on the chalkboard, with one line on what
-  you do in it. The grandmothers are the same four people in every game, each at her own level.
+- **The home screen is the bar.** At `/` every game is a box on the shelf behind the bar,
+  printed like the box of a real game: its name, someone from its cards, one line on what you do in
+  it, and a strip with the age, the number of players and the playing time. The ticket on the shelf
+  says which grandmothers you beat, or that your last game is still there. On the bar lie the cards of the game you
+  played last, with *Speel verder*. Pointing at a box lays that game's cards there. Next to them
+  you open a table with friends or fill in their code. See [The hub](#the-hub).
+- **The grandmothers** are the same four people in every game, each at her own level.
 - **Every game has its own address:** `/lutgarde`, `/presidenten`, `/koehandel` and `/wippen`, with
   its own menu and rules.
 - **Playing together works for every game.** Whoever opens a table chooses the game, and can
@@ -217,6 +225,8 @@ version:
 ### In the app
 
 - **Where you are** in the café, and its address, is in `apps/game/src/game/hub.ts`.
+- **When you last played a game** is kept by `save.ts` under `lutgarden:played`, next to the saved
+  games and not in them: older saves stay good, they just come last until you play them again.
 - **Stores.** `store.ts` has what every game shares (the screen, sitting at a table) and Lutgarde;
   Presidenten, Koehandel and Wippen have their own store in `game/presidenten/`,
   `game/koehandel/` and `game/wippen/`.
@@ -226,13 +236,47 @@ version:
   screen and on a phone, is in `game/wippen/shape.ts`.
 - **HUD and rules** are per game; the pieces they share are in `ui/HudBits.tsx`.
 
+### The hub
+
+`ui/home/Hub.tsx` shows a list of `ShelfGame`s and knows none of them by name. `useShelfGames()`
+in `ui/home/games.ts` makes that list out of `GAME_INTROS`, `SEATS` and the saved games.
+
+- **The rules without a screen** are in `ui/home/shelves.ts`, with tests: what comes first on the
+  bar, choosing by players and length, and how the boxes are divided over the shelves.
+- **The shelves** (`Shelf.tsx`) measure their room and make the boxes as large as fits. They are
+  divided as evenly as possible, and bottles fill what is left. When they can't all fit, the
+  shelves scroll; the bar always stays on the screen.
+- **Choosing by players and length** comes up from seven games (`FILTER_FROM`), with only the
+  choices some game has.
+- **A box** (`GameBox.tsx`) is HTML and CSS around one picture. From 208 × 270 px on it gets the
+  print of a large box (`data-big`), with the units under the numbers and the name on its side.
+- **The pictures** (`cover.ts`) are figures from the cards, cut out: `drawFigure` for a boer, dame,
+  heer or joker, `drawAnimalPortrait` for an animal. Any other card is shown whole. They are drawn
+  after the screen is there, one by one while the browser has nothing else to do, and only for boxes
+  on the screen or close to it.
+- **The bar** (`Bar.tsx`) is the 3D table. It keeps a place free for the cards and passes it on in
+  `scene/barSpot.ts`; the camera (`hubSpot`) puts the deck there. When you go on with your game the
+  shelves go up and the camera glides to the table.
+- **At a table** the game is chosen from a switch, or from a list with more than three games
+  (`GameChoice.tsx`).
+
+To see it with more games: `http://localhost:5180/?hub=14`, and `?hub=14&bezig=2` with two games to
+go on with. The extra games are made up. They are in `ui/HubPreview.tsx`, which only loads while
+developing and isn't in a build.
+
 ## Adding a game
 
 1. A package with the rules, the grandmothers and tests, like `packages/presidenten`.
 2. Its id, chairs and types in `packages/table/src/games.ts`, and a module in `src/modules/`. The
    tests in `games.test.ts` run for every game in the list.
-3. In the app: a store, a `TableSource`, a HUD, a rules dialog, and its line on the home screen.
-4. Its address in `apps/game/vercel.json`.
+3. In the app: a store (which calls `markPlayed` when it saves), a `TableSource`, a HUD and a rules
+   dialog.
+4. On the hub: its name in `GAME_NAMES` (`game/hub.ts`) and one entry in `GAME_INTROS`
+   (`ui/home/games.ts`): the line, the longer text, about how many minutes a match takes,
+   from which age you can play it, the colour of its box, and who is on the front with which ground
+   behind them. How many can play comes from `SEATS`, and how far
+   you are from its status next to it. There is no layout to change.
+5. Its address in `apps/game/vercel.json`.
 
 ## Still to do
 

@@ -4,6 +4,7 @@ import {
   type Strength,
   viewFor,
 } from "@lutgarden/engine";
+import { type GameId, isGameId } from "@lutgarden/table";
 import {
   viewFor as viewWippen,
   type GameState as WippenState,
@@ -18,6 +19,7 @@ import { currentName } from "./opponents";
 const KEY = "lutgarden:save";
 
 export function saveGame(state: GameState): void {
+  markPlayed("lutgarde");
   try {
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
@@ -77,6 +79,7 @@ export interface SavedWippen {
 }
 
 export function saveWippen(saved: SavedWippen): void {
+  markPlayed("wippen");
   try {
     localStorage.setItem(WIPPEN_KEY, JSON.stringify(saved));
   } catch {
@@ -102,5 +105,38 @@ export function loadWippen(): SavedWippen | null {
     return saved as SavedWippen;
   } catch {
     return null;
+  }
+}
+
+/**
+ * When you last played each game, kept next to the saved games: a game saved before this was
+ * here simply has no time yet, and stays as good as it was.
+ */
+const PLAYED_KEY = "lutgarden:played";
+
+/** Milliseconds since 1970, for the games that have a time. */
+export type Played = Partial<Record<GameId, number>>;
+
+export function loadPlayed(): Played {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(PLAYED_KEY) ?? "{}");
+    if (typeof saved !== "object" || saved === null) return {};
+    return Object.fromEntries(
+      Object.entries(saved).filter(
+        ([game, at]) => isGameId(game) && Number.isFinite(at),
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** You played this game just now. Every game calls it when it saves itself. */
+export function markPlayed(game: GameId, now = Date.now()): void {
+  try {
+    const played = { ...loadPlayed(), [game]: now };
+    localStorage.setItem(PLAYED_KEY, JSON.stringify(played));
+  } catch {
+    // Storage full or blocked: the hub shows the games in their usual order.
   }
 }

@@ -146,6 +146,24 @@ describe("walking through the café", () => {
     expect(place()).toBe("/t/KLAVR hub together");
   });
 
+  it("opens the table of a code filled in at the hub, as its link does", async () => {
+    const { page, hub, place } = await openCafe("/");
+    hub.getState().openInvitation("KLVRS");
+    expect(place()).toBe("/t/KLVRS hub together");
+    page.history.back();
+    expect(place()).toBe("/ hub menu");
+  });
+
+  it("goes on with a game from the hub, and back leads past its menu", async () => {
+    const { page, hub, game, place } = await openCafe("/");
+    hub.getState().openMenu("presidenten");
+    game.setState({ screen: "game" });
+    page.history.back();
+    expect(place()).toBe("/presidenten presidenten menu");
+    page.history.back();
+    expect(place()).toBe("/ hub menu");
+  });
+
   it("leaves a game to its menu, with its own button or with back", async () => {
     const { page, hub, game, place } = await openCafe("/");
     hub.getState().openMenu("koehandel");

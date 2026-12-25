@@ -8,19 +8,16 @@ import { chalkboard } from "./styles";
 export function HangingBoard({
   labelledBy,
   leaving = false,
-  wide = false,
   children,
 }: {
   labelledBy: string;
   leaving?: boolean;
-  /** Room for a picture beside the text, as for the games on the hub. */
-  wide?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
       aria-labelledby={labelledBy}
-      className={`relative w-full ${wide ? "max-w-[31rem]" : "max-w-[25rem]"} origin-top ${leaving ? "animate-unhang" : "animate-hang"}`}
+      className={`relative w-full max-w-[25rem] origin-top ${leaving ? "animate-unhang" : "animate-hang"}`}
     >
       {/* The string and the nail the board hangs from. */}
       <svg

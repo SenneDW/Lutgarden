@@ -18,6 +18,7 @@ import {
   STRENGTH_OF,
   useKoehandelProgress,
 } from "../opponents";
+import { markPlayed } from "../save";
 import { useGame } from "../store";
 
 /** The player at this device, in a game against the grandmothers. */
@@ -106,6 +107,7 @@ function load(): Saved | null {
 }
 
 function save(saved: Saved): void {
+  markPlayed("koehandel");
   try {
     localStorage.setItem(KEY, JSON.stringify(saved));
   } catch {

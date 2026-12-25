@@ -11,6 +11,7 @@ import { useHub } from "../game/hub";
 import { useSettings } from "../game/settings";
 import {
   codeFromUrl,
+  EXAMPLE_CODE,
   rememberName,
   savedName,
   useTables,
@@ -41,9 +42,12 @@ function firstSettings(): NewTable {
  * the address (a link someone sent), joining comes first: the table knows which game it plays.
  */
 export function TogetherPanel({
+  codeFirst = false,
   onBack,
   onOpenPrivacy,
 }: {
+  /** You said you have a code: that comes first, as with one in the address. */
+  codeFirst?: boolean;
   onBack: () => void;
   onOpenPrivacy: () => void;
 }) {
@@ -56,6 +60,7 @@ export function TogetherPanel({
   const [settings, setSettings] = useState(firstSettings);
   const [urlCode] = useState(codeFromUrl);
   const [code, setCode] = useState(urlCode ?? "");
+  const joining = codeFirst || urlCode !== null;
   const [hint, setHint] = useState<string | null>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const ids = { name: useId(), code: useId(), hint: useId() };
@@ -88,7 +93,7 @@ export function TogetherPanel({
     if (!clean) return;
     const table = cleanCode(code);
     if (!table) {
-      setHint(`Een code heeft ${CODE_LENGTH} letters, zoals KLAVR.`);
+      setHint(`Een code heeft ${CODE_LENGTH} letters, zoals ${EXAMPLE_CODE}.`);
       return;
     }
     setHint(null);
@@ -98,16 +103,15 @@ export function TogetherPanel({
   const joinForm = (
     <form onSubmit={joinTable} className="mt-3 text-left">
       <label htmlFor={ids.code} className={label}>
-        {urlCode
-          ? "Je bent uitgenodigd aan tafel"
-          : "Of schuif aan met een code"}
+        {urlCode && "Je bent uitgenodigd aan tafel"}
+        {!urlCode && (joining ? "Je code" : "Of schuif aan met een code")}
       </label>
       <div className="mt-1 flex gap-2">
         <input
           id={ids.code}
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="KLAVR"
+          placeholder={EXAMPLE_CODE}
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
@@ -118,7 +122,7 @@ export function TogetherPanel({
         <button
           type="submit"
           disabled={busy}
-          className={`${urlCode ? primaryButton : outlineButton} shrink-0 disabled:opacity-60`}
+          className={`${joining ? primaryButton : outlineButton} shrink-0 disabled:opacity-60`}
         >
           Schuif aan
         </button>
@@ -128,8 +132,8 @@ export function TogetherPanel({
 
   const newTable = (
     <div className="mt-3">
-      <p className={`${label} ${urlCode ? "" : "short:hidden"}`}>
-        {urlCode ? "Of open een nieuwe tafel" : "Een nieuwe tafel"}
+      <p className={`${label} ${joining ? "" : "short:hidden"}`}>
+        {joining ? "Of open een nieuwe tafel" : "Een nieuwe tafel"}
       </p>
       <div className="mt-1">
         <TableFields value={settings} onChange={setSettings} />
@@ -138,7 +142,7 @@ export function TogetherPanel({
         type="button"
         onClick={openTable}
         disabled={busy}
-        className={`${urlCode ? outlineButton : primaryButton} mt-3 w-full disabled:opacity-60`}
+        className={`${joining ? outlineButton : primaryButton} mt-3 w-full disabled:opacity-60`}
       >
         {busy ? "Even geduld…" : "Open een tafel"}
       </button>
@@ -175,7 +179,7 @@ export function TogetherPanel({
           {hint}
         </p>
       )}
-      {urlCode ? (
+      {joining ? (
         <>
           {joinForm}
           {newTable}
