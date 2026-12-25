@@ -177,6 +177,76 @@ function strands(
   line(ctx, p, width);
 }
 
+/** Where a lock of hair runs: x from the middle of the panel, y, and half its width there. */
+type Spine = readonly (readonly [number, number, number])[];
+
+/**
+ * A loose lock of long hair that waves along its spine and tapers to a point. The hairs run
+ * along with it, but not all from end to end, so that it looks combed and not striped.
+ */
+function lock(ctx: Ctx, side: number, spine: Spine, color: string) {
+  const last = spine.length - 1;
+  const at = (i: number) => spine[Math.min(last, Math.max(0, i))] ?? [0, 0, 0];
+  /** The point at knot `i`, `t` of the half width to the side of the spine. */
+  const beside = (i: number, t: number) => {
+    const [x, y, half] = at(i);
+    const [dx, dy] = [at(i + 1)[0] - at(i - 1)[0], at(i + 1)[1] - at(i - 1)[1]];
+    const long = Math.hypot(dx, dy) || 1;
+    return [
+      m(side, x + (dy / long) * half * t),
+      y - (dx / long) * half * t,
+    ] as const;
+  };
+  /** A smooth line through the knots, onwards from where the path is. */
+  const run = (p: Path2D, t: number, from: number, to: number) => {
+    const step = Math.sign(to - from);
+    for (let i = from; i !== to; i += step) {
+      const inside = (k: number) => Math.min(last, Math.max(0, k));
+      const [a, b, c, d] = [i - step, i, i + step, i + 2 * step].map((k) =>
+        beside(inside(k), t),
+      ) as [Point, Point, Point, Point];
+      p.bezierCurveTo(
+        b[0] + (c[0] - a[0]) / 6,
+        b[1] + (c[1] - a[1]) / 6,
+        c[0] - (d[0] - b[0]) / 6,
+        c[1] - (d[1] - b[1]) / 6,
+        c[0],
+        c[1],
+      );
+    }
+  };
+  const shape = path((p) => {
+    p.moveTo(...beside(0, -1));
+    run(p, -1, 0, last);
+    p.lineTo(...beside(last, 1));
+    run(p, 1, last, 0);
+    p.closePath();
+  });
+  const xs = spine.flatMap(([x, , half]) => [
+    m(side, x - half),
+    m(side, x + half),
+  ]);
+  surface(ctx, shape, color, [Math.min(...xs), Math.max(...xs)], { width: 0 });
+  within(ctx, shape, () => {
+    for (let i = 1; i < 8; i++) {
+      const t = (i / 8) * 2 - 1;
+      const light = i % 3 === 0;
+      line(
+        ctx,
+        path((p) => {
+          const from = (i * 2) % 3;
+          p.moveTo(...beside(from, t));
+          run(p, t, from, last - (i % 2));
+        }),
+        light ? 1.4 : 0.9,
+        light ? "rgba(255, 222, 170, 0.34)" : "rgba(27, 16, 14, 0.5)",
+      );
+    }
+  });
+  line(ctx, shape, 1.9);
+}
+type Point = readonly [number, number];
+
 /** A curl at the end of a lock: a little rolled-up spiral. */
 function curl(
   ctx: Ctx,
@@ -852,9 +922,10 @@ function heer(ctx: Ctx, card: Card) {
 
 /** The flower in the dame's hand, a different one for every suit. */
 function flower(ctx: Ctx, suit: Suit, x: number) {
+  // Up into the heart of the flower, which is drawn over its end.
   const stem = path((q) => {
     q.moveTo(x, 400);
-    q.bezierCurveTo(x - 3, 250, x + 5, 170, x, 84);
+    q.bezierCurveTo(x - 3, 250, x + 5, 170, x, 74);
   });
   line(ctx, stem, 6.4);
   line(ctx, stem, 3.4, GREEN);
@@ -898,6 +969,17 @@ function flower(ctx: Ctx, suit: Suit, x: number) {
     );
     ctx.restore();
   };
+  /** The green cup that holds the petals of a flower seen from the side. */
+  const cup = () => {
+    const p = path((q) => {
+      q.moveTo(-8, -3);
+      q.quadraticCurveTo(0, 3, 8, -3);
+      q.quadraticCurveTo(7, 7, 2.4, 13);
+      q.lineTo(-2.4, 13);
+      q.quadraticCurveTo(-7, 7, -8, -3);
+    });
+    surface(ctx, p, GREEN, [-8, 8], { width: 1.6 });
+  };
   ctx.save();
   ctx.translate(x, 66);
   if (suit === "hearts") {
@@ -910,6 +992,7 @@ function flower(ctx: Ctx, suit: Suit, x: number) {
     ctx.translate(0, 14);
     for (const t of [-0.5, 0.5]) petal(t, 42, 15, RED);
     petal(0, 46, 16, GOLD);
+    cup();
   } else if (suit === "spades") {
     // A lily.
     ctx.translate(0, 6);
@@ -921,6 +1004,7 @@ function flower(ctx: Ctx, suit: Suit, x: number) {
       gem(ctx, 0, -20, 2.4, GOLD);
       ctx.restore();
     }
+    cup();
   } else {
     // A daisy.
     for (let i = 0; i < 10; i++) petal((i / 10) * Math.PI * 2, 26, 7.5, WHITE);
@@ -934,12 +1018,18 @@ function dame(ctx: Ctx, card: Card) {
   const hair = dress.hair.dame;
   // The hair that falls behind the shoulders.
   for (const side of [-1, 1]) {
-    strands(
+    lock(
       ctx,
-      [m(side, 8), 60, m(side, 40), 100, m(side, 36), 160, m(side, 40), 214],
-      [m(side, 20), 52, m(side, 72), 82, m(side, 66), 160, m(side, 74), 208],
+      side,
+      [
+        [14, 66, 14],
+        [32, 84, 20],
+        [38, 112, 21],
+        [40, 142, 22],
+        [48, 172, 22],
+        [56, 206, 20],
+      ],
       hair,
-      11,
     );
   }
   robe(ctx, card, 118);
@@ -986,25 +1076,39 @@ function dame(ctx: Ctx, card: Card) {
     lips: RED,
     soft: true,
   });
-  // Parted in the middle and swept to both sides, with a long ringlet in front.
+  // Parted in the middle, with two long waves on each side that fall over the shoulders.
   for (const side of [-1, 1]) {
-    strands(
+    lock(
       ctx,
-      [m(side, 0), 72, m(side, 20), 72, m(side, 29), 90, m(side, 29), 118],
-      [m(side, 0), 54, m(side, 34), 52, m(side, 46), 84, m(side, 39), 122],
+      side,
+      [
+        [26, 62, 8],
+        [42, 82, 10],
+        [48, 108, 10],
+        [48, 134, 11],
+        [57, 158, 12],
+        [61, 182, 11],
+        [66, 207, 6],
+        [63, 224, 0],
+      ],
       hair,
-      8,
     );
-    for (let i = 0; i < 4; i++) {
-      curl(
-        ctx,
-        m(side, 39 + (i % 2) * 5),
-        126 + i * 15,
-        9.6 - i * 0.7,
-        side,
-        hair,
-      );
-    }
+    lock(
+      ctx,
+      side,
+      [
+        [0, 62, 9],
+        [17, 66, 9],
+        [31, 84, 9],
+        [36, 108, 8],
+        [35, 132, 10],
+        [43, 156, 11],
+        [40, 182, 10],
+        [47, 208, 7],
+        [43, 232, 0],
+      ],
+      hair,
+    );
   }
   // Pearls round the neck, with a drop.
   for (let i = 0; i <= 8; i++) {
