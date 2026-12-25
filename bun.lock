@@ -106,6 +106,17 @@
         "vitest": "^5.1.2",
       },
     },
+    "packages/wippen": {
+      "name": "@lutgarden/wippen",
+      "version": "0.1.0",
+      "dependencies": {
+        "@lutgarden/cards": "workspace:*",
+      },
+      "devDependencies": {
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2",
+      },
+    },
   },
   "packages": {
     "@babel/runtime": ["@babel/runtime@7.29.17", "", {}, "sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw=="],
@@ -287,6 +298,8 @@
     "@lutgarden/table": ["@lutgarden/table@workspace:packages/table"],
 
     "@lutgarden/tables": ["@lutgarden/tables@workspace:apps/tables"],
+
+    "@lutgarden/wippen": ["@lutgarden/wippen@workspace:packages/wippen"],
 
     "@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 
