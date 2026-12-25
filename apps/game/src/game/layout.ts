@@ -114,7 +114,7 @@ export interface Seat {
   scale?: number;
 }
 
-/** Where things go on the table. A narrow screen (a phone held upright) packs them closer. */
+/** Where things go on the table. A smaller screen packs them closer (see TableSize). */
 export interface TableShape {
   drawX: number;
   discardX: number;
@@ -137,81 +137,113 @@ const WIDE: TableShape = {
   discardX: 1.05,
   pileZ: 0.15,
   myHandZ: 2.6,
-  myHandWidth: 5.2,
+  myHandWidth: 6.2,
   myHandStep: 0.82,
   seats: [
-    [{ x: 0, z: -2.55, angle: 0, width: 3.6, step: 0.5, tag: [0, -1.5] }],
+    [{ x: 0, z: -2.55, angle: 0, width: 4.6, step: 0.55, tag: [0, -1.5] }],
     [
       {
-        x: -1.75,
+        x: -2.3,
         z: -2.5,
         angle: 0,
-        width: 1.9,
-        step: 0.32,
-        tag: [-1.75, -1.5],
+        width: 2.7,
+        step: 0.4,
+        tag: [-2.3, -1.5],
       },
-      { x: 1.75, z: -2.5, angle: 0, width: 1.9, step: 0.32, tag: [1.75, -1.5] },
+      { x: 2.3, z: -2.5, angle: 0, width: 2.7, step: 0.4, tag: [2.3, -1.5] },
     ],
     // You turn to your left first: one grandmother on each side of the table, one across.
     [
       {
-        x: -2.8,
+        x: -3.6,
         z: -0.75,
         angle: Math.PI / 2,
         width: 2.0,
         step: 0.32,
-        tag: [-2.8, -2.55],
+        tag: [-3.6, -2.55],
       },
-      { x: 0, z: -2.55, angle: 0, width: 2.8, step: 0.42, tag: [0, -1.5] },
+      { x: 0, z: -2.55, angle: 0, width: 3.8, step: 0.5, tag: [0, -1.5] },
       {
-        x: 2.8,
+        x: 3.6,
         z: -0.75,
         angle: -Math.PI / 2,
         width: 2.0,
         step: 0.32,
-        tag: [2.8, -2.55],
+        tag: [3.6, -2.55],
       },
     ],
     // With five at the table, two sit across from you.
     [
       {
-        x: -2.8,
+        x: -3.6,
         z: -0.35,
         angle: Math.PI / 2,
         width: 1.55,
         step: 0.28,
-        tag: [-2.95, -2.2],
+        tag: [-3.85, -2.2],
       },
       {
-        x: -1.22,
+        x: -1.6,
         z: -2.6,
         angle: 0,
-        width: 1.2,
-        step: 0.24,
-        tag: [-1.22, -1.55],
+        width: 1.7,
+        step: 0.32,
+        tag: [-1.6, -1.55],
       },
       {
-        x: 1.22,
+        x: 1.6,
         z: -2.6,
         angle: 0,
-        width: 1.2,
-        step: 0.24,
-        tag: [1.22, -1.55],
+        width: 1.7,
+        step: 0.32,
+        tag: [1.6, -1.55],
       },
       {
-        x: 2.8,
+        x: 3.6,
         z: -0.35,
         angle: -Math.PI / 2,
         width: 1.55,
         step: 0.28,
-        tag: [2.95, -2.2],
+        tag: [3.85, -2.2],
       },
     ],
   ],
-  matWidth: 6.9,
+  // As wide as a computer screen has room for, between the sign and the beer mat.
+  matWidth: 9.2,
   matDepth: 5.3,
   matZ: -0.95,
 };
+
+/** How much closer everyone sits on the medium table than on the wide one. */
+const CLOSER = 0.74;
+
+/** The wide table with everyone closer to the middle, on a smaller mat. */
+function closer(shape: TableShape): TableShape {
+  const { pot } = shape;
+  const pile = (spot: PileSpot) => ({ ...spot, x: spot.x * CLOSER });
+  return {
+    ...shape,
+    myHandWidth: 5.2,
+    matWidth: 6.9,
+    seats: shape.seats.map((seats) =>
+      seats.map((seat) => ({
+        ...seat,
+        x: seat.x * CLOSER,
+        tag: [seat.tag[0] * CLOSER, seat.tag[1]],
+        // The fans at the sides run along the table, and that is as deep as ever.
+        ...(seat.angle === 0 && {
+          width: seat.width * CLOSER,
+          step: seat.step * CLOSER,
+        }),
+      })),
+    ),
+    ...(pot && {
+      pot: { ...pot, stock: pile(pot.stock), piles: pot.piles.map(pile) },
+    }),
+  };
+}
+
+const MEDIUM = closer(WIDE);
 
 const NARROW: TableShape = {
   drawX: -0.72,
@@ -298,14 +330,44 @@ const NARROW: TableShape = {
 /** Below this width-to-height ratio the table uses the narrow shape. */
 export const NARROW_ASPECT = 0.85;
 
-export function tableShape(narrow: boolean): TableShape {
-  return narrow ? NARROW : WIDE;
+/**
+ * How much of the table fits on the screen: `narrow` on a phone held upright, `wide` on a
+ * computer, and `medium` on what's in between, such as a tablet or a small window.
+ */
+export type TableSize = "narrow" | "medium" | "wide";
+
+/** The wide table comes this close to the sides (px, both together), next to 1.2 × the height. */
+const BESIDE_WIDE = 360;
+
+export function sizeFor(width: number, height: number): TableSize {
+  if (width / height < NARROW_ASPECT) return "narrow";
+  // The table is as large as the height allows, but the sign and the beer mat in the corners are
+  // always the same size: on the wide table they need this much room to leave the names free.
+  return width - 1.2 * height >= BESIDE_WIDE ? "wide" : "medium";
+}
+
+const SHAPES: Record<TableSize, TableShape> = {
+  narrow: NARROW,
+  medium: MEDIUM,
+  wide: WIDE,
+};
+
+export function tableShape(size: TableSize): TableShape {
+  return SHAPES[size];
+}
+
+/** At home the mat only has to hold the deck and the cards beside it; it grows for a game. */
+export function homeShape(narrow: boolean): TableShape {
+  return narrow ? NARROW : MEDIUM;
 }
 
 /** The table as this game sets it. */
-export function shapeFor(view: TablePicture, narrow: boolean): TableShape {
-  const base = tableShape(narrow);
-  return view.pot ? wippenShape(base, narrow, view.players.length - 1) : base;
+export function shapeFor(view: TablePicture, size: TableSize): TableShape {
+  if (!view.pot) return tableShape(size);
+  const others = view.players.length - 1;
+  if (size === "narrow") return wippenShape(NARROW, size, others);
+  const shape = wippenShape(WIDE, size, others);
+  return size === "medium" ? closer(shape) : shape;
 }
 
 /** A stable number in [-1, 1] per card, so stacks look a little untidy but don't jump. */
@@ -493,10 +555,10 @@ function fanSpacing(count: number, maxWidth: number, maxStep: number) {
 
 export function layout(
   view: TablePicture,
-  narrow = false,
+  size: TableSize = "wide",
   sort: HandSort = "suit",
 ): Map<CardId, CardPose> {
-  const shape = shapeFor(view, narrow);
+  const shape = shapeFor(view, size);
   const poses = new Map<CardId, CardPose>();
 
   if (shape.pot) {

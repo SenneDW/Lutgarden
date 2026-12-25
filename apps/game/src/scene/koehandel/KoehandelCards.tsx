@@ -16,7 +16,7 @@ import {
 } from "../../game/koehandel/layout";
 import { canPickMoney } from "../../game/koehandel/picking";
 import { useKoehandel } from "../../game/koehandel/store";
-import { type CardPose, stackPose, tableShape } from "../../game/layout";
+import { type CardPose, homeShape, stackPose } from "../../game/layout";
 import { Card3D } from "../Card3D";
 import { type Fan, HomeFans } from "../HomeFan";
 import { type StageRules, useStage } from "../useStage";
@@ -159,13 +159,13 @@ export const KoehandelCards = memo(function KoehandelCards({
       })}
       {stage.fan && (
         <HomeFans
-          shape={tableShape(narrow)}
+          shape={homeShape(narrow)}
           fans={[HOME_ANIMALS]}
           shown={mode === "gather" || !active ? null : 0}
           deckTop={(i) =>
             mode === "gather"
               ? deckPose(shape.deck, deckSize + i)
-              : stackPose(tableShape(narrow), deckSize + i, null)
+              : stackPose(homeShape(narrow), deckSize + i, null)
           }
           after={stage.moves === STILL ? 350 : duration(stage.moves)}
         />

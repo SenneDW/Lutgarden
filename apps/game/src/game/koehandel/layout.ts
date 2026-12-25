@@ -13,9 +13,9 @@ import {
   type CardPose,
   HAND_TILT,
   handHeight,
+  homeShape,
   jitter,
   stackPose,
-  tableShape,
   type Vec3,
 } from "../layout";
 
@@ -102,7 +102,10 @@ const mirrored = ({ left, right, back, front }: Box): Box => ({
   front,
 });
 
-/** The same mat as the other games, so starting this game doesn't change the table. */
+/**
+ * The same mat as at home, so starting this game doesn't change the table. The other games play
+ * on a wider one, but here the notes and the overview take the room beside it.
+ */
 const WIDE_MAT = {
   matWidth: 6.9,
   matDepth: 5.3,
@@ -680,7 +683,7 @@ export function stackedLayout(
     const pose: CardPose =
       place === "game"
         ? deckPose(shape.deck, i)
-        : { ...stackPose(tableShape(narrow), i, null), kind: "animal" };
+        : { ...stackPose(homeShape(narrow), i, null), kind: "animal" };
     poses.set(id, { ...pose, face: animal ? { animal } : null });
   });
   const values = new Map(

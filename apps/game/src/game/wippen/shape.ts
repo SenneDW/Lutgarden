@@ -1,4 +1,4 @@
-import type { Seat, TableShape, Vec3 } from "../layout";
+import type { Seat, TableShape, TableSize, Vec3 } from "../layout";
 
 /**
  * Where things go on the table in Wippen: the pot spread out in the middle, the stock and your own
@@ -37,6 +37,10 @@ const LEFT = Math.PI / 2;
 const RIGHT = -Math.PI / 2;
 
 const WIDE_GRIDS: readonly PotGrid[] = [
+  { columns: 6, rows: 2, scale: 0.9, stepX: 1, stepZ: 1.36 },
+  { columns: 7, rows: 3, scale: 0.62, stepX: 0.82, stepZ: 0.93 },
+];
+const MEDIUM_GRIDS: readonly PotGrid[] = [
   { columns: 4, rows: 2, scale: 0.9, stepX: 1, stepZ: 1.36 },
   { columns: 5, rows: 3, scale: 0.62, stepX: 0.8, stepZ: 0.93 },
   { columns: 7, rows: 3, scale: 0.5, stepX: 0.57, stepZ: 0.9 },
@@ -47,6 +51,11 @@ const NARROW_GRIDS: readonly PotGrid[] = [
   { columns: 5, rows: 3, scale: 0.54, stepX: 0.71, stepZ: 0.9 },
   { columns: 7, rows: 3, scale: 0.44, stepX: 0.5, stepZ: 0.9 },
 ];
+const GRIDS: Record<TableSize, readonly PotGrid[]> = {
+  narrow: NARROW_GRIDS,
+  medium: MEDIUM_GRIDS,
+  wide: WIDE_GRIDS,
+};
 
 /** The most places the pot has: more than can ever lie there with four players. */
 export const MOST_SPOTS = 21;
@@ -60,48 +69,48 @@ const across = (x: number, tag: [number, number]): Seat => ({
   x,
   z: -2.6,
   angle: 0,
-  width: 0.9,
-  step: 0.3,
+  width: 1.26,
+  step: 0.42,
   tag,
 });
 
 /** With one, two or three others at the table. */
 const WIDE: readonly Around[] = [
   {
-    seats: [across(-0.4, [-0.4, -1.76])],
-    piles: [{ x: 1.15, z: -2.6, scale: 0.6, ...FLAT }],
+    seats: [across(-0.5, [-0.5, -1.76])],
+    piles: [{ x: 1.3, z: -2.6, scale: 0.6, ...FLAT }],
   },
   {
-    seats: [across(-1.95, [-1.95, -1.76]), across(1.25, [1.25, -1.76])],
+    seats: [across(-2.45, [-2.45, -1.76]), across(1.6, [1.6, -1.76])],
     piles: [
-      { x: -0.4, z: -2.6, scale: 0.6, ...FLAT },
-      { x: 2.8, z: -2.6, scale: 0.6, ...FLAT },
+      { x: -0.65, z: -2.6, scale: 0.6, ...FLAT },
+      { x: 3.4, z: -2.6, scale: 0.6, ...FLAT },
     ],
   },
   {
     seats: [
       {
-        x: -2.62,
+        x: -3.72,
         z: -1.45,
         angle: LEFT,
         width: 0.72,
         step: 0.24,
-        tag: [-2.65, -2.75],
+        tag: [-3.58, -2.75],
       },
-      across(-0.4, [-0.4, -1.76]),
+      across(-0.5, [-0.5, -1.76]),
       {
-        x: 2.62,
+        x: 3.72,
         z: -1.45,
         angle: RIGHT,
         width: 0.72,
         step: 0.24,
-        tag: [2.65, -2.75],
+        tag: [3.58, -2.75],
       },
     ],
     piles: [
-      { x: -2.75, z: -0.1, scale: 0.55, angle: LEFT },
-      { x: 1.15, z: -2.6, scale: 0.6, ...FLAT },
-      { x: 2.75, z: -0.1, scale: 0.55, angle: RIGHT },
+      { x: -3.9, z: -0.1, scale: 0.55, angle: LEFT },
+      { x: 1.3, z: -2.6, scale: 0.6, ...FLAT },
+      { x: 3.9, z: -0.1, scale: 0.55, angle: RIGHT },
     ],
   },
 ];
@@ -153,14 +162,15 @@ const NARROW_MAT = {
 /** The table `base` set for Wippen, with this many others at it. */
 export function wippenShape(
   base: TableShape,
-  narrow: boolean,
+  size: TableSize,
   others: number,
 ): TableShape & { pot: PotShape } {
+  const narrow = size === "narrow";
   const around = narrow ? NARROW : WIDE;
   const set = (around[others - 1] ?? around.at(-1)) as Around;
   const corner = narrow
     ? { x: 1.52, z: 1.84, scale: 0.42 }
-    : { x: 2.72, z: 1.02, scale: 0.78 };
+    : { x: 3.85, z: 0.93, scale: 0.86 };
   return {
     ...base,
     ...(narrow ? NARROW_MAT : {}),
@@ -168,7 +178,7 @@ export function wippenShape(
     pot: {
       x: 0,
       z: narrow ? 0.08 : 0.13,
-      grids: narrow ? NARROW_GRIDS : WIDE_GRIDS,
+      grids: GRIDS[size],
       stock: { ...corner, x: -corner.x, angle: 0 },
       piles: [{ ...corner, angle: 0 }, ...set.piles],
     },

@@ -8,7 +8,7 @@ import {
   STILL,
   turn,
 } from "../game/choreography";
-import { layout, shapeFor, stackPose } from "../game/layout";
+import { layout, shapeFor, stackPose, type TableSize } from "../game/layout";
 import { Card3D } from "./Card3D";
 import { type Fan, HomeFans } from "./HomeFan";
 import {
@@ -29,20 +29,20 @@ const FANS: readonly Fan[] = [
 export const PlayingCards = memo(function PlayingCards({
   home,
   active,
-  narrow,
+  size,
   source,
 }: {
   home: boolean;
   /** The table is set for one of these games. */
   active: boolean;
-  narrow: boolean;
+  size: TableSize;
   source: TableSource;
 }) {
   const { view, dealId, selected, toggleCard, play, handSort } = source;
   const others = view.players.length - 1;
   const open = view.pot !== undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the shape only depends on these.
-  const shape = useMemo(() => shapeFor(view, narrow), [open, others, narrow]);
+  const shape = useMemo(() => shapeFor(view, size), [open, others, size]);
   const rules = useMemo(
     (): StageRules<TableSource["view"], Choreography> => ({
       gather: (v) => gather(v, handSort),
@@ -58,8 +58,8 @@ export const PlayingCards = memo(function PlayingCards({
     () =>
       onDeck
         ? deckLayout(stage.view, shape, handSort)
-        : layout(stage.view, narrow, handSort),
-    [onDeck, stage.view, shape, narrow, handSort],
+        : layout(stage.view, size, handSort),
+    [onDeck, stage.view, shape, size, handSort],
   );
   const playing = stage.mode === "play";
   const none = new Set<string>();
