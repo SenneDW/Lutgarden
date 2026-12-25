@@ -36,7 +36,6 @@
   --animate-slip-in: slip-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-mat-in: mat-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
   --animate-hang: hang 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) both;
-  --animate-unhang: unhang 0.3s ease-in both;
   --animate-fade-in: fade-in 0.4s ease-out both;
   /* Both wait until the cards of the wip have reached their pile. */
   --animate-hop: hop 0.9s ease-in-out 1.2s both;
@@ -99,13 +98,6 @@
   }
   100% {
     transform: rotate(0);
-  }
-}
-
-@keyframes unhang {
-  to {
-    opacity: 0;
-    transform: translateY(-30px) rotate(-3deg);
   }
 }
 
@@ -244,7 +236,6 @@ dialog[open]::backdrop {
     --animate-slip-in: none;
     --animate-mat-in: none;
     --animate-hang: none;
-    --animate-unhang: none;
     --animate-fade-in: none;
     --animate-hop: none;
     --animate-wip: wip-still 2.6s linear 0.2s both;

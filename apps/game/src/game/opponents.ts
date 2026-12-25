@@ -52,6 +52,25 @@ export const OPPONENTS: Readonly<Record<GameId, { min: number; max: number }>> =
     wippen: { min: 1, max: 3 },
   };
 
+/** How many grandmothers sit ready when you open a game: as many as it is at its best with. */
+const READY: Readonly<Record<GameId, number>> = {
+  lutgarde: 1,
+  presidenten: 3,
+  koehandel: 2,
+  wippen: 1,
+};
+
+/** Who sits ready at the table of a game: first the ones you still have to beat, easiest first. */
+export function firstCompany(
+  game: GameId,
+  beaten: readonly Grandmother[],
+  count = READY[game],
+): Grandmother[] {
+  const toBeat = GRANDMOTHERS.filter((name) => !beaten.includes(name));
+  const others = GRANDMOTHERS.filter((name) => beaten.includes(name));
+  return [...toBeat, ...others].slice(0, count);
+}
+
 export function isGrandmother(name: string): name is Grandmother {
   return (GRANDMOTHERS as readonly string[]).includes(name);
 }
@@ -62,19 +81,6 @@ const FORMER_NAMES = new Map<string, Grandmother>([["Lutgarde", "Lut"]]);
 /** A saved name as it is now: a grandmother's former name becomes her current one. */
 export function currentName(name: string): string {
   return FORMER_NAMES.get(name) ?? name;
-}
-
-/** `count` different grandmothers in random order, the order they sit in from your left. */
-export function randomOpponents(
-  count: number,
-  random: () => number = Math.random,
-): Grandmother[] {
-  const pool: Grandmother[] = [...GRANDMOTHERS];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j] as Grandmother, pool[i] as Grandmother];
-  }
-  return pool.slice(0, Math.min(count, MAX_OPPONENTS));
 }
 
 /**

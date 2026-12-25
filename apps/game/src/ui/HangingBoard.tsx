@@ -3,21 +3,19 @@ import { chalkboard } from "./styles";
 
 /**
  * An enamel sign hanging on a string from a nail, above the café table: the home menu and the
- * waiting room at a table. `leaving` lets it swing off before the game starts.
+ * waiting room at a table.
  */
 export function HangingBoard({
   labelledBy,
-  leaving = false,
   children,
 }: {
   labelledBy: string;
-  leaving?: boolean;
   children: ReactNode;
 }) {
   return (
     <section
       aria-labelledby={labelledBy}
-      className={`relative w-full max-w-[25rem] origin-top ${leaving ? "animate-unhang" : "animate-hang"}`}
+      className="relative w-full max-w-[25rem] origin-top animate-hang"
     >
       {/* The string and the nail the board hangs from. */}
       <svg

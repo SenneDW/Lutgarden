@@ -3,6 +3,7 @@ import { SettingsMenu } from "../SettingsMenu";
 import { SoundButton } from "../SoundButton";
 import { outlineButton } from "../styles";
 import { Bar } from "./Bar";
+import { Beta } from "./Beta";
 import { Filters } from "./Filters";
 import { Shelf } from "./Shelf";
 import {
@@ -12,10 +13,7 @@ import {
   resumable,
   type ShelfGame,
 } from "./shelves";
-
-/** The wall behind the bar: dark boards in the light of the lamp. */
-const WALL =
-  "bg-[#2a180d] bg-[radial-gradient(ellipse_at_50%_18%,rgb(255_186_96/0.32),rgb(30_14_5/0.1)_48%,rgb(8_4_1/0.62)_100%),repeating-linear-gradient(90deg,rgb(10_4_1/0.55)_0_2px,rgb(255_210_150/0.05)_2px_4px,transparent_4px_96px)]";
+import { WALL } from "./wall";
 
 /**
  * The hub: the shelf with every game of the café, and the bar in front of it with the game you
@@ -87,8 +85,10 @@ export function Hub<G extends ShelfGame>({
             >
               Lutgarden
             </h1>
-            <p className="mt-1 ml-0.5 font-body text-[17px] leading-none whitespace-nowrap text-cream italic max-[22rem]:text-[15px] sm:text-[21px] low:hidden">
+            <p className="relative mt-1 ml-0.5 w-fit font-body text-[17px] leading-none whitespace-nowrap text-cream italic max-[22rem]:text-[15px] sm:text-[21px] low:hidden">
               Welk spel spelen we vandaag?
+              {/* Beside the line, so it takes no room from the buttons on a phone. */}
+              <Beta className="absolute top-1/2 left-full ml-2.5 -translate-y-1/2" />
             </p>
           </div>
           <div className="flex gap-1.5 sm:gap-2 lg:order-last">

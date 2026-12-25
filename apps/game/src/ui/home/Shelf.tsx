@@ -42,7 +42,7 @@ function useRoom(list: RefObject<HTMLElement | null>) {
 }
 
 /** The wooden edge of the shelf under one place; next to each other they make one plank. */
-function Plank({ top }: { top: number }) {
+export function Plank({ top }: { top: number }) {
   return (
     <span
       aria-hidden="true"

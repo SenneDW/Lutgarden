@@ -27,8 +27,8 @@ export function gameFromPath(path: string): GameId | null {
   return isGameId(name) ? name : null;
 }
 
-/** What the sign shows: the menu itself, choosing whom to play, or playing together. */
-export type Panel = "menu" | "choose" | "together";
+/** What you see there: the shelf or the page of a game, or playing together. */
+export type Panel = "menu" | "together";
 
 export interface Place {
   /** The game whose menu you are at, or null at the hub, where every game is on the board. */
@@ -47,9 +47,7 @@ function entryOf(state: unknown): Entry | null {
     typeof state === "object" && state !== null
       ? (state as { lutgarden?: unknown }).lutgarden
       : null;
-  return entry === "choose" || entry === "together" || entry === "game"
-    ? entry
-    : null;
+  return entry === "together" || entry === "game" ? entry : null;
 }
 
 /**
@@ -61,8 +59,6 @@ export function placeFrom(path: string, state: unknown): Place {
   const menu = gameFromPath(path);
   const entry = entryOf(state);
   if (entry === "together") return { menu, panel: "together" };
-  // Whom to play is only a question once the game is chosen.
-  if (entry === "choose" && menu) return { menu, panel: "choose" };
   return { menu, panel: "menu" };
 }
 
@@ -186,9 +182,8 @@ export function followAddress(tableCode: () => string | null): void {
       // Up from the table: to the menu of the game that was played there.
       useHub.setState({ menu: game, panel: "menu" });
     } else if (now.screen === "game" && before.screen === "home") {
-      // The game comes in place of choosing whom to play, so back leads to the menu.
-      const choosing = entryOf(window.history.state) === "choose";
-      visit(gamePath(game), "game", choosing);
+      // On top of the game's own page, so back leads there.
+      visit(gamePath(game), "game");
       useHub.setState({ menu: game, panel: "menu" });
     } else if (now.screen === "home" && before.screen === "game") {
       useHub.setState({ menu: game, panel: "menu" });

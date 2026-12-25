@@ -15,6 +15,10 @@ games fit in, which rules we build, and what to do to add another.
   says which grandmothers you beat, or that your last game is still there. On the bar lie the cards of the game you
   played last, with *Speel verder*. Pointing at a box lays that game's cards there. Next to them
   you open a table with friends or fill in their code. See [The hub](#the-hub).
+- **A game's page welcomes you.** Its box stands in front of you, one of the grandmothers keeps a
+  chair free, and the rules are there in short: the goal, your turn and what makes the game special.
+  One press starts it: on a grandmother where one is enough, or on *Speel met …* where the table is
+  filled already. The table with its mat only comes once you play.
 - **The grandmothers** are the same four people in every game, each at her own level.
 - **Every game has its own address:** `/lutgarde`, `/presidenten`, `/koehandel` and `/wippen`, with
   its own menu and rules.
@@ -259,9 +263,13 @@ in `ui/home/games.ts` makes that list out of `GAME_INTROS`, `SEATS` and the save
   heer or joker, `drawAnimalPortrait` for an animal. Any other card is shown whole. They are drawn
   after the screen is there, one by one while the browser has nothing else to do, and only for boxes
   on the screen or close to it.
-- **The bar** (`Bar.tsx`) is the 3D table. It keeps a place free for the cards and passes it on in
-  `scene/barSpot.ts`; the camera (`hubSpot`) puts the deck there. When you go on with your game the
+- **The bar** (`Bar.tsx`) is the 3D table, one row high on a wide screen. It keeps a place
+  free for the cards and passes it on in `scene/barSpot.ts`; the camera (`hubSpot`) puts the deck there. When you go on with your game the
   shelves go up and the camera glides to the table.
+- **A game's page** (`GameWelcome.tsx`) hangs in front of the same wall (`wall.ts`), so the 3D table
+  behind it stays out of sight until the wall goes up. What it says, with the short rules, is in
+  `welcomes.ts`. `PlayWith.tsx` starts the game; `firstCompany` (`game/opponents.ts`) says who sits
+  ready: first the grandmothers you still have to beat.
 - **At a table** the game is chosen from a switch, or from a list with more than three games
   (`GameChoice.tsx`).
 
@@ -276,7 +284,9 @@ developing and isn't in a build.
    tests in `games.test.ts` run for every game in the list.
 3. In the app: a store (which calls `markPlayed` when it saves), a `TableSource`, a HUD and a rules
    dialog.
-4. On the hub: its name in `GAME_NAMES` (`game/hub.ts`) and one entry in `GAME_INTROS`
+4. On the hub: its name in `GAME_NAMES` (`game/hub.ts`), one entry in `WELCOMES`
+   (`ui/home/welcomes.ts`), how many grandmothers sit ready (`READY` in `game/opponents.ts`), and one
+   entry in `GAME_INTROS`
    (`ui/home/games.ts`): the line, the longer text, about how many minutes a match takes,
    from which age you can play it, the colour of its box, and who is on the front with which ground
    behind them. How many can play comes from `SEATS`, and how far

@@ -35,9 +35,10 @@ describe("placeFrom", () => {
   });
 
   it("takes the open panel from the history entry", () => {
-    expect(placeFrom("/lutgarde", { lutgarden: "choose" }).panel).toBe(
-      "choose",
-    );
+    expect(placeFrom("/lutgarde", { lutgarden: "together" })).toEqual({
+      menu: "lutgarde",
+      panel: "together",
+    });
     expect(placeFrom("/", { lutgarden: "together" }).panel).toBe("together");
   });
 
@@ -47,8 +48,8 @@ describe("placeFrom", () => {
     expect(placeFrom("/lutgarde", "x").panel).toBe("menu");
   });
 
-  it("can't choose whom to play before there is a game", () => {
-    expect(placeFrom("/", { lutgarden: "choose" }).panel).toBe("menu");
+  it("opens the menu for an entry from when choosing whom to play was a step", () => {
+    expect(placeFrom("/lutgarde", { lutgarden: "choose" }).panel).toBe("menu");
   });
 });
 
@@ -131,8 +132,8 @@ describe("walking through the café", () => {
 
   it("closes a panel to the menu it was opened from", async () => {
     const { hub, place } = await openCafe("/presidenten");
-    hub.getState().openPanel("choose");
-    expect(place()).toBe("/presidenten presidenten choose");
+    hub.getState().openPanel("together");
+    expect(place()).toBe("/presidenten presidenten together");
     hub.getState().closePanel();
     expect(place()).toBe("/presidenten presidenten menu");
   });
@@ -167,7 +168,6 @@ describe("walking through the café", () => {
   it("leaves a game to its menu, with its own button or with back", async () => {
     const { page, hub, game, place } = await openCafe("/");
     hub.getState().openMenu("koehandel");
-    hub.getState().openPanel("choose");
     game.setState({ screen: "game" });
     expect(place()).toBe("/koehandel koehandel menu");
     game.getState().goHome();

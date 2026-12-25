@@ -45,7 +45,7 @@ export function Steps({ children }: { children: ReactNode }) {
 /** What lies in a picture of the rules: an animal, a banknote or one of the two backs. */
 export type Pictured = Animal | MoneyValue | "animal-back" | "money-back";
 
-function pictureOf(card: Pictured): { src: string; alt: string } {
+export function pictureOf(card: Pictured): { src: string; alt: string } {
   if (typeof card === "number") {
     return { src: moneyCardImage(card), alt: `geldkaart ${card}` };
   }

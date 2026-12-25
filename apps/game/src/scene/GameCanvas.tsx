@@ -70,7 +70,7 @@ const TABLE_THICKNESS = 0.1;
 const TABLE_BEVEL = 0.05;
 const TABLE_RADIUS = 0.6;
 /** How many times longer the tabletop is as the bar of the hub. */
-const BAR_STRETCH = 9;
+const BAR_STRETCH = 18;
 /** How far below the tabletop the café floor is. */
 const FLOOR_DROP = 1.6;
 const FLOOR_WIDTH = 60;
@@ -79,6 +79,8 @@ const FLOOR_DEPTH = 44;
 const OAK_TILE = 4;
 /** How fast the camera glides between the home screen and the table (per second). */
 const CAMERA_RATE = 2.6;
+/** From where the camera sees things, as a share of how far it is from what it looks at. */
+const NEAR_SHARE = 0.15;
 
 /** Glides the camera between the home screen and the table; on the home screen it drifts. */
 function CameraRig({ home, spot }: { home: boolean; spot: CameraSpot }) {
@@ -122,6 +124,9 @@ function CameraRig({ home, spot }: { home: boolean; spot: CameraSpot }) {
     }
     // A lens shift: the picture moves without the camera turning.
     if (camera instanceof PerspectiveCamera) {
+      // Nothing comes close to the camera, so what it sees starts further away as it goes back.
+      // Otherwise the mat and the tabletop, a hair above their slabs, flicker from afar.
+      camera.near = c.position.distanceTo(c.look) * NEAR_SHARE;
       camera.setViewOffset(width, height, c.shiftX, c.shiftY, width, height);
     }
 
@@ -497,10 +502,10 @@ function Scene({ home }: { home: boolean }) {
       <CameraRig home={home} spot={camera} />
       {/* The lamp over the far end of the bar; dark when there is only the table. */}
       <pointLight
-        position={[15, 5, 3]}
+        position={[24, 9, 3]}
         intensity={atBar ? 15 : 0}
         decay={0}
-        distance={17}
+        distance={34}
         color="#ffb873"
       />
       {!home && <SpotTracker tags={tags} store={useSeatSpots} />}

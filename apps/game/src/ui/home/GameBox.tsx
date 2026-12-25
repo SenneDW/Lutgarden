@@ -252,6 +252,36 @@ function Side({ game }: { game: ShelfGame }) {
   );
 }
 
+/** Large enough for the print of a large box, with its units and all. */
+const isBig = (box: ShelfPlan["box"]) =>
+  (box.width >= 208 && box.height >= 270) || undefined;
+
+/** The box on its own, taken off the shelf. */
+export function StandingBox({
+  game,
+  box,
+}: {
+  game: ShelfGame;
+  box: ShelfPlan["box"];
+}) {
+  return (
+    <div
+      data-big={isBig(box)}
+      className="@container"
+      style={{ width: box.width }}
+    >
+      <span
+        aria-hidden="true"
+        className="relative block w-full rounded-[3px] shadow-[6px_2px_16px_rgb(0_0_0/0.55)]"
+      >
+        <Side game={game} />
+        <Front game={game} height={box.height} />
+      </span>
+      <span className="sr-only">{spoken(game)}</span>
+    </div>
+  );
+}
+
 /** One game on the shelf: its box, and the paper ticket on the edge of the shelf under it. */
 export function GameBox({
   game,
@@ -268,8 +298,7 @@ export function GameBox({
     <PlaceLink
       href={game.href}
       data-game={game.id}
-      // Large enough for the print of a large box, with its units and all.
-      data-big={(box.width >= 208 && box.height >= 270) || undefined}
+      data-big={isBig(box)}
       onOpen={onOpen}
       onPointerEnter={(event) => {
         // A finger doesn't point first: it opens the game right away.

@@ -4,10 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   beatenIn,
   currentName,
+  firstCompany,
   GRANDMOTHERS,
-  MAX_OPPONENTS,
   OPPONENTS,
-  randomOpponents,
   STRENGTH_OF,
   strengthFor,
 } from "./opponents";
@@ -18,18 +17,28 @@ function finished(scores: number[]): GameView {
   return viewFor({ ...state, phase: "match-over", scores }, 0);
 }
 
-describe("randomOpponents", () => {
-  it("picks different grandmothers, at most three", () => {
-    for (let count = 1; count <= 4; count++) {
-      const picked = randomOpponents(count);
-      expect(picked).toHaveLength(Math.min(count, MAX_OPPONENTS));
-      expect(new Set(picked).size).toBe(picked.length);
-      for (const name of picked) expect(GRANDMOTHERS).toContain(name);
+describe("firstCompany", () => {
+  it("seats as many as each game allows, the easiest first", () => {
+    for (const game of GAMES) {
+      const { min, max } = OPPONENTS[game];
+      const company = firstCompany(game, []);
+      expect(company.length).toBeGreaterThanOrEqual(min);
+      expect(company.length).toBeLessThanOrEqual(max);
+      expect(company).toEqual(GRANDMOTHERS.slice(0, company.length));
     }
   });
 
-  it("follows the random numbers it is given", () => {
-    expect(randomOpponents(2, () => 0)).toEqual(randomOpponents(2, () => 0));
+  it("starts with the ones you still have to beat", () => {
+    expect(firstCompany("lutgarde", ["Janine"])).toEqual(["Lilianne"]);
+    expect(firstCompany("koehandel", ["Janine", "Lilianne", "Annie"])).toEqual([
+      "Lut",
+      "Janine",
+    ]);
+    expect(firstCompany("wippen", GRANDMOTHERS)).toEqual(["Janine"]);
+  });
+
+  it("seats another number when you ask for it", () => {
+    expect(firstCompany("wippen", [], 2)).toEqual(["Janine", "Lilianne"]);
   });
 });
 
