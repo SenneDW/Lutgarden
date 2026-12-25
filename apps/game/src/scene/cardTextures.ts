@@ -1,8 +1,14 @@
 import { type Card, isRed, type Rank, type Suit } from "@lutgarden/engine";
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
 import { RANK_LABELS } from "../game/cardNames";
-import { CARD_HEIGHT, CARD_WIDTH, type TableShape } from "../game/layout";
+import type { CardKind, Face } from "../game/layout";
 import { drawCourtFigure } from "./courtFigures";
+import {
+  drawAnimalBack,
+  drawAnimalCard,
+  drawMoneyBack,
+  drawMoneyCard,
+} from "./koehandel/art";
 
 /**
  * Everything on the table drawn on a canvas, in the style of an old café deck: cream card
@@ -422,23 +428,47 @@ export function drawFace(ctx: CanvasRenderingContext2D, card: Card) {
 
 const faceCache = new Map<string, CanvasTexture>();
 
-export function faceTexture(card: Card): CanvasTexture {
-  const key = `${card.suit}-${card.rank}`;
+/** Names what a card shows: two cards with the same key look the same. */
+export function faceKey(face: Face): string {
+  if ("animal" in face) return face.animal;
+  if ("money" in face) return `money-${face.money}`;
+  return `${face.suit}-${face.rank}`;
+}
+
+export function faceTexture(face: Face): CanvasTexture {
+  const key = faceKey(face);
   const cached = faceCache.get(key);
   if (cached) return cached;
   const [el, ctx] = canvas();
-  drawFace(ctx, card);
+  if ("animal" in face) drawAnimalCard(ctx, face.animal);
+  else if ("money" in face) drawMoneyCard(ctx, face.money);
+  else drawFace(ctx, face);
   const tex = texture(el);
   faceCache.set(key, tex);
   return tex;
 }
 
-let backCache: CanvasTexture | null = null;
+const DRAW_BACK: Record<CardKind, (ctx: CanvasRenderingContext2D) => void> = {
+  playing: drawPlayingBack,
+  animal: drawAnimalBack,
+  money: drawMoneyBack,
+};
 
-/** The back: a cream border around a maroon field with a fine cream lattice. */
-export function backTexture(): CanvasTexture {
-  if (backCache) return backCache;
+const backCache = new Map<CardKind, CanvasTexture>();
+
+/** The back of a kind of cards. */
+export function backTexture(kind: CardKind = "playing"): CanvasTexture {
+  const cached = backCache.get(kind);
+  if (cached) return cached;
   const [el, ctx] = canvas();
+  DRAW_BACK[kind](ctx);
+  const tex = texture(el);
+  backCache.set(kind, tex);
+  return tex;
+}
+
+/** The back of a playing card: a cream border around a maroon field with a cream lattice. */
+function drawPlayingBack(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = CREAM;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ageing(ctx, 99);
@@ -481,9 +511,6 @@ export function backTexture(): CanvasTexture {
   ctx.stroke();
 
   wear(ctx, 99);
-
-  backCache = texture(el);
-  return backCache;
 }
 
 /**
@@ -538,12 +565,23 @@ export const MAT_RADIUS = 0.32;
 
 const matCache = new Map<string, CanvasTexture>();
 
+/** A dashed outline on the mat, centred on (x, z), where a pile of cards goes. */
+export interface MatSpot {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+}
+
 /**
- * The green card mat: felt with a dark band and a thin cream line along the edge, and a dashed
- * outline where the draw pile and the discard pile go.
+ * The green card mat: felt with a dark band and a thin cream line along the edge, and dashed
+ * outlines where the piles go.
  */
-export function matTexture(shape: TableShape): CanvasTexture {
-  const key = `${shape.matWidth}x${shape.matDepth}`;
+export function matTexture(
+  shape: { matWidth: number; matDepth: number; matZ: number },
+  spots: readonly MatSpot[],
+): CanvasTexture {
+  const key = JSON.stringify([shape.matWidth, shape.matDepth, spots]);
   const cached = matCache.get(key);
   if (cached) return cached;
 
@@ -576,14 +614,14 @@ export function matTexture(shape: TableShape): CanvasTexture {
 
   // The canvas runs from the far edge of the mat (top) to the near edge (bottom).
   const top = shape.matZ - shape.matDepth / 2;
-  const spotW = CARD_WIDTH * 1.12 * scale;
-  const spotH = CARD_HEIGHT * 1.1 * scale;
   ctx.strokeStyle = "rgba(216, 205, 174, 0.4)";
   ctx.lineWidth = 0.02 * scale;
   ctx.setLineDash([0.07 * scale, 0.05 * scale]);
-  for (const x of [shape.drawX, shape.discardX]) {
+  for (const { x, z, width, depth } of spots) {
     const cx = (x + shape.matWidth / 2) * scale;
-    const cy = (shape.pileZ - top) * scale;
+    const cy = (z - top) * scale;
+    const spotW = width * scale;
+    const spotH = depth * scale;
     ctx.beginPath();
     ctx.roundRect(cx - spotW / 2, cy - spotH / 2, spotW, spotH, 0.1 * scale);
     ctx.stroke();

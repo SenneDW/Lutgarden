@@ -108,7 +108,7 @@ function shuffle(g: AudioGraph, when: number) {
   playRecording(g, "shuffle", when, 0.35, true);
 }
 
-/** Knocking twice on the wooden table with a knuckle: "I can't open". */
+/** Knocking twice on the wooden table with a knuckle: "I can't open", "I pass". */
 function knock(g: AudioGraph, when: number) {
   for (const at of [0, 0.18]) {
     tone(g, when + at, {
@@ -171,7 +171,83 @@ function clink(g: AudioGraph, when: number) {
   clinkAt(g, when, 0.6, g.room);
 }
 
-const EFFECTS = { pick, shuffle, knock, clink };
+/** One blow of a wooden hammer on its block: a dry crack on top of a short, deep thump. */
+function hammerBlow(g: AudioGraph, when: number, level: number) {
+  tone(g, when, {
+    freq: 150 * vary(0.04),
+    freqEnd: 70,
+    attack: 0.002,
+    decay: 0.16,
+    gain: 0.42 * level,
+  });
+  tone(g, when, {
+    freq: 640 * vary(0.04),
+    freqEnd: 420,
+    attack: 0.001,
+    decay: 0.055,
+    gain: 0.12 * level,
+  });
+  noiseBurst(g, when, {
+    type: "bandpass",
+    freq: 1500,
+    q: 0.7,
+    attack: 0.001,
+    decay: 0.03,
+    gain: 0.4 * level,
+  });
+  // The crack in the room: an auction is held out loud.
+  noiseBurst(g, when, {
+    type: "lowpass",
+    freq: 900,
+    q: 0.5,
+    attack: 0.002,
+    decay: 0.05,
+    gain: 0.25 * level,
+    out: g.room,
+  });
+}
+
+/** Sold! The auctioneer's hammer comes down, and bounces once. */
+function hammer(g: AudioGraph, when: number) {
+  hammerBlow(g, when, 1);
+  hammerBlow(g, when + 0.13, 0.28);
+}
+
+/** One coin on another: a few high notes that don't quite fit together, soon gone. */
+function coin(g: AudioGraph, when: number, level: number) {
+  const base = 2900 * vary(0.16);
+  for (const [ratio, gain, decay] of [
+    [1, 0.085, 0.16],
+    [1.51, 0.06, 0.11],
+    [2.13, 0.03, 0.07],
+  ] as const) {
+    tone(g, when, {
+      freq: base * ratio,
+      attack: 0.001,
+      decay: decay * vary(0.2),
+      gain: gain * level,
+    });
+  }
+  noiseBurst(g, when, {
+    type: "highpass",
+    freq: 4000,
+    q: 0.7,
+    attack: 0.001,
+    decay: 0.012,
+    gain: 0.05 * level,
+  });
+}
+
+/** A handful of coins counted out on the table. */
+function coins(g: AudioGraph, when: number) {
+  let at = when;
+  for (let i = 0; i < 6; i++) {
+    coin(g, at, (1 - i * 0.09) * vary(0.2));
+    at += 0.055 + Math.random() * 0.05;
+  }
+}
+
+const EFFECTS = { pick, shuffle, knock, clink, hammer, coins };
 export type Effect = keyof typeof EFFECTS;
 
 /** Plays a sound once, after `delayMs`. Does nothing while effects are off or muted. */

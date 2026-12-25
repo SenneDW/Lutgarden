@@ -5,10 +5,13 @@ import {
   type NewTable,
   newTable,
   nextWake,
+  PING,
+  PONG,
   parseClientMessage,
   parseNewTable,
   reduce,
   type ServerMessage,
+  SILENT_MS,
   type TableEvent,
   type TableState,
   viewOf,
@@ -37,6 +40,8 @@ const STATE = "table";
 /** Messages a connection may send in a burst, and how many more it gets per second. */
 const BURST = 20;
 const PER_SECOND = 10;
+/** While someone is connected, the table looks this often who fell silent (ms). */
+const LOOK_MS = 30_000;
 
 const randomUint32 = () => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 
@@ -66,6 +71,8 @@ export class Table extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // Answered without waking the table up, however many players there are.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     void ctx.blockConcurrencyWhile(async () => {
       this.table = (await ctx.storage.get<TableState>(STATE)) ?? null;
     });
@@ -95,6 +102,7 @@ export class Table extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    await this.dropSilent();
     if (!this.allow(ws)) return send(ws, { type: "error", code: "too-fast" });
     const text = typeof raw === "string" ? raw : new TextDecoder().decode(raw);
     const message = parseClientMessage(text);
@@ -167,7 +175,29 @@ export class Table extends DurableObject<Env> {
   }
 
   override async alarm() {
-    await this.apply(null, { type: "wake" });
+    await this.dropSilent();
+    // Often the alarm was only to look who is still here.
+    const wake = this.table && nextWake(this.table);
+    if (wake !== null && wake <= Date.now()) {
+      await this.apply(null, { type: "wake" });
+    } else {
+      await this.schedule();
+    }
+  }
+
+  /**
+   * Closes connections that died without a word. Only ones that gave a sign of life before: an
+   * older page in someone's browser never does.
+   */
+  private async dropSilent() {
+    for (const ws of this.ctx.getWebSockets()) {
+      const last = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+      if (keyOf(ws) === null || !last) continue;
+      if (Date.now() - last.getTime() < SILENT_MS) continue;
+      await this.lost(ws);
+      ws.serializeAttachment({ key: null } satisfies Attachment);
+      close(ws, 4408, "silent");
+    }
   }
 
   /** A connection closed: the player is away, unless they are still here in another tab. */
@@ -232,8 +262,13 @@ export class Table extends DurableObject<Env> {
 
   private async schedule() {
     const wake = this.table ? nextWake(this.table) : null;
-    if (wake === null) await this.ctx.storage.deleteAlarm();
-    else await this.ctx.storage.setAlarm(wake);
+    if (wake === null) {
+      await this.ctx.storage.deleteAlarm();
+      return;
+    }
+    const connected = this.ctx.getWebSockets().some((ws) => keyOf(ws) !== null);
+    const look = connected ? Date.now() + LOOK_MS : Number.POSITIVE_INFINITY;
+    await this.ctx.storage.setAlarm(Math.min(wake, look));
   }
 
   /** A small token bucket per connection, so nobody can flood the table. */

@@ -1,19 +1,26 @@
-import type { Action } from "@lutgarden/engine";
 import {
+  type AnyAction,
   type ClientMessage,
   cleanCode,
+  GAMES,
+  type GameId,
   type NewTable,
+  PING,
+  PING_MS,
+  PONG,
   type ServerMessage,
   type TableError,
   type TableView,
 } from "@lutgarden/table";
 import { create } from "zustand";
+import { gamePath, useHub } from "./hub";
+import { useKoehandel } from "./koehandel/store";
 import { useGame } from "./store";
 
 /**
  * Playing together: the connection to a table on the table server (apps/tables). The table
  * decides everything; this only sends what you do and passes every snapshot it gets on to the
- * game store, which draws it like a local game.
+ * store of the table's game, which draws it like a local game.
  */
 
 /**
@@ -122,9 +129,57 @@ let session: { code: string; key: string; name: string } | null = null;
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let attempts = 0;
+let pinging: ReturnType<typeof setInterval> | undefined;
+/** The last sign of life has had no answer yet. */
+let unanswered = false;
 
-const sendAction = (action: Action) =>
-  useTables.getState().send({ type: "action", action });
+/** Each game's store: it shows your own game, or the table's while it plays that game. */
+const STORES = {
+  lutgarde: useGame,
+  koehandel: useKoehandel,
+} as const;
+
+/** Passes on the moves of one game, but never to a table that plays another one by now. */
+const senderFor = (game: GameId) => (action: AnyAction) => {
+  const { table, send } = useTables.getState();
+  if (table?.gameId === game && table.game) send({ type: "action", action });
+};
+
+/**
+ * Sets the café for the table's game and puts your view of it on the screen. The other games,
+ * and this one too while it hasn't started, go back to your own game, untouched.
+ */
+function showGame(table: TableView) {
+  const hub = useHub.getState();
+  if (hub.game !== table.gameId) hub.setGame(table.gameId);
+  useGame.getState().sitAtTable(table.level, table.game !== null);
+  for (const game of GAMES) {
+    if (game !== table.gameId || !table.game) {
+      STORES[game].getState().leaveTable();
+    }
+  }
+  const send = senderFor(table.gameId);
+  if (table.gameId === "lutgarde" && table.game) {
+    useGame.getState().showTable(table.game, send);
+  } else if (table.gameId === "koehandel" && table.game) {
+    useKoehandel.getState().showTable(table.game, send);
+  }
+}
+
+/** Back to your own games and to the menu of the game you played at the table. */
+function leaveGame() {
+  for (const game of GAMES) STORES[game].getState().leaveTable();
+  useGame.getState().getUp();
+}
+
+/** The table as sent, with what a server from before the other games leaves out. */
+function complete(table: TableView): TableView {
+  return {
+    ...table,
+    gameId: table.gameId ?? "lutgarde",
+    quick: table.quick ?? false,
+  } as TableView;
+}
 
 function end(problem: TableProblem | null) {
   session = null;
@@ -138,7 +193,7 @@ function end(problem: TableProblem | null) {
     table: null,
     problem,
   });
-  useGame.getState().leaveTable();
+  leaveGame();
   const player = loadPlayer();
   if (player?.table) savePlayer({ ...player, table: null });
 }
@@ -162,14 +217,45 @@ function receive(message: ServerMessage) {
     useTables.setState({ problem: message.code });
     return;
   }
-  const table = message.table;
+  const table = complete(message.table);
   useTables.setState({
     status: "open",
     lost: false,
     table,
     offset: table.now - Date.now(),
   });
-  useGame.getState().showTable(table.game, table.level, sendAction);
+  showGame(table);
+}
+
+/**
+ * Asks every few seconds whether the table still hears this connection. A connection can die in
+ * silence (another network, a sleeping laptop); without an answer it is made again.
+ */
+function keepAlive(ws: WebSocket) {
+  clearInterval(pinging);
+  unanswered = false;
+  pinging = setInterval(() => {
+    if (socket !== ws) return clearInterval(pinging);
+    if (unanswered) {
+      ws.close();
+      dropped();
+      return;
+    }
+    unanswered = true;
+    ws.send(PING);
+  }, PING_MS);
+}
+
+/** The connection is gone: try again, a little later every time. */
+function dropped() {
+  socket = null;
+  clearInterval(pinging);
+  if (!session) return;
+  // Never got to the table at all: the server is not there.
+  if (!useTables.getState().table && attempts >= 2) return end("network");
+  useTables.setState({ status: "connecting", lost: true });
+  clearTimeout(retry);
+  retry = setTimeout(connect, Math.min(10_000, 1000 * 2 ** attempts++));
 }
 
 function connect() {
@@ -182,9 +268,12 @@ function connect() {
   ws.onopen = () => {
     attempts = 0;
     ws.send(JSON.stringify({ type: "hello", key, name }));
+    keepAlive(ws);
   };
   ws.onmessage = (event) => {
     if (socket !== ws) return;
+    unanswered = false;
+    if (event.data === PONG) return;
     try {
       receive(JSON.parse(String(event.data)) as ServerMessage);
     } catch {
@@ -192,14 +281,25 @@ function connect() {
     }
   };
   ws.onclose = () => {
-    if (socket !== ws) return;
-    socket = null;
-    if (!session) return;
-    // Never got to the table at all: the server is not there.
-    if (!useTables.getState().table && attempts >= 2) return end("network");
-    useTables.setState({ status: "connecting", lost: true });
-    retry = setTimeout(connect, Math.min(10_000, 1000 * 2 ** attempts++));
+    if (socket === ws) dropped();
   };
+}
+
+// A browser may keep a page you left ready for its Back button, connection and all: the others
+// would never see you go. So the page gets up when you leave it, and sits down again after.
+if (typeof window !== "undefined" && "addEventListener" in window) {
+  window.addEventListener("pagehide", () => {
+    clearTimeout(retry);
+    clearInterval(pinging);
+    const ws = socket;
+    socket = null;
+    ws?.close(1000);
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted || !session || socket) return;
+    useTables.setState({ status: "connecting", lost: true });
+    connect();
+  });
 }
 
 function sitDown(code: string, name: string) {
@@ -265,11 +365,14 @@ export const useTables = create<TablesStore>((set, get) => ({
   dismiss: () => set({ problem: null }),
 }));
 
-/** Keeps the address on the table's link while you sit there, so a reload brings you back. */
+/**
+ * Keeps the address on the table's link while you sit there, so a reload brings you back.
+ * After that it is the address of the menu of the game you played there.
+ */
 useTables.subscribe((now, before) => {
   const code = now.table?.code ?? null;
   if (code === (before.table?.code ?? null)) return;
-  const path = code ? `/t/${code}` : "/";
+  const path = code ? `/t/${code}` : gamePath(useHub.getState().game);
   if (window.location.pathname !== path) {
     window.history.replaceState(null, "", path);
   }

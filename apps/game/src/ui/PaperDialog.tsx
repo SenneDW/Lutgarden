@@ -64,7 +64,7 @@ export function PaperDialog({
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="flex size-10 items-center justify-center rounded-full text-2xl leading-none text-chalk/80 transition-colors hover:bg-chalk/10 hover:text-chalk focus-visible:outline-2 focus-visible:outline-chalk"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-chalk/80 transition-colors hover:bg-chalk/10 hover:text-chalk focus-visible:outline-2 focus-visible:outline-chalk"
           >
             ×
           </button>

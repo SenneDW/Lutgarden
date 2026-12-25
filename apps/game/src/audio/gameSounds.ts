@@ -1,20 +1,31 @@
-import type { Phase } from "@lutgarden/engine";
 import { FLIGHT_MS } from "../game/choreography";
+import { useKoehandel } from "../game/koehandel/store";
 import { useGame } from "../game/store";
 import { playEffect } from "./effects";
+import { koehandelSounds } from "./koehandelSounds";
 
-const roundDone = (phase: Phase) =>
+const roundDone = (phase: string) =>
   phase === "round-over" || phase === "match-over";
+
+/** Two glasses, after the last card has landed, as the score card appears. */
+const raiseGlasses = () => playEffect("clink", FLIGHT_MS + 400);
 
 /**
  * Sounds for what happens in the game rather than on the table: a tick when you choose a
- * card, a knock when someone can't open, glasses when a round ends. The cards' own sounds
- * come from the cards as they move (see Card3D).
+ * card, a knock when someone passes, glasses when a round ends. The cards' own sounds come
+ * from the cards as they move (see Card3D). Every game has its own store, which only changes
+ * while that game is played, here or at a table.
  */
 export function followGame() {
+  followLutgarde();
+  followKoehandel();
+}
+
+function followLutgarde() {
   useGame.subscribe((now, before) => {
     if (now.selected.length > before.selected.length) playEffect("pick");
-    if (now.view === before.view) return;
+    // Not when sitting down at a table or leaving it: nothing happened, you see another game.
+    if (now.view === before.view || now.remote !== before.remote) return;
 
     const move = now.view.lastMove;
     if (
@@ -24,9 +35,23 @@ export function followGame() {
     ) {
       playEffect("knock");
     }
-    if (roundDone(now.view.phase) && !roundDone(before.view.phase)) {
-      // After the last card has landed, as the score card appears.
-      playEffect("clink", FLIGHT_MS + 400);
+    if (roundDone(now.view.phase) && !roundDone(before.view.phase))
+      raiseGlasses();
+  });
+}
+
+function followKoehandel() {
+  useKoehandel.subscribe((now, before) => {
+    if (now.selected.length > before.selected.length) playEffect("pick");
+    if (now.view === before.view || now.remote !== before.remote) return;
+    // Another game: its log starts over.
+    if (now.dealId !== before.dealId) return;
+
+    for (const sound of koehandelSounds(before.view, now.view)) {
+      // The coins come when the money cards get where they're going.
+      playEffect(sound, sound === "coins" ? FLIGHT_MS / 2 : 0);
     }
+    if (roundDone(now.view.phase) && !roundDone(before.view.phase))
+      raiseGlasses();
   });
 }

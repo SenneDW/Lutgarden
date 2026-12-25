@@ -1,14 +1,12 @@
+import type { Strength } from "@lutgarden/engine";
 import {
-  type Action,
-  applyAction,
-  chooseAction,
-  createGame,
-  type GameState,
-  type Strength,
-  startNextRound,
-  timeOut,
-  viewFor,
-} from "@lutgarden/engine";
+  type AnyAction,
+  type AnyState,
+  type GameId,
+  type GameStates,
+  SEATS,
+} from "./games";
+import { moduleOf } from "./modules";
 import {
   cleanName,
   DEFAULT_STRENGTH,
@@ -29,6 +27,8 @@ import {
  * player's message, a lost connection, the alarm) and returns the new table. The server only
  * keeps the table, sends every player `viewOf` it and wakes up at `nextWake`. All randomness
  * (the shuffle's seed) and the clock come in from outside, so every step can be tested.
+ *
+ * The table knows no rules: whatever is played, it goes through that game's `GameModule`.
  */
 
 export interface Chair {
@@ -50,17 +50,22 @@ export interface Vote {
   yes: number[];
 }
 
-export interface TableState {
+export interface TableState<G extends GameId = GameId> {
   version: 1;
   code: string;
+  /** Which game is played here; missing in tables stored when Lutgarde was the only one. */
+  gameId?: G;
   seats: number;
   level: Level;
   /** How well the grandmothers play; missing in tables stored before they had levels. */
   strength?: Strength;
+  /** Koehandel: the short version. Missing in tables stored before there was one. */
+  quick?: boolean;
   phase: TablePhase;
   host: number | null;
   chairs: Chair[];
-  game: GameState | null;
+  /** The game named in `gameId`, once it has started. */
+  game: GameStates[G] | null;
   /** When the hourglass of the person whose turn it is runs out. */
   deadline: number | null;
   /** When the grandmother whose turn it is makes her move. */
@@ -75,13 +80,15 @@ export interface TableState {
   closeAt: number | null;
   /** The last time a person did something. */
   activeAt: number;
+  /** Since when the host is away while others are here; missing in older tables. */
+  hostAwayAt?: number | null;
 }
 
 export type TableEvent =
   | { type: "hello"; key: string; name: string }
   | { type: "disconnect"; key: string }
   | { type: "start"; key: string; fill: boolean; seed: number }
-  | { type: "action"; key: string; action: Action }
+  | { type: "action"; key: string; action: AnyAction }
   | { type: "vote"; key: string; kind: VoteKind; yes: boolean }
   | { type: "ready"; key: string }
   | { type: "reopen"; key: string }
@@ -98,12 +105,8 @@ export type TableResult =
 export const IDLE_CLOSE_MS = 10 * 60_000;
 /** Any table closes six hours after the last thing a person did. */
 export const MAX_IDLE_MS = 6 * 60 * 60_000;
-/** How long the cards take to be dealt on screen: the first turn of a round waits for it. */
-export const DEAL_MS = 5000;
-/** A grandmother's thinking time. */
-export const BOT_MS = 1600;
-/** Time per card that moved in the turn before, so the cards are still before the next one. */
-export const PER_CARD_MS = 350;
+/** When the others wait for a host who is away, someone else becomes host after this long. */
+export const HOST_AWAY_MS = 60_000;
 
 const TURN_MS = TURN_SECONDS * 1000;
 
@@ -120,15 +123,17 @@ const emptyChair = (): Chair => ({
 
 export function newTable(
   code: string,
-  { seats, level, strength }: NewTable,
+  { game, seats, level, strength, quick }: NewTable,
   now: number,
 ): TableState {
   return {
     version: 1,
     code,
+    gameId: game,
     seats,
     level,
     strength,
+    quick,
     phase: "waiting",
     host: null,
     chairs: Array.from({ length: seats }, emptyChair),
@@ -144,9 +149,17 @@ export function newTable(
   };
 }
 
-function inProgress(game: GameState | null): game is GameState {
-  return game?.phase === "opening" || game?.phase === "playing";
-}
+const gameIdOf = (state: TableState): GameId => state.gameId ?? "lutgarde";
+
+/** The game's own functions, for whatever is played at this table. */
+const rulesOf = (state: TableState) => moduleOf(gameIdOf(state));
+
+/** The chair whose turn it is; null before the game, between rounds and after the match. */
+const currentChair = (state: TableState) =>
+  state.game && rulesOf(state).currentPlayer(state.game);
+
+const matchPhase = (state: TableState) =>
+  state.game && rulesOf(state).phase(state.game);
 
 /** The chair of the person with this key, also while a grandmother plays for them. */
 const chairOf = (state: TableState, key: string) =>
@@ -181,33 +194,55 @@ function uniqueName(chairs: readonly Chair[], name: string): string {
   return candidate;
 }
 
-/** The people whose yes a vote needs: everyone connected, apart from who it is about. */
+/**
+ * The people whose yes a vote needs: everyone connected, apart from who it is about and from
+ * who let their own turns pass. Otherwise two people who walked away keep each other's chair.
+ */
 export function voters(state: TableState, vote: Vote): number[] {
   return state.chairs.flatMap((c, i) =>
-    c.kind === "person" && c.connected && i !== vote.about ? [i] : [],
+    c.kind === "person" &&
+    c.connected &&
+    c.missed < MISSES_BEFORE_REPLACE &&
+    i !== vote.about
+      ? [i]
+      : [],
   );
 }
 
-/** Starts the hourglass, or the grandmother's thinking, for whoever's turn it is. */
+/**
+ * Starts the hourglass, or the grandmother's thinking, for whoever's turn it is, once the
+ * cards had `settle` milliseconds to come to rest. During a pause the clock stands still at the
+ * moment it began, as going on adds the whole pause to every timer.
+ */
 function scheduleTurn(
   state: TableState,
   now: number,
   settle: number,
 ): TableState {
-  const game = state.game;
-  if (!inProgress(game)) return { ...state, deadline: null, botAt: null };
-  const chair = state.chairs[game.current];
-  if (chair?.kind === "person") {
-    return { ...state, deadline: now + settle + TURN_MS, botAt: null };
+  const { game } = state;
+  const current = currentChair(state);
+  if (!game || current === null) {
+    return { ...state, deadline: null, botAt: null };
   }
-  return { ...state, deadline: null, botAt: now + settle + BOT_MS };
+  const from = (state.pausedAt ?? now) + settle;
+  if (state.chairs[current]?.kind === "person") {
+    return { ...state, deadline: from + TURN_MS, botAt: null };
+  }
+  const think = rulesOf(state).thinkMs(game);
+  return { ...state, deadline: null, botAt: from + think };
 }
+
+/** The first turn of a round, once its cards are dealt. */
+const scheduleRound = (state: TableState, game: AnyState, now: number) =>
+  scheduleTurn({ ...state, game }, now, rulesOf(state).dealMs(game));
 
 /** After a move: the next turn, or the end of a round. */
 function afterMove(state: TableState, now: number): TableState {
-  const game = state.game;
+  const { game } = state;
   if (!game) return state;
-  if (game.phase === "round-over") {
+  const rules = rulesOf(state);
+  const phase = rules.phase(game);
+  if (phase === "round-over") {
     return {
       ...state,
       deadline: null,
@@ -216,7 +251,7 @@ function afterMove(state: TableState, now: number): TableState {
       nextRoundAt: now + NEXT_ROUND_SECONDS * 1000,
     };
   }
-  if (game.phase === "match-over") {
+  if (phase === "match-over") {
     // A question about someone who didn't respond no longer matters once the match is over.
     return {
       ...state,
@@ -226,75 +261,78 @@ function afterMove(state: TableState, now: number): TableState {
       vote: null,
     };
   }
-  const move = game.lastMove;
-  if (move?.kind === "redeal") return scheduleTurn(state, now, DEAL_MS);
-  const moved =
-    (move?.cards.length ?? 0) + (move?.drew ?? 0) + (move?.forced?.count ?? 0);
-  return scheduleTurn(state, now, moved * PER_CARD_MS);
+  return scheduleTurn(state, now, rules.settleMs(game));
 }
 
 function startRound(state: TableState, now: number): TableState {
   if (!state.game) return state;
-  return scheduleTurn(
-    {
-      ...state,
-      game: startNextRound(state.game),
-      ready: [],
-      nextRoundAt: null,
-    },
+  return scheduleRound(
+    { ...state, ready: [], nextRoundAt: null },
+    rulesOf(state).nextRound(state.game),
     now,
-    DEAL_MS,
   );
 }
 
 const matchOver = (state: TableState) =>
-  state.phase === "playing" && state.game?.phase === "match-over";
+  state.phase === "playing" && matchPhase(state) === "match-over";
 
-/**
- * Another match with the same chairs, once everyone said yes. The old game's random state,
- * which no player sees, seeds the new shuffle.
- */
+/** Another match with the same chairs, once everyone said yes. */
 function rematch(state: TableState, now: number): TableState {
-  const old = state.game;
-  if (!old) return state;
-  const game = createGame({
-    seed: old.rng,
-    playerNames: state.chairs.map((c) => c.name),
-    scoreLimit: old.scoreLimit,
-  });
-  return scheduleTurn(
+  if (!state.game) return state;
+  return scheduleRound(
     {
       ...state,
-      game,
       chairs: state.chairs.map((c) => ({ ...c, missed: 0 })),
       ready: [],
       nextRoundAt: null,
       activeAt: now,
     },
+    rulesOf(state).again(
+      state.game,
+      state.chairs.map((c) => c.name),
+    ),
     now,
-    DEAL_MS,
   );
 }
 
+/**
+ * What the grandmother on this chair does. Null when she doesn't know: then the game makes the
+ * most ordinary move for her. A mistake in her thinking may cost her a turn, but never leaves
+ * the others waiting at a table that is stuck.
+ */
+function botAction(
+  state: TableState,
+  game: AnyState,
+  player: number,
+): AnyAction | null {
+  const rules = rulesOf(state);
+  try {
+    const strength = state.strength ?? DEFAULT_STRENGTH;
+    return rules.bot(rules.view(game, player), strength);
+  } catch {
+    return null;
+  }
+}
+
 function botMove(state: TableState, now: number): TableState {
-  const game = state.game;
-  if (!inProgress(game)) return { ...state, botAt: null };
-  const player = game.current;
-  const action = chooseAction(viewFor(game, player), {
-    strength: state.strength ?? DEFAULT_STRENGTH,
-  });
-  const played = action ? applyAction(game, player, action) : null;
-  const result = played?.ok ? played : timeOut(game, player);
+  const { game } = state;
+  const player = currentChair(state);
+  if (!game || player === null) return { ...state, botAt: null };
+  const rules = rulesOf(state);
+  const action = botAction(state, game, player);
+  // A grandmother makes no mistakes against the rules, whatever the table's level.
+  const played = action && rules.apply(game, player, action, "standard");
+  const result = played?.ok ? played : rules.timeOut(game, player);
   if (!result.ok) return { ...state, botAt: null };
   return afterMove({ ...state, game: result.state }, now);
 }
 
-/** The hourglass ran out: the person takes a card, and after two misses the others are asked. */
+/** The hourglass ran out: the game moves on, and after two misses the others are asked. */
 function timeoutMove(state: TableState, now: number): TableState {
-  const game = state.game;
-  if (!inProgress(game)) return { ...state, deadline: null };
-  const player = game.current;
-  const result = timeOut(game, player);
+  const { game } = state;
+  const player = currentChair(state);
+  if (!game || player === null) return { ...state, deadline: null };
+  const result = rulesOf(state).timeOut(game, player);
   if (!result.ok) return { ...state, deadline: null };
   const missed = (state.chairs[player]?.missed ?? 0) + 1;
   const next = afterMove(
@@ -345,23 +383,39 @@ function settleVote(state: TableState, now: number): TableState {
         connected: false,
         missed: 0,
       });
-      return replaced.game?.current === about && replaced.deadline !== null
+      return currentChair(replaced) === about && replaced.deadline !== null
         ? scheduleTurn(replaced, now, 0)
         : replaced;
     }
   }
 }
 
-/** What follows from any change: votes, when to close, a table without people. */
+/** Whether the table stands still until the host does something. */
+const waitsForHost = (state: TableState) =>
+  state.phase === "waiting" || matchOver(state);
+
+/** Only the host can start: when they stay away, somebody who is here takes over. */
+function settleHost(state: TableState, now: number): TableState {
+  const here = (c: Chair | undefined) => c?.kind === "person" && c.connected;
+  const next = state.chairs.findIndex(here);
+  if (next < 0 || here(state.chairs[state.host ?? -1])) {
+    return { ...state, hostAwayAt: null };
+  }
+  const hostAwayAt = state.hostAwayAt ?? now;
+  return waitsForHost(state) && hostAwayAt + HOST_AWAY_MS <= now
+    ? { ...state, host: next, hostAwayAt: null }
+    : { ...state, hostAwayAt };
+}
+
+/** What follows from any change: votes, the host, when to close, a table without people. */
 function settle(state: TableState, now: number): TableState {
-  let s = settleVote(state, now);
+  let s = settleHost(settleVote(state, now), now);
   if (!s.chairs.some((c) => c.kind === "person")) {
     return { ...s, phase: "closed" };
   }
   const anyone = s.chairs.some((c) => c.kind === "person" && c.connected);
   s = { ...s, closeAt: anyone ? null : (s.closeAt ?? now + IDLE_CLOSE_MS) };
-  const game = s.game;
-  if (game?.phase === "round-over" && s.phase === "playing") {
+  if (matchPhase(s) === "round-over" && s.phase === "playing") {
     const here = s.chairs.flatMap((c, i) =>
       c.kind === "person" && c.connected ? [i] : [],
     );
@@ -393,7 +447,7 @@ function hello(
       s = withChair(s, index, { name: uniqueName(others, name) });
     }
     if (s.vote?.about === index) s = { ...s, vote: null };
-    if (chair.kind === "grandmother" && s.game?.current === index) {
+    if (chair.kind === "grandmother" && currentChair(s) === index) {
       s = scheduleTurn(s, now, 0);
     }
     return ok({ ...s, activeAt: now });
@@ -412,6 +466,25 @@ function hello(
   return ok({ ...s, host: state.host ?? free, activeAt: now });
 }
 
+/** A grandmother on every empty chair, each with a name nobody at the table has. */
+function withGrandmothers(chairs: readonly Chair[]): Chair[] {
+  const free = GRANDMOTHERS.filter(
+    (name) => !chairs.some((c) => c.name.toLowerCase() === name.toLowerCase()),
+  );
+  // Four names are enough for five chairs, as there is always a person at the table. Only when
+  // that person is called Annie, one grandmother goes without a name of her own.
+  const spare = uniqueName(chairs, "Oma");
+  return chairs.map((c) =>
+    c.kind === "empty"
+      ? {
+          ...emptyChair(),
+          kind: "grandmother",
+          name: free.shift() ?? spare,
+        }
+      : c,
+  );
+}
+
 function start(
   state: TableState,
   key: string,
@@ -423,46 +496,43 @@ function start(
   if (me === null) return fail("not-seated");
   if (state.phase !== "waiting") return fail("started");
   if (state.host !== me) return fail("not-host");
-  const free = GRANDMOTHERS.filter(
-    (name) => !state.chairs.some((c) => c.name === name),
-  );
   const chairs = fill
-    ? state.chairs.map((c) =>
-        c.kind === "empty"
-          ? {
-              ...emptyChair(),
-              kind: "grandmother" as const,
-              name: free.shift() ?? "Oma",
-            }
-          : c,
-      )
+    ? withGrandmothers(state.chairs)
     : state.chairs.filter((c) => c.kind !== "empty");
-  if (chairs.length < 2) return fail("too-few");
-  const game = createGame({ seed, playerNames: chairs.map((c) => c.name) });
+  if (chairs.length < Math.min(...SEATS[gameIdOf(state)])) {
+    return fail("too-few");
+  }
   const s: TableState = {
     ...state,
     chairs,
     seats: chairs.length,
     host: chairs.findIndex((c) => c.key === key),
     phase: "playing",
-    game,
     activeAt: now,
   };
-  return ok(scheduleTurn(s, now, DEAL_MS));
+  const game = rulesOf(state).create({
+    seed,
+    playerNames: chairs.map((c) => c.name),
+    quick: state.quick ?? false,
+  });
+  return ok(scheduleRound(s, game, now));
 }
 
 function act(
   state: TableState,
   key: string,
-  action: Action,
+  sent: AnyAction,
   now: number,
 ): TableResult {
   const me = personOf(state, key);
   if (me === null) return fail("not-seated");
   if (state.phase === "paused") return fail("paused");
   if (state.phase !== "playing" || !state.game) return fail("game-over");
-  const options = state.level === "hard" ? { unchecked: true } : {};
-  const result = applyAction(state.game, me, action, options);
+  const rules = rulesOf(state);
+  // The move may be one of another game: the message it came in doesn't know which is played.
+  const action = rules.parseAction(sent);
+  if (!action) return fail("illegal-move");
+  const result = rules.apply(state.game, me, action, state.level);
   if (!result.ok) return fail(result.error);
   let s = withChair({ ...state, game: result.state, activeAt: now }, me, {
     missed: 0,
@@ -472,14 +542,16 @@ function act(
 }
 
 function vote(
-  state: TableState,
+  before: TableState,
   key: string,
   kind: VoteKind,
   yes: boolean,
   now: number,
 ): TableResult {
-  const me = personOf(state, key);
+  const me = personOf(before, key);
   if (me === null) return fail("not-seated");
+  // Whoever answers is here, whatever turns they missed.
+  const state = withChair(before, me, { missed: 0 });
   const open = state.vote;
   if (open?.kind === kind) {
     if (!yes) return ok({ ...state, vote: null, activeAt: now });
@@ -505,7 +577,7 @@ function vote(
 function ready(state: TableState, key: string, now: number): TableResult {
   const me = personOf(state, key);
   if (me === null) return fail("not-seated");
-  if (state.game?.phase !== "round-over") return ok(state);
+  if (matchPhase(state) !== "round-over") return ok(state);
   if (state.ready.includes(me)) return ok(state);
   return ok({ ...state, ready: [...state.ready, me], activeAt: now });
 }
@@ -542,31 +614,52 @@ function reopen(state: TableState, key: string, now: number): TableResult {
   });
 }
 
+/** The number of chairs nearest to `seats` that this game has and `people` fit on. */
+function nearestSeats(
+  game: GameId,
+  seats: number,
+  people: number,
+): number | null {
+  const [first, ...rest] = SEATS[game].filter((n) => n >= people);
+  if (first === undefined) return null;
+  return rest.reduce(
+    (best, n) => (Math.abs(n - seats) < Math.abs(best - seats) ? n : best),
+    first,
+  );
+}
+
 /**
  * The host changes the table in the waiting room. Fewer chairs takes away empty ones, from
- * the end; never one someone sits on.
+ * the end; never one someone sits on. With another game the chairs follow: as many as asked,
+ * or the nearest number that game has and everyone fits on.
  */
 function changeSettings(
   state: TableState,
   key: string,
-  { seats, level, strength }: NewTable,
+  { game, level, strength, quick, ...asked }: NewTable,
   now: number,
 ): TableResult {
   const me = personOf(state, key);
   if (me === null) return fail("not-seated");
   if (state.phase !== "waiting") return fail("started");
   if (state.host !== me) return fail("not-host");
+  const people = state.chairs.filter((c) => c.kind !== "empty").length;
+  const sameGame = game === gameIdOf(state);
+  if (sameGame && asked.seats < people) return fail("seats-taken");
+  const seats = nearestSeats(game, asked.seats, people);
+  if (seats === null) return fail("seats-taken");
   const chairs = [...state.chairs];
   while (chairs.length < seats) chairs.push(emptyChair());
   for (let i = chairs.length - 1; i >= 0 && chairs.length > seats; i--) {
     if (chairs[i]?.kind === "empty") chairs.splice(i, 1);
   }
-  if (chairs.length > seats) return fail("seats-taken");
   return ok({
     ...state,
+    gameId: game,
     seats,
     level,
     strength,
+    quick,
     chairs,
     host: chairs.findIndex((c) => c.key === key),
     activeAt: now,
@@ -586,7 +679,7 @@ function leave(state: TableState, key: string, now: number): TableResult {
           missed: 0,
         });
   s = { ...s, ready: s.ready.filter((i) => i !== me) };
-  if (s.game?.current === me && s.deadline !== null) {
+  if (currentChair(s) === me && s.deadline !== null) {
     s = scheduleTurn(s, now, 0);
   }
   if (s.host === me) {
@@ -659,6 +752,9 @@ export function nextWake(state: TableState): number | null {
   if (state.phase === "playing") {
     times.push(state.deadline, state.botAt, state.nextRoundAt);
   }
+  if (state.hostAwayAt && waitsForHost(state)) {
+    times.push(state.hostAwayAt + HOST_AWAY_MS);
+  }
   return Math.min(...times.filter((t): t is number => t !== null));
 }
 
@@ -670,12 +766,16 @@ export function viewOf(
 ): TableView {
   const index = key === null ? -1 : chairOf(state, key);
   const me = state.chairs[index]?.kind === "person" ? index : null;
-  const vote = state.vote;
+  const { game, vote } = state;
+  const view = game && me !== null ? rulesOf(state).view(game, me) : null;
+  // The view is that of the game in `gameId`, but TypeScript can't see that they match.
   return {
     code: state.code,
     seats: state.seats,
     level: state.level,
     strength: state.strength ?? DEFAULT_STRENGTH,
+    quick: state.quick ?? false,
+    gameId: gameIdOf(state),
     phase: state.phase,
     host: state.host,
     me,
@@ -692,7 +792,7 @@ export function viewOf(
     vote: vote ? { ...vote, voters: voters(state, vote) } : null,
     ready: state.ready,
     nextRoundAt: state.nextRoundAt,
-    game: state.game && me !== null ? viewFor(state.game, me) : null,
+    game: view,
     now,
-  };
+  } as TableView;
 }

@@ -1,5 +1,6 @@
 import { type Card, createGame, viewFor } from "@lutgarden/engine";
 import { describe, expect, it } from "vitest";
+import { onScreen, tableSpot } from "../scene/camera";
 import { type HandSort, jitter, layout, seatsOf, tableShape } from "./layout";
 
 const view = viewFor(createGame({ seed: 11, playerNames: ["You", "Bot"] }), 0);
@@ -37,6 +38,56 @@ describe("layout", () => {
     expect(left?.x).toBeLessThan(0);
     expect(across?.x).toBe(0);
     expect(right?.x).toBeGreaterThan(0);
+  });
+
+  describe("with five at the table and every card dealt", () => {
+    // Ten or eleven cards each: more than any game deals, so there is room for all of them.
+    const cards = [
+      ...view.players.flatMap((p) => p.hand),
+      ...view.drawPile,
+      ...view.discardPile,
+    ];
+    const five = {
+      ...view,
+      drawPile: [],
+      discardPile: [],
+      players: ["You", "Lutgarde", "Annie", "Janine", "Lilianne"].map(
+        (name, p) => ({
+          name,
+          score: 0,
+          hand: cards.filter((_, i) => i % 5 === p),
+        }),
+      ),
+    };
+
+    it("seats four others round the table, from your left to your right", () => {
+      for (const narrow of [false, true]) {
+        const seats = seatsOf(five, tableShape(narrow));
+        expect(seats.map(([player]) => player)).toEqual([1, 2, 3, 4]);
+        const xs = seats.map(([, seat]) => seat.x);
+        expect(xs).toEqual([...xs].sort((a, b) => a - b));
+      }
+    });
+
+    it.each([
+      [1440, 900],
+      [1280, 720],
+      [390, 844],
+    ])("keeps every card on the screen and out of the others (%i x %i)", (width, height) => {
+      const poses = layout(five, width < height);
+      expect(poses.size).toBe(52);
+      const project = onScreen(tableSpot(width, height), width, height);
+      const spots = new Set<string>();
+      for (const { position } of poses.values()) {
+        const { x, y } = project(position);
+        expect(x).toBeGreaterThan(0);
+        expect(x).toBeLessThan(width);
+        expect(y).toBeGreaterThan(0);
+        expect(y).toBeLessThan(height);
+        spots.add(position.map((n) => n.toFixed(3)).join(","));
+      }
+      expect(spots.size).toBe(52);
+    });
   });
 
   it("shows your own hand face up and the opponent's face down", () => {

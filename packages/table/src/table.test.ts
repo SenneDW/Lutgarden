@@ -16,33 +16,30 @@ import {
   TURN_SECONDS,
 } from "./protocol";
 import {
-  BOT_MS,
-  DEAL_MS,
   IDLE_CLOSE_MS,
-  newTable,
   nextWake,
-  reduce,
-  type TableEvent,
-  type TableState,
+  type TableState as Stored,
   viewOf,
 } from "./table";
+import {
+  ANN,
+  BEN,
+  CAS,
+  errorOf,
+  keyOf,
+  step,
+  T0,
+  tableFor,
+} from "./test-helpers";
+import { BOT_MS, DEAL_MS } from "./timing";
 
-const ANN = "ann-key-0123456789abcdef";
-const BEN = "ben-key-0123456789abcdef";
-const CAS = "cas-key-0123456789abcdef";
-const T0 = 1_000_000;
+/**
+ * What every table does (sitting down, the hourglass, votes, closing), with Lutgarde on it.
+ * The other games are in games.test.ts and koehandel.test.ts.
+ */
+
+type TableState = Stored<"lutgarde">;
 const TURN = TURN_SECONDS * 1000;
-
-function step(state: TableState, event: TableEvent, now = T0): TableState {
-  const result = reduce(state, event, now);
-  if (!result.ok) throw new Error(result.error);
-  return result.state;
-}
-
-function errorOf(state: TableState, event: TableEvent, now = T0) {
-  const result = reduce(state, event, now);
-  return result.ok ? null : result.error;
-}
 
 /** A table of `seats` with these people sitting down, in order. */
 function table(
@@ -50,9 +47,7 @@ function table(
   seats = 4,
   strength: Strength = "hard",
 ): TableState {
-  let s = newTable("BCDFG", { seats, level: "standard", strength }, T0);
-  for (const [key, name] of people) s = step(s, { type: "hello", key, name });
-  return s;
+  return tableFor("lutgarde", people, { seats, strength });
 }
 
 function started(
@@ -72,9 +67,6 @@ function legal(state: TableState): Action {
   if (!action) throw new Error("no move");
   return action;
 }
-
-const keyOf = (state: TableState, chair: number) =>
-  state.chairs[chair]?.key ?? "";
 
 describe("sitting down", () => {
   it("seats people in order and makes the first one host", () => {
@@ -225,6 +217,26 @@ describe("playing", () => {
   it("lets a table stored before the levels play on at Moeilijk", () => {
     const { strength: _, ...stored } = started([[ANN, "Ann"]], true, "easy");
     expect(viewOf(stored, ANN, T0).strength).toBe("hard");
+  });
+
+  it("plays on at a table stored when Lutgarde was the only game", () => {
+    // What the server had in its storage before tables had a game and a short version.
+    const { gameId: _, quick: __, ...before } = started([[ANN, "Ann"]], true);
+    let s: TableState = JSON.parse(JSON.stringify(before));
+    expect(s).not.toHaveProperty("gameId");
+    const view = viewOf(s, ANN, T0);
+    expect(view).toMatchObject({ gameId: "lutgarde", quick: false });
+    // Lutgarde's own view, as an older game in someone's browser reads it.
+    expect(view.game).toEqual(s.game && viewFor(s.game, 0));
+
+    s = step(s, { type: "action", key: ANN, action: legal(s) });
+    s = step(s, { type: "wake" }, s.botAt ?? 0);
+    expect(s.game?.turn).toBe((before.game?.turn ?? 0) + 2);
+    // Ann isn't there: the hourglass runs for her, and nothing else changes at the table.
+    for (let i = 0; i < 20; i++)
+      s = step(s, { type: "wake" }, nextWake(s) ?? 0);
+    expect(s.game?.turn).toBeGreaterThan(20);
+    expect(viewOf(s, ANN, T0).gameId).toBe("lutgarde");
   });
 
   it("makes a grandmother wait for the cards of the move before", () => {
@@ -516,7 +528,13 @@ describe("after a match", () => {
 });
 
 describe("changing the table in the waiting room", () => {
-  const settings = { seats: 2, level: "hard", strength: "easy" } as const;
+  const settings = {
+    game: "lutgarde",
+    quick: false,
+    seats: 2,
+    level: "hard",
+    strength: "easy",
+  } as const;
 
   it("lets the host change the chairs and levels", () => {
     let s = table([[ANN, "Ann"]], 3);
@@ -621,6 +639,7 @@ describe("what a player sees", () => {
       [BEN, "Ben"],
     ]);
     const view = viewOf(s, BEN, T0);
+    if (view.gameId !== "lutgarde") throw new Error("not Lutgarde");
     expect(view.me).toBe(1);
     expect(view.game?.me).toBe(1);
     expect(view.game?.players[0]?.hand.every((c) => c.face === null)).toBe(
@@ -661,12 +680,24 @@ describe("messages", () => {
       parseClientMessage(
         JSON.stringify({
           type: "settings",
-          settings: { seats: 3, level: "hard", strength: "easy" },
+          settings: {
+            game: "lutgarde",
+            quick: false,
+            seats: 3,
+            level: "hard",
+            strength: "easy",
+          },
         }),
       ),
     ).toEqual({
       type: "settings",
-      settings: { seats: 3, level: "hard", strength: "easy" },
+      settings: {
+        game: "lutgarde",
+        quick: false,
+        seats: 3,
+        level: "hard",
+        strength: "easy",
+      },
     });
   });
 
@@ -692,8 +723,16 @@ describe("messages", () => {
   it("checks the settings for a new table, with Moeilijk for older games", () => {
     expect(
       parseNewTable({ seats: 3, level: "hard", strength: "master" }),
-    ).toEqual({ seats: 3, level: "hard", strength: "master" });
+    ).toEqual({
+      game: "lutgarde",
+      quick: false,
+      seats: 3,
+      level: "hard",
+      strength: "master",
+    });
     expect(parseNewTable({ seats: 2, level: "standard" })).toEqual({
+      game: "lutgarde",
+      quick: false,
       seats: 2,
       level: "standard",
       strength: "hard",

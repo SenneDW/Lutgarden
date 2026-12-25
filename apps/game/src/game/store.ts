@@ -71,7 +71,12 @@ interface GameStore {
   strength: Strength;
   /** What the table shows: your game here, or your view of the game at a table. */
   view: GameView;
-  /** Playing here against the grandmothers, or at a table with other people. */
+  /** The view is a table's: the table plays the grandmothers and checks your moves. */
+  remote: boolean;
+  /**
+   * Playing here against the grandmothers, or at a table with other people. Like `tableLevel`
+   * and `screen` this holds for every game of the café, not only for Lutgarde.
+   */
   mode: "local" | "table";
   /** At a table, its level, which counts instead of your own setting. */
   tableLevel: Level | null;
@@ -118,15 +123,15 @@ interface GameStore {
   startGame: (opponents: readonly string[] | null, strength?: Strength) => void;
   goHome: () => void;
   /**
-   * Shows what the table sent: your view of its game, or null while it waits for players (or
-   * while a grandmother plays for you). `send` passes your moves to the table.
+   * You sit at a table, whichever game it plays: its level counts, and the game is on the
+   * screen while `playing`. Not while it waits for players, or while a grandmother plays for you.
    */
-  showTable: (
-    view: GameView | null,
-    level: Level,
-    send: (action: Action) => void,
-  ) => void;
-  /** Back to your own game, after leaving a table. */
+  sitAtTable: (level: Level, playing: boolean) => void;
+  /** You left the table: back to the menu and your own settings. */
+  getUp: () => void;
+  /** Shows your view of a table's Lutgarde; `send` passes your moves to the table. */
+  showTable: (view: GameView, send: (action: Action) => void) => void;
+  /** Back to your own Lutgarde, when no table shows you one any more. */
   leaveTable: () => void;
 }
 
@@ -168,6 +173,7 @@ const sameView = (a: GameView, b: GameView) =>
 export const useGame = create<GameStore>((set, get) => ({
   ...withState(initial),
   strength: initialStrength,
+  remote: false,
   mode: "local",
   tableLevel: null,
   screen: "home",
@@ -231,15 +237,13 @@ export const useGame = create<GameStore>((set, get) => ({
       dealId: get().dealId + 1,
     }),
   goHome: () => set({ screen: "home", selected: [] }),
-  showTable: (game, level, send) => {
+  sitAtTable: (tableLevel, playing) =>
+    set({ mode: "table", tableLevel, screen: playing ? "game" : "home" }),
+  getUp: () => set({ mode: "local", tableLevel: null, screen: "home" }),
+  showTable: (game, send) => {
     sendToTable = send;
     const before = get();
-    if (!game) {
-      set({ mode: "table", tableLevel: level, screen: "home", selected: [] });
-      return;
-    }
-    const shown = before.mode === "table" && before.screen === "game";
-    const prev = shown ? before.view : null;
+    const prev = before.remote ? before.view : null;
     if (prev && sameView(prev, game)) return;
     // A new round, a new match at the same table, or the first view of this table's game:
     // the cards are dealt.
@@ -251,31 +255,26 @@ export const useGame = create<GameStore>((set, get) => ({
     if (newRound) recent = recentOf(game);
     else if (moved) recent = withMove(before.recent, game);
     set({
-      mode: "table",
-      tableLevel: level,
-      screen: "game",
+      remote: true,
       view: game,
       recent,
       selected: moved || newRound ? [] : before.selected,
+      openingRefused: moved || newRound ? false : before.openingRefused,
       dealId: before.dealId + (newRound || redealt ? 1 : 0),
     });
   },
   leaveTable: () => {
     sendToTable = null;
-    set({
-      ...withState(get().state),
-      mode: "local",
-      tableLevel: null,
-      screen: "home",
-      dealId: get().dealId + 1,
-    });
+    const { state, remote, dealId } = get();
+    if (!remote) return;
+    set({ ...withState(state), remote: false, dealId: dealId + 1 });
   },
 }));
 
 /** Makes your move: here in your own game, or by sending it to the table. */
 function move(action: Action): ApplyError | null {
-  const { mode, dispatch } = useGame.getState();
-  if (mode === "local") return dispatch(ME, action, myMoveOptions());
+  const { remote, dispatch } = useGame.getState();
+  if (!remote) return dispatch(ME, action, myMoveOptions());
   if (!sendToTable) return "not-your-turn";
   sendToTable(action);
   useGame.setState({ selected: [] });

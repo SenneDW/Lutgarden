@@ -1,10 +1,12 @@
 import { createGame, type GameView, viewFor } from "@lutgarden/engine";
+import { GAMES, SEATS } from "@lutgarden/table";
 import { describe, expect, it } from "vitest";
 import {
   beatenIn,
   currentName,
   GRANDMOTHERS,
   MAX_OPPONENTS,
+  OPPONENTS,
   randomOpponents,
   STRENGTH_OF,
   strengthFor,
@@ -28,6 +30,17 @@ describe("randomOpponents", () => {
 
   it("follows the random numbers it is given", () => {
     expect(randomOpponents(2, () => 0)).toEqual(randomOpponents(2, () => 0));
+  });
+});
+
+describe("OPPONENTS", () => {
+  it("fits the chairs of each game, with one for you", () => {
+    for (const game of GAMES) {
+      const { min, max } = OPPONENTS[game];
+      expect(SEATS[game]).toContain(min + 1);
+      expect(SEATS[game]).toContain(max + 1);
+      expect(max).toBeLessThanOrEqual(GRANDMOTHERS.length);
+    }
   });
 });
 

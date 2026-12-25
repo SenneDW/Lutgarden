@@ -1,4 +1,5 @@
 import type { GameView, Strength } from "@lutgarden/engine";
+import type { GameId } from "@lutgarden/table";
 import { create } from "zustand";
 
 /**
@@ -39,8 +40,15 @@ export function strengthFor(
   return chosen;
 }
 
-/** At most this many grandmothers at the table at once, so four players with you. */
+/** At most this many grandmothers in Lutgarde at once, so four players with you. */
 export const MAX_OPPONENTS = 3;
+
+/** With how many grandmothers you can play each game: at least two players, or three. */
+export const OPPONENTS: Readonly<Record<GameId, { min: number; max: number }>> =
+  {
+    lutgarde: { min: 1, max: MAX_OPPONENTS },
+    koehandel: { min: 2, max: 4 },
+  };
 
 export function isGrandmother(name: string): name is Grandmother {
   return (GRANDMOTHERS as readonly string[]).includes(name);
@@ -79,11 +87,9 @@ export function beatenIn(view: GameView): Grandmother[] {
   );
 }
 
-const KEY = "lutgarden:beaten";
-
-function loadBeaten(): Grandmother[] {
+function loadBeaten(key: string): Grandmother[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     if (!Array.isArray(saved)) return [];
     const names = saved
       .filter((n): n is string => typeof n === "string")
@@ -101,19 +107,27 @@ interface Progress {
   record: (names: readonly Grandmother[]) => void;
 }
 
-/** Who you have beaten so far, kept in this browser. */
-export const useProgress = create<Progress>((set, get) => ({
-  beaten: loadBeaten(),
-  record: (names) => {
-    const fresh = names.filter((n) => !get().beaten.includes(n));
-    if (fresh.length > 0) set({ beaten: [...get().beaten, ...fresh] });
-  },
-}));
+/** Who you have beaten so far in one game, kept in this browser under `key`. */
+function progressStore(key: string) {
+  const store = create<Progress>((set, get) => ({
+    beaten: loadBeaten(key),
+    record: (names) => {
+      const fresh = names.filter((n) => !get().beaten.includes(n));
+      if (fresh.length > 0) set({ beaten: [...get().beaten, ...fresh] });
+    },
+  }));
+  store.subscribe(({ beaten }) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(beaten));
+    } catch {
+      // Storage blocked: the progress lasts until the page closes.
+    }
+  });
+  return store;
+}
 
-useProgress.subscribe(({ beaten }) => {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(beaten));
-  } catch {
-    // Storage blocked: the progress lasts until the page closes.
-  }
-});
+/** Who you have beaten at Lutgarde. */
+export const useProgress = progressStore("lutgarden:beaten");
+
+/** Who you have beaten at Koehandel. */
+export const useKoehandelProgress = progressStore("lutgarden:beaten:koehandel");

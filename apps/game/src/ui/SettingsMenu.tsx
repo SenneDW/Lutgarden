@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
 import { type SoundKind, useSound } from "../audio/settings";
+import { useHub } from "../game/hub";
 import { type Level, useSettings } from "../game/settings";
 import { useGame } from "../game/store";
 import { GearIcon } from "./icons";
-import { LEVELS } from "./levels";
+import { LEVELS, levelHint, levelLabel } from "./levels";
 import { chalkboard, outlineButton } from "./styles";
 
 const SOUNDS: { kind: SoundKind; label: string; hint: string }[] = [
@@ -79,12 +80,12 @@ function Switch({
 
 /** At a table its own level counts, chosen when it was opened. */
 function TableLevel({ level }: { level: Level }) {
-  const choice = LEVELS.find((l) => l.value === level) ?? LEVELS[0];
+  const game = useHub((s) => s.game);
   return (
     <div className="px-2 py-1.5">
       <RowText
-        label={`Niveau aan deze tafel: ${choice?.label ?? ""}`}
-        hint="Gekozen toen de tafel geopend werd"
+        label={`Niveau aan deze tafel: ${levelLabel(level)}`}
+        hint={levelHint(level, game)}
       />
     </div>
   );
@@ -94,26 +95,26 @@ function TableLevel({ level }: { level: Level }) {
 function LevelChoice() {
   const level = useSettings((s) => s.level);
   const setLevel = useSettings((s) => s.setLevel);
-  const clearSelection = useGame((s) => s.clearSelection);
+  // The game you are in or whose menu is open; at the hub that is none yet.
+  const game = useHub((s) => s.menu);
   const name = useId();
-  const current = LEVELS.find((l) => l.value === level) ?? LEVELS[0];
 
   const choose = (next: Level) => {
     if (next === level) return;
     // A choice made with the other level's rules may not make sense any more.
-    clearSelection();
+    useGame.getState().clearSelection();
     setLevel(next);
   };
 
   return (
     <div className="px-2 py-1.5">
-      <RowText label="Niveau" hint={current?.hint ?? ""} />
+      <RowText label="Niveau" hint={levelHint(level, game)} />
       <fieldset className="mt-2 grid grid-cols-2 gap-1 rounded-md border-2 border-chalk/40 p-0.5">
         <legend className="sr-only">Niveau</legend>
         {LEVELS.map((l) => (
           <label
             key={l.value}
-            className={`flex min-h-9 cursor-pointer items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${level === l.value ? "bg-beermat text-maroon" : "text-chalk hover:bg-chalk/10"}`}
+            className={`flex min-h-10 cursor-pointer items-center justify-center rounded font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${level === l.value ? "bg-beermat text-maroon" : "text-chalk hover:bg-chalk/10"}`}
           >
             <input
               type="radio"

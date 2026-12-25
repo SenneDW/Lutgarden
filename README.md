@@ -2,7 +2,7 @@
   <img src="docs/hero.svg" alt="Lutgarden: jij tegen de oma's van het café, met kaarten op een groene kaartmat in een bruin café." width="100%">
 </p>
 
-<h3 align="center">Een kaartspel in 3D tegen de oma's van het bruin café. Of samen met je vrienden. 🃏</h3>
+<h3 align="center">Twee kaartspellen in 3D tegen de oma's van het bruin café. Of samen met je vrienden. 🃏</h3>
 
 <p align="center">
   <a href="https://lutgarden.sennedewever.be"><b>👉 Speel gratis op lutgarden.sennedewever.be</b></a>
@@ -21,13 +21,17 @@ bierviltje vol streepjes en een koffie die al lang koud is. Ze spelen een spel d
 maar niemand ooit heeft opgeschreven. Wie mee wil doen, leert het al spelend. En verliest de
 eerste tien keer. 😄
 
-**Dat spel kan je nu overal spelen. Daarom is er Lutgarden.**
+**Aan die tafel kan je nu overal aanschuiven. Daarom is er Lutgarden.**
 
 ## Maak kennis met Lutgarden ✨
 
-Lutgarden is dat spel, in 3D in je browser. Leg dubbels en straten, spring als er niets past en
-raak als eerste al je kaarten kwijt. Wat de anderen nog in hun hand hebben, schrijven ze op als
-strafpunten. Het spel loopt tot iemand aan 100 komt, en wie dan het minst heeft, wint.
+Lutgarden is dat café, in 3D in je browser. Het begon met Lutgarde, het spel van de oma's zelf.
+Ondertussen ligt er nog een spel klaar:
+
+| | |
+|---|---|
+| **Lutgarde** | Leg dubbels en straten, en spring als er niets past. Wie eerst zijn kaarten kwijt is, wint de ronde. De anderen schrijven strafpunten op, tot iemand aan 100 komt. |
+| **Koehandel** | Bied op dieren, of leg een buur een stapeltje geld voor dat hij niet mag zien. Alleen volle kwartetten tellen, en bluffen mag. |
 
 Je speelt tegen Lut, Annie, Lilianne en Janine, elk op haar eigen niveau. Of je opent een tafel
 en speelt samen met je vrienden, elk op je eigen toestel.
@@ -36,9 +40,9 @@ en speelt samen met je vrienden, elk op je eigen toestel.
 
 | | |
 |---|---|
-| **1. Kies je tegenstanders** | Eén oma, of twee of drie tegelijk. Of open een tafel en stuur je vrienden de code. |
-| **2. Leg je kaarten** | Een kaart die past, een dubbel of een straat. Past er niets? Dan spring je. |
-| **3. Raak ze als eerste kwijt** | De anderen tellen hun strafpunten. Versla de vier oma's, tot en met Lut. |
+| **1. Kies je spel** | Ze staan allebei op het krijtbord. De regels vind je erbij. |
+| **2. Kies met wie je speelt** | Met de oma's, of open een tafel en stuur je vrienden de code. |
+| **3. Versla de vier oma's** | Van Janine tot en met Lut, in elk spel opnieuw. |
 
 ---
 
@@ -47,8 +51,8 @@ en speelt samen met je vrienden, elk op je eigen toestel.
 ### 👵 Vier oma's, elk met haar eigen niveau
 
 Janine speelt makkelijk, Lilianne gemiddeld, Annie moeilijk en Lut is de grootmeester. Versla ze
-één voor één: het menu houdt bij wie je al klopte. Geen enkele oma speelt vals. Ze ziet alleen
-haar eigen kaarten, net als jij, dus het geluk telt nog altijd mee.
+allemaal: het menu houdt per spel bij wie je al klopte. Geen enkele oma speelt vals. Ze ziet
+alleen haar eigen kaarten, net als jij, dus het geluk telt nog altijd mee.
 
 <p align="center"><img src="docs/screenshots/01-menu.jpg" alt="Het menu, met de oma's die je al versloeg" width="90%"></p>
 
@@ -56,36 +60,42 @@ haar eigen kaarten, net als jij, dus het geluk telt nog altijd mee.
 
 ### 🃏 Een echte tafel, in 3D
 
-Oude kaarten op een groene mat, de trekstapel in het midden en een bierviltje voor de
-strafpunten. De kaarten schuiven, draaien en vallen zoals aan een echte tafel, en links zie je
-wat iedereen net heeft gelegd. Zo volg je elke oma.
+Oude kaarten op een groene mat, de stapel in het midden en een bierviltje voor de punten. De kaarten schuiven, draaien en vallen zoals aan een echte tafel, en je ziet wat
+iedereen net heeft gedaan. Zo volg je elke oma.
 
 <p align="center"><img src="docs/screenshots/03-tafel.jpg" alt="Aan tafel met Annie, Lilianne en Lut" width="90%"></p>
 
 ### 🎯 Strafpunten die spannend blijven
 
-Een ronde kost je nooit meer dan 50 strafpunten. Eén slechte hand beslist het spel dus niet,
-en tot het einde kan iedereen nog winnen.
+Een ronde Lutgarde kost je nooit meer dan 50 strafpunten. Eén slechte hand beslist het spel dus
+niet, en tot het einde kan iedereen nog winnen.
 
 <p align="center"><img src="docs/screenshots/04-ronde.jpg" alt="Als eerste je kaarten kwijt: de anderen tellen strafpunten" width="90%"></p>
 
+### 🐄 Tien dieren onder de hamer
+
+Vier koeien zijn in Koehandel 800 punten waard. Heb je twee kwartetten, dan telt alles dubbel, en
+met drie kwartetten maal drie. Bied je meer dan je hebt? Dan moet je al je geld laten zien en
+begint de veiling opnieuw. In het korte spel gaan er telkens twee dieren tegelijk onder de hamer.
+
 ### 🧑‍🤝‍🧑 Samen aan één tafel
 
-Open een tafel en stuur de code of de link. Tot vier mensen spelen mee, elk op hun eigen gsm of
-laptop. Lege stoelen vul je met oma's. Na het spel speel je nog eens of ga je terug naar de
-tafel om ze groter te maken.
+Open een tafel, kies het spel en stuur de code of de link. Aan een tafel Lutgarde spelen tot vier
+mensen mee, bij Koehandel tot vijf, elk op hun eigen gsm of laptop. Lege stoelen
+vul je met oma's. Na het spel speel je nog eens, of ga je terug naar de tafel om een ander spel te
+kiezen of een stoel bij te zetten.
 
 <p align="center"><img src="docs/screenshots/06-samen.jpg" alt="Samen spelen: Mila schuift aan met de code" width="90%"></p>
 
 ### 🎚️ Zoals aan een echte tafel, of met wat hulp
 
-Op **Standaard** krijg je geen hulp: wat je legt, ligt er, en een fout kost je. Op
-**Makkelijk** komen de kaarten die passen omhoog en zie je wanneer je moet springen. Handig om
-het spel te leren.
+Op **Standaard** krijg je geen hulp: wat je legt, ligt er, en in Lutgarde kost een fout je
+kaarten. Op **Makkelijk** zie je welke kaarten passen, en in Koehandel hoeveel geld de anderen
+nog hebben, zover je dat kan weten. Handig om een spel te leren.
 
 ### 📖 De regels, met voorbeelden
 
-Nog nooit gespeeld? De spelregels staan in het spel, met voorbeelden bij elke regel.
+Nog nooit gespeeld? De regels van elk spel staan erbij, met voorbeelden.
 
 <p align="center"><img src="docs/screenshots/05-spelregels.jpg" alt="De spelregels, met voorbeelden" width="80%"></p>
 
@@ -110,6 +120,10 @@ Lutgarden werkt even goed op je gsm als op je laptop.
 
 **Is Lutgarden gratis?**
 Ja. Geen account, geen e-mailadres, geen reclame.
+
+**Welke spellen zijn er?**
+Lutgarde en Koehandel. Van elk spel blijft bewaard waar je zat, dus je kan gerust
+wisselen.
 
 **Wat gebeurt er met mijn spel?**
 Je spel wordt bewaard in je eigen browser. Speel je samen, dan houdt de tafel het spel bij zolang
@@ -146,25 +160,27 @@ Alle projecten staan op **[lab.sennedewever.be](https://lab.sennedewever.be)**.
 <details>
 <summary><b>For developers: how Lutgarden is built</b></summary>
 
-A card game in the browser, with simple 3D cards. You play against one, two or three of the
-café's grandmothers (Lut, Annie, Lilianne and Janine, played by the computer); beat all
-four to win. Or play together at one table, each on your own device: open a table under
-**Samen spelen** and send the others its code or link (see [docs/multiplayer.md](docs/multiplayer.md)).
+Two card games in the browser, with simple 3D cards: **Lutgarde** and
+**Koehandel**. You play against the café's grandmothers (Lut, Annie, Lilianne and Janine, played by
+the computer), or together at one table, each on your own device: open a table under **Samen
+spelen** and send the others its code or link. How the games fit together, and the rules we build,
+is in [docs/hub.md](docs/hub.md); playing together is in [docs/multiplayer.md](docs/multiplayer.md).
 
-The grandmothers play at four levels. One to one, each has her own: Janine plays **Makkelijk**,
-Lilianne **Gemiddeld**, Annie **Moeilijk** and Lut **Grootmeester**, the final boss. With two or
-three grandmothers at the table you choose the level for all of them. None of them cheats: each
-sees only her own view of the game, so the deal is fair and luck still counts.
+The grandmothers play at four levels, the same in every game: Janine plays **Makkelijk**, Lilianne
+**Gemiddeld**, Annie **Moeilijk** and Lut **Grootmeester**, the final boss. In Lutgarde you can also
+play two or three of them at one level of your choice. None of them cheats: each sees only her own
+view of the game, so the deal is fair and luck still counts.
 
-Opening works the same on every level: only cards that fit the start card go down (a black queen
-opens on a start card of her own suit), and who can't open passes. When nobody can open, the
-same dealer deals again, whatever the number of players.
+In Lutgarde, opening works the same on every level: only cards that fit the start card go down (a
+black queen opens on a start card of her own suit), and who can't open passes. When nobody can
+open, the same dealer deals again, whatever the number of players.
 
 For your own play there are two levels, chosen under the gear icon. **Standaard** (the default)
-plays like a real table: no help, and a mistake costs you. **Makkelijk** lifts the cards that
-fit, greys out the rest and says when you have to jump.
+plays like a real table: no help, and in Lutgarde a mistake costs you. **Makkelijk** shows which
+cards fit, and in Koehandel what you could know of the others' money.
 
-The rules are in `packages/engine`; the players read them in the game (`apps/game/src/ui/RulesDialog.tsx`).
+The rules are in `packages/engine` (Lutgarde) and `packages/koehandel`; the
+players read them in the game (`apps/game/src/ui`).
 
 ### Run it
 
@@ -188,27 +204,31 @@ first). `VITE_TABLES_URL` overrides the address.
 ### How it's built
 
 ```
-packages/engine/   the rules: pure TypeScript, no React, tested with Vitest
-packages/table/    a table for playing together: seats, hourglass, votes (pure, tested)
-apps/game/         Vite + React + React Three Fiber; deployed on Vercel (Root Directory apps/game)
-apps/tables/       the table server: a Cloudflare Worker with one Durable Object per table
+packages/cards/        a deck of cards and the seeded random generator every game shuffles with
+packages/engine/       Lutgarde: rules and grandmothers; pure TypeScript, tested with Vitest
+packages/koehandel/    Koehandel, likewise, with its own animals and money
+packages/table/        a table for playing any of them together: seats, hourglass, votes
+apps/game/             Vite + React + React Three Fiber; deployed on Vercel (Root Directory apps/game)
+apps/tables/           the table server: a Cloudflare Worker with one Durable Object per table
 ```
 
-- **The engine owns the truth.** `createGame`, `applyAction(state, player, action)`,
+- **Every game owns its truth.** `createGame`, `applyAction(state, player, action)`,
   `turnOptions` and `viewFor(state, player)` are pure functions on a plain JSON `GameState`.
   Shuffling uses a seeded generator stored in the state, so every game can be replayed.
-  On Standaard (level code `hard`) the game passes `{ unchecked: true }` to `applyAction`:
+- **A table knows no rules.** `packages/table` drives each game through a `GameModule`
+  (`src/module.ts`): create, apply a move, time out, view, bot. The table server runs that and sends
+  each player their own view.
+- **Lutgarde without a safety net.** On Standaard (level code `hard`) the game passes `{ unchecked: true }` to `applyAction`:
   nothing is checked beforehand. Playing and jumping are one action, as at a real table: the
   cards that fit go down as a play (the rest go back in the hand), and only a first card that
   doesn't fit is a jump. Except while opening: there cards that don't fit are refused.
   Makkelijk keeps the older code `standard`, so saved games and tables keep their meaning; see
   `apps/game/src/game/settings.ts`.
-- **The UI only draws a view.** `viewFor` hides other players' hands and the draw pile. Card ids
-  say nothing about the card, so hidden cards can still be animated. A multiplayer server can
-  later run the same engine and send each player their own view.
+- **The UI only draws a view.** `viewFor` hides other players' hands, their money and the draw
+  pile. Card ids say nothing about the card, so hidden cards can still be animated.
 - **Animation follows layout.** `apps/game/src/game/layout.ts` turns a view into a target pose
   per card; each card springs towards its pose. New animations are mostly a change in `layout`.
-- **The grandmothers** are in `packages/engine/src/bot.ts`: `chooseAction` gets only a
+- **The grandmothers** are in each game's `src/bot.ts`: `chooseAction` gets only a
   `GameView` and a strength (`easy`, `medium`, `hard`, `master`). Who plays at which level is in
   `apps/game/src/game/opponents.ts`.
 - **Menus and text are HTML** on top of the 3D canvas (`apps/game/src/ui`).
@@ -242,6 +262,9 @@ apps/tables/       the table server: a Cloudflare Worker with one Durable Object
   Savva and Rico Cilliers on Poly Haven (CC0): the 2K colour map, toned down to a less red brown
   and saved smaller as `apps/game/src/scene/pub-table.jpg`. The cards (worn like an old café
   deck), the mat and the floor are drawn in the browser (`apps/game/src/scene/cardTextures.ts`).
+- **Koehandel** is a card game by Rüdiger Koltze, published by Ravensburger. This is a version we
+  made ourselves to play with friends: the animals, the money and the texts are our own, and
+  Ravensburger has nothing to do with it.
 - **The README** pictures in `docs/` are the real game: the screenshots were taken from the dev
   server in Chrome. `docs/hero.svg` is the same art as `apps/game/scripts/og/hero.svg` and
   the Lab site's.

@@ -40,7 +40,7 @@ export function StrengthChoice({
         {STRENGTHS.map((s) => (
           <label
             key={s}
-            className={`pointer-events-auto flex min-h-9 cursor-pointer items-center rounded px-1 font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${value === s ? "text-chalk underline decoration-2 underline-offset-4" : "text-chalk/60 hover:text-chalk"}`}
+            className={`pointer-events-auto flex min-h-10 cursor-pointer items-center rounded px-1 font-body text-sm font-bold transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-chalk ${value === s ? "text-chalk underline decoration-2 underline-offset-4" : "text-chalk/60 hover:text-chalk"}`}
           >
             <input
               type="radio"

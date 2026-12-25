@@ -1,13 +1,25 @@
 import type { Card, CardId, CardView, GameView, Suit } from "@lutgarden/engine";
+import type { Animal, MoneyValue } from "@lutgarden/koehandel";
 
 export type Vec3 = [number, number, number];
+
+/** What the front of a card shows: a playing card, or one of Koehandel's own cards. */
+export type Face = Card | { animal: Animal } | { money: MoneyValue };
+
+/** The kinds of cards in the café. Each kind has its own back. */
+export type CardKind = "playing" | "animal" | "money";
 
 /** Where a card should be on the table. Cards animate towards their pose. */
 export interface CardPose {
   position: Vec3;
   /** Euler XYZ. A face-up card lying flat is [-π/2, 0, spin]; face down adds π on y. */
   rotation: Vec3;
-  face: Card | null;
+  /** Null when you can't know it: then both sides show the back. */
+  face: Face | null;
+  /** Which back it has; a playing card when left out. */
+  kind?: CardKind;
+  /** Its size next to a playing card in your hand; 1 when left out. */
+  scale?: number;
 }
 
 export const CARD_WIDTH = 1;
@@ -43,7 +55,7 @@ export interface TableShape {
   myHandZ: number;
   myHandWidth: number;
   myHandStep: number;
-  /** Where the grandmothers sit, for one, two or three of them, in turn order. */
+  /** Where the others sit, for one up to four of them, in turn order. */
   seats: readonly (readonly Seat[])[];
   /** The green card mat under the piles and the grandmothers' hands. */
   matWidth: number;
@@ -89,6 +101,41 @@ const WIDE: TableShape = {
         width: 2.0,
         step: 0.32,
         tag: [2.8, -2.55],
+      },
+    ],
+    // With five at the table, two sit across from you.
+    [
+      {
+        x: -2.8,
+        z: -0.35,
+        angle: Math.PI / 2,
+        width: 1.55,
+        step: 0.28,
+        tag: [-2.95, -2.2],
+      },
+      {
+        x: -1.22,
+        z: -2.6,
+        angle: 0,
+        width: 1.2,
+        step: 0.24,
+        tag: [-1.22, -1.55],
+      },
+      {
+        x: 1.22,
+        z: -2.6,
+        angle: 0,
+        width: 1.2,
+        step: 0.24,
+        tag: [1.22, -1.55],
+      },
+      {
+        x: 2.8,
+        z: -0.35,
+        angle: -Math.PI / 2,
+        width: 1.55,
+        step: 0.28,
+        tag: [2.95, -2.2],
       },
     ],
   ],
@@ -137,6 +184,41 @@ const NARROW: TableShape = {
       },
       { x: 0, z: -2.05, angle: 0, width: 0.25, step: 0.05, tag: [0, -1.1] },
       { x: 1.3, z: -1.95, angle: 0, width: 0.25, step: 0.05, tag: [1.3, -1.0] },
+    ],
+    // Four of them: the two in the middle sit a little further back, so the names fit.
+    [
+      {
+        x: -1.38,
+        z: -1.6,
+        angle: 0,
+        width: 0.12,
+        step: 0.02,
+        tag: [-1.42, -0.72],
+      },
+      {
+        x: -0.48,
+        z: -2.25,
+        angle: 0,
+        width: 0.12,
+        step: 0.02,
+        tag: [-0.48, -1.32],
+      },
+      {
+        x: 0.48,
+        z: -2.25,
+        angle: 0,
+        width: 0.12,
+        step: 0.02,
+        tag: [0.48, -1.32],
+      },
+      {
+        x: 1.38,
+        z: -1.6,
+        angle: 0,
+        width: 0.12,
+        step: 0.02,
+        tag: [1.42, -0.72],
+      },
     ],
   ],
   matWidth: 3.9,
@@ -215,6 +297,11 @@ function byRank(a: Card, b: Card): number {
   return a.rank - b.rank || SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit];
 }
 
+const COMPARE: Record<HandSort, (a: Card, b: Card) => number> = {
+  suit: bySuit,
+  rank: byRank,
+};
+
 /**
  * A player's hand in the order it lies on the table. Your own hand is sorted the way you
  * chose; the grandmothers' cards lie as they got them.
@@ -226,7 +313,7 @@ export function handOrder(
 ): CardView[] {
   const hand = view.players[player]?.hand ?? [];
   if (player !== view.me) return [...hand];
-  const compare = sort === "rank" ? byRank : bySuit;
+  const compare = COMPARE[sort];
   return [...hand].sort((a, b) =>
     a.face && b.face ? compare(a.face, b.face) : 0,
   );
@@ -312,10 +399,10 @@ export function seatsOf(
 }
 
 /**
- * The four queens fanned out next to the deck on the home screen: the cards that do something
- * special in this game.
+ * The cards fanned out next to the deck on the home screen: the four queens, or whatever is
+ * special in the game you are looking at.
  */
-export function homeFan(shape: TableShape, faces: readonly Card[]): CardPose[] {
+export function homeFan(shape: TableShape, faces: readonly Face[]): CardPose[] {
   return faces.map((face, i) => {
     const angle = (i - (faces.length - 1) / 2) * 0.3;
     return {

@@ -1,38 +1,49 @@
-import type { Strength } from "@lutgarden/engine";
 import {
   CODE_LENGTH,
   cleanCode,
   cleanName,
-  type Level,
   NAME_MAX,
   NAME_MIN,
+  type NewTable,
 } from "@lutgarden/table";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
+import { useHub } from "../game/hub";
 import { useSettings } from "../game/settings";
-import { rememberName, savedName, useTables } from "../game/tables";
+import {
+  codeFromUrl,
+  rememberName,
+  savedName,
+  useTables,
+} from "../game/tables";
 import { chalkLink } from "./HangingBoard";
-import { LEVELS } from "./levels";
-import { Segmented } from "./Segmented";
-import { StrengthChoice } from "./StrengthChoice";
+import { TableFields } from "./home/TableFields";
 import { outlineButton, primaryButton } from "./styles";
-
-const SEATS = [2, 3, 4] as const;
 
 /** A text field, as tall as the buttons (no margin of its own, so it lines up beside one). */
 const field =
   "pointer-events-auto block min-h-11 w-full rounded-md border-2 border-chalk/50 bg-wood-dark/30 px-3 py-1.5 font-body text-[17px] text-chalk placeholder:text-chalk/45 focus-visible:border-chalk focus-visible:outline-none";
 const label = "block text-left font-body text-sm font-bold text-chalk";
 
+/** A new table as you find it: for the game you came from, with room for four. */
+function firstSettings(): NewTable {
+  return {
+    game: useHub.getState().game,
+    seats: 4,
+    level: "hard",
+    // The grandmothers at a table play at the level you last chose for playing alone.
+    strength: useSettings.getState().strength,
+    quick: false,
+  };
+}
+
 /**
  * Playing together: your name, then a new table or the code of someone else's. With a code in
- * the address (a link someone sent), joining comes first.
+ * the address (a link someone sent), joining comes first: the table knows which game it plays.
  */
 export function TogetherPanel({
-  urlCode,
   onBack,
   onOpenPrivacy,
 }: {
-  urlCode: string | null;
   onBack: () => void;
   onOpenPrivacy: () => void;
 }) {
@@ -42,18 +53,12 @@ export function TogetherPanel({
   const connecting = useTables((s) => s.status === "connecting");
   const busy = opening || connecting;
   const [name, setName] = useState(savedName);
-  const [seats, setSeats] = useState<2 | 3 | 4>(4);
-  const [level, setLevel] = useState<Level>("hard");
-  // The grandmothers at a table play at the level you last chose on the home screen.
-  const [strength, setStrength] = useState<Strength>(
-    () => useSettings.getState().strength,
-  );
+  const [settings, setSettings] = useState(firstSettings);
+  const [urlCode] = useState(codeFromUrl);
   const [code, setCode] = useState(urlCode ?? "");
   const [hint, setHint] = useState<string | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const ids = { name: useId(), code: useId(), hint: useId() };
-  useEffect(() => heading.current?.focus(), []);
 
   /** Your name, cleaned up; null (with a hint) when it can't be used. */
   const checkedName = () => {
@@ -72,7 +77,7 @@ export function TogetherPanel({
     const clean = checkedName();
     if (clean) {
       setHint(null);
-      void open({ seats, level, strength }, clean);
+      void open(settings, clean);
     }
   };
 
@@ -91,7 +96,7 @@ export function TogetherPanel({
   };
 
   const joinForm = (
-    <form onSubmit={joinTable} className="mt-4 text-left short:mt-3">
+    <form onSubmit={joinTable} className="mt-3 text-left">
       <label htmlFor={ids.code} className={label}>
         {urlCode
           ? "Je bent uitgenodigd aan tafel"
@@ -122,36 +127,18 @@ export function TogetherPanel({
   );
 
   const newTable = (
-    <div className="mt-4 short:mt-3">
+    <div className="mt-3">
       <p className={`${label} ${urlCode ? "" : "short:hidden"}`}>
         {urlCode ? "Of open een nieuwe tafel" : "Een nieuwe tafel"}
       </p>
-      <Segmented
-        legend="Stoelen"
-        options={SEATS.map((n) => ({ value: n, label: `${n}` }))}
-        value={seats}
-        onChange={setSeats}
-      />
-      <Segmented
-        legend="Niveau"
-        options={LEVELS}
-        value={level}
-        onChange={setLevel}
-        hint={LEVELS.find((l) => l.value === level)?.hint}
-      />
-      <div className="mt-3 short:mt-2">
-        <StrengthChoice
-          legend="Niveau van de oma's"
-          showLegend
-          value={strength}
-          onChange={setStrength}
-        />
+      <div className="mt-1">
+        <TableFields value={settings} onChange={setSettings} />
       </div>
       <button
         type="button"
         onClick={openTable}
         disabled={busy}
-        className={`${urlCode ? outlineButton : primaryButton} mt-4 w-full short:mt-3 disabled:opacity-60`}
+        className={`${urlCode ? outlineButton : primaryButton} mt-3 w-full disabled:opacity-60`}
       >
         {busy ? "Even geduld…" : "Open een tafel"}
       </button>
@@ -159,21 +146,14 @@ export function TogetherPanel({
   );
 
   return (
-    <div className="mt-2 animate-fade-in">
-      <h2
-        ref={heading}
-        tabIndex={-1}
-        className="font-chalk text-2xl text-chalk outline-none"
-      >
-        Samen spelen
-      </h2>
-      <p className="mt-1 font-body text-[15px] leading-snug text-chalk/80 text-pretty short:hidden">
+    <div className="animate-fade-in">
+      <p className="font-body text-[15px] leading-snug text-chalk/80 text-pretty short:hidden">
         Speel met anderen aan één tafel, elk op je eigen toestel. Lege stoelen
         vul je met oma's.
       </p>
-      <div className="mt-3 text-left">
-        <label htmlFor={ids.name} className={label}>
-          Je naam aan tafel
+      <div className="mt-3 flex items-center gap-3 short:mt-0">
+        <label htmlFor={ids.name} className={`${label} w-16 shrink-0`}>
+          Je naam
         </label>
         <input
           ref={nameField}
@@ -183,7 +163,7 @@ export function TogetherPanel({
           autoComplete="nickname"
           maxLength={NAME_MAX + 4}
           aria-describedby={hint ? ids.hint : undefined}
-          className={`${field} mt-1`}
+          className={field}
         />
       </div>
       {hint && (
@@ -206,7 +186,7 @@ export function TogetherPanel({
           {joinForm}
         </>
       )}
-      <div className="mt-2 flex justify-center gap-1">
+      <div className="mt-2 flex justify-center gap-1 short:mt-1.5">
         <button type="button" onClick={onBack} className={chalkLink}>
           Terug
         </button>

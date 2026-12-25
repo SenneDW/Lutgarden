@@ -9,7 +9,8 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { followGame } from "./audio/gameSounds";
 import { initSound } from "./audio/sound";
-import { rejoinFromUrl } from "./game/tables";
+import { followAddress } from "./game/hub";
+import { rejoinFromUrl, useTables } from "./game/tables";
 import "./index.css";
 
 const root = document.getElementById("root");
@@ -17,6 +18,7 @@ if (!root) throw new Error("Missing #root element");
 
 initSound();
 followGame();
+followAddress(() => useTables.getState().table?.code ?? null);
 rejoinFromUrl();
 
 /**

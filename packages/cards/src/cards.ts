@@ -4,8 +4,7 @@ export type Suit = (typeof SUITS)[number];
 
 /**
  * 1 = ace, 2–10 = number cards, 11 = jack, 12 = queen, 13 = king. This is only the card's
- * face: each game decides how ranks compare (Lutgarde wraps K → A → 2, Presidenten runs
- * 3 … A with 2 as a wild card).
+ * face: each game decides how ranks compare (Lutgarde wraps K → A → 2).
  */
 export type Rank = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 export const RANKS: readonly Rank[] = [

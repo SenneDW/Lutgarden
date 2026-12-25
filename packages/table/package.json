@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@lutgarden/engine": "workspace:*"
+    "@lutgarden/engine": "workspace:*",
+    "@lutgarden/koehandel": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
