@@ -46,7 +46,7 @@ export function homeSpot(width: number, height: number): CameraSpot {
   };
 }
 
-/** Lutgarde's and Presidenten's table. */
+/** The table of the games with playing cards. */
 export function tableSpot(width: number, height: number): CameraSpot {
   const narrow = width / height < NARROW_ASPECT;
   // Keep the whole table in view, from wide screens down to a phone held upright, in the space
@@ -119,6 +119,16 @@ export function koehandelFree(
     right: width - OVERVIEW_SIDE,
     top: 14,
     bottom,
+  };
+}
+
+/** What Wippen's HUD leaves free on a phone: below the beer mat, above the turn message. */
+export function potFree(width: number, height: number): Free {
+  return {
+    left: 3,
+    right: width - 3,
+    top: 92,
+    bottom: Math.max(height * 0.6, height - 150),
   };
 }
 

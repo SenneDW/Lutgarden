@@ -4,6 +4,7 @@ import {
   discardPose,
   type HandSort,
   handOrder,
+  potPose,
   stackPose,
   type TableCard,
   type TablePicture,
@@ -26,6 +27,11 @@ const DRAW_STEP_MS = 150;
 const GATHER_STEP_MS = 9;
 /** A card that ends its own trick (a joker) lies on the pile this long before all of it goes. */
 const SHOWN_MS = 1600;
+/** The card that takes others from the pot lies on them this long before they are put aside. */
+export const TAKE_MS = 1000;
+const TAKE_STEP_MS = 60;
+/** What is left in the pot at the end of a round goes after a moment. */
+const SWEEP_PAUSE_MS = 900;
 /** Reshuffling the discard pile: pick it up and turn it over, cut it, riffle it. */
 const PICK_UP_STEP_MS = 6;
 const PICK_UP_MS = 620;
@@ -66,6 +72,9 @@ export const STILL: Choreography = {
   lastStart: 0,
 };
 
+/** In Wippen everyone, and the pot, gets two cards at a time. */
+const POT_ROUND = 2;
+
 /** How long a choreography takes until every card is in place. */
 export function duration(moves: Choreography): number {
   return moves.lastStart + FLIGHT_MS;
@@ -75,19 +84,29 @@ export function duration(moves: Choreography): number {
  * The hand cards in the order the dealer hands them out: 2, 3 and 2 at a time per player,
  * starting left of the dealer. A hand that is bigger than 7 gets the rest 3 at a time. Yours
  * comes in the order it lies in (`sort`), so it fills from left to right without gaps.
+ *
+ * In Wippen the open pot is dealt along with the hands: two cards at a time, just before the
+ * dealer's own.
  */
 export function dealOrder(view: TablePicture, sort?: HandSort): TableCard[] {
   const count = view.players.length;
   const queues = view.players.map((_, p) => handOrder(view, p, sort));
+  const open = view.pot?.flatMap((s) => s.cards) ?? [];
   const order: TableCard[] = [];
   for (let round = 0; queues.some((q) => q.length > 0); round++) {
-    const size = DEAL_ROUNDS[round] ?? 3;
+    const size = view.pot ? POT_ROUND : (DEAL_ROUNDS[round] ?? 3);
     for (let k = 1; k <= count; k++) {
+      if (k === count) order.push(...open.splice(0, POT_ROUND));
       order.push(...(queues[(view.dealer + k) % count]?.splice(0, size) ?? []));
     }
   }
-  return order;
+  // Going on with a game: more cards may lie open by now.
+  return [...order, ...open];
 }
+
+/** The cards everyone won so far, in Wippen. */
+const wonCards = (view: TablePicture): TableCard[] =>
+  view.piles?.flatMap((p) => p.cards) ?? [];
 
 /**
  * The whole deck in one face-down stack, bottom card first: the draw pile, then the start
@@ -96,6 +115,7 @@ export function dealOrder(view: TablePicture, sort?: HandSort): TableCard[] {
 export function stackOrder(view: TablePicture, sort?: HandSort): TableCard[] {
   return [
     ...view.drawPile,
+    ...wonCards(view),
     ...view.discardPile,
     ...dealOrder(view, sort).reverse(),
   ];
@@ -143,6 +163,15 @@ export function deal(
     delays.set(card.id, t);
     t += DEAL_STEP_MS;
   }
+  if (view.pot) {
+    // Going on with a game, everyone gets their won cards back; then the stock moves aside.
+    for (const card of [...wonCards(view)].reverse()) {
+      delays.set(card.id, t);
+      t += GATHER_STEP_MS;
+    }
+    for (const card of view.drawPile) delays.set(card.id, t);
+    t += DEAL_STEP_MS;
+  }
   return {
     delays,
     initial: deckLayout(view, shape, sort),
@@ -182,6 +211,7 @@ export function turn(
   after: TablePicture,
   shape: TableShape,
 ): Choreography {
+  if (after.pot) return potTurn(before, after, shape);
   const places = new Map<CardId, Place>();
   before.drawPile.forEach((c, index) => {
     places.set(c.id, { zone: "draw", index });
@@ -316,4 +346,89 @@ export function turn(
   });
 
   return { delays, initial, paths, shuffleAt, lastStart };
+}
+
+/**
+ * One turn of Wippen. A card that is laid down or built with goes to the pot, and the cards it is
+ * put together with follow. A card that takes others first lies on them, face up, so everyone sees
+ * what it takes; then all of them go to the pile of whoever played it. What is left at the end of a
+ * round goes to whoever took last, and new hands are dealt from the stock two cards at a time.
+ */
+function potTurn(
+  before: TablePicture,
+  after: TablePicture,
+  shape: TableShape,
+): Choreography {
+  const delays = new Map<CardId, number>();
+  const paths = new Map<CardId, Waypoint[]>();
+  let lastStart = 0;
+  const schedule = (id: CardId, delay: number) => {
+    delays.set(id, delay);
+    lastStart = Math.max(lastStart, delay);
+  };
+  const idsIn = (cards: readonly TableCard[]) =>
+    new Set(cards.map((c) => c.id));
+  const oldPot = before.pot ?? [];
+  const spots = oldPot.map((s) => s.spot);
+  const wasInHand = idsIn(before.players.flatMap((p) => p.hand));
+  const wasInPot = idsIn(oldPot.flatMap((s) => s.cards));
+  const wasInStock = idsIn(before.drawPile);
+  const wasWon = idsIn(wonCards(before));
+  let t = 0;
+
+  // Laid down or built with: the card from the hand first, then what it is put together with.
+  for (const stack of after.pot ?? []) {
+    const played = stack.cards.some((c) => wasInHand.has(c.id));
+    if (!played) continue;
+    for (const c of stack.cards) {
+      schedule(c.id, wasInHand.has(c.id) ? 0 : PLAY_STEP_MS);
+    }
+    t = PLAY_STEP_MS;
+  }
+
+  const won = wonCards(after).filter((c) => !wasWon.has(c.id));
+  const played = won.find((c) => wasInHand.has(c.id));
+  if (played && shape.pot) {
+    // The last card of a round can be laid down and go to whoever took last in one turn.
+    const under = oldPot.find((s) => s.cards.some((c) => c.id === after.onto));
+    let free = 0;
+    while (spots.includes(free)) free++;
+    const cards = [...(under?.cards ?? []), played];
+    const stack = { spot: under?.spot ?? free, cards };
+    const pose = potPose(shape.pot, spots, stack, cards.length - 1);
+    // It lies a little lower than the card it takes, so both can be read.
+    const [x, y, z] = pose.position;
+    const down = under ? 0.42 * (pose.scale ?? 1) : 0;
+    paths.set(played.id, [
+      { pose: { ...pose, position: [x, y + 0.02, z + down] }, at: 0 },
+    ]);
+    t = TAKE_MS;
+  }
+  const at = won.findIndex((c) => c.id === played?.id);
+  // Up to the card that was played it is a take; the rest was left over.
+  const taken = after.onto ? won.slice(0, at + 1) : [];
+  taken.forEach((c, i) => {
+    schedule(c.id, t + i * TAKE_STEP_MS);
+  });
+  const swept = won.filter((c) => !taken.includes(c));
+  if (swept.length > 0) {
+    t = Math.max(t, lastStart) + SWEEP_PAUSE_MS;
+    swept.forEach((c, i) => {
+      schedule(c.id, t + i * TAKE_STEP_MS);
+    });
+  }
+
+  // New hands: from the top of the stock, two at a time from the dealer's left.
+  const dealt = dealOrder({ ...after, pot: [] }).filter((c) =>
+    wasInStock.has(c.id),
+  );
+  if (dealt.length > 0) {
+    t = Math.max(t, lastStart) + FLIGHT_MS;
+    dealt.forEach((c, i) => {
+      schedule(c.id, t + i * DEAL_STEP_MS);
+    });
+  }
+  // Cards that were in the pot and still are may move a little when the pot gets a new grid.
+  for (const id of wasInPot) if (!delays.has(id)) delays.set(id, 0);
+  return { delays, initial: new Map(), paths, lastStart };
 }

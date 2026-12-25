@@ -2,6 +2,7 @@ import { createGame, viewFor } from "@lutgarden/engine";
 import * as koehandel from "@lutgarden/koehandel";
 import * as presidenten from "@lutgarden/presidenten";
 import type { TableView } from "@lutgarden/table";
+import * as wippen from "@lutgarden/wippen";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A socket that only remembers what was sent, and lets the test answer. */
@@ -48,6 +49,7 @@ const { useHub } = await import("./hub");
 const { useGame } = await import("./store");
 const { usePresidenten } = await import("./presidenten/store");
 const { useKoehandel } = await import("./koehandel/store");
+const { useWippen } = await import("./wippen/store");
 
 const names = ["An", "Bea", "Cis"];
 const VIEWS = {
@@ -60,6 +62,7 @@ const VIEWS = {
     koehandel.createGame({ seed: 1, playerNames: names }),
     0,
   ),
+  wippen: wippen.viewFor(wippen.createGame({ seed: 1, playerNames: names }), 0),
 };
 
 const base = {
@@ -95,6 +98,7 @@ const STORES = {
   lutgarde: useGame,
   presidenten: usePresidenten,
   koehandel: useKoehandel,
+  wippen: useWippen,
 };
 /** The games that show a table's view instead of your own game. */
 const remote = () =>
@@ -115,6 +119,7 @@ describe("sitting at a table", () => {
     "lutgarde",
     "presidenten",
     "koehandel",
+    "wippen",
   ] as const)("waits and then plays %s, and gives your own game back after leaving", (game) => {
     const own = STORES[game].getState().state;
     waiting(game);

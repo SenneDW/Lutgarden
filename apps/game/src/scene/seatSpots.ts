@@ -13,3 +13,8 @@ export interface ScreenSpot {
 export const useSeatSpots = create<{ spots: Record<number, ScreenSpot> }>(
   () => ({ spots: {} }),
 );
+
+/** In Wippen: where the value of each build goes on the screen, by its place in the pot. */
+export const useBuildSpots = create<{ spots: Record<number, ScreenSpot> }>(
+  () => ({ spots: {} }),
+);

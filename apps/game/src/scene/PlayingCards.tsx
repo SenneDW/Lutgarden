@@ -8,15 +8,24 @@ import {
   STILL,
   turn,
 } from "../game/choreography";
-import { layout, stackPose, tableShape } from "../game/layout";
+import { layout, shapeFor, stackPose } from "../game/layout";
 import { Card3D } from "./Card3D";
 import { type Fan, HomeFans } from "./HomeFan";
-import { JOKERS_AND_TWOS, QUEENS, type TableSource } from "./tableSource";
+import {
+  JOKERS_AND_TWOS,
+  QUEENS,
+  type TableSource,
+  TEN_AND_ACES,
+} from "./tableSource";
 import { type StageRules, useStage } from "./useStage";
 
-const FANS: readonly Fan[] = [{ faces: QUEENS }, { faces: JOKERS_AND_TWOS }];
+const FANS: readonly Fan[] = [
+  { faces: QUEENS },
+  { faces: JOKERS_AND_TWOS },
+  { faces: TEN_AND_ACES },
+];
 
-/** The deck of Lutgarde and Presidenten: on the home screen, or a whole game. */
+/** The deck of Lutgarde, Presidenten and Wippen: on the home screen, or a whole game. */
 export const PlayingCards = memo(function PlayingCards({
   home,
   active,
@@ -24,13 +33,16 @@ export const PlayingCards = memo(function PlayingCards({
   source,
 }: {
   home: boolean;
-  /** The table is set for one of these two games. */
+  /** The table is set for one of these games. */
   active: boolean;
   narrow: boolean;
   source: TableSource;
 }) {
   const { view, dealId, selected, toggleCard, play, handSort } = source;
-  const shape = tableShape(narrow);
+  const others = view.players.length - 1;
+  const open = view.pot !== undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the shape only depends on these.
+  const shape = useMemo(() => shapeFor(view, narrow), [open, others, narrow]);
   const rules = useMemo(
     (): StageRules<TableSource["view"], Choreography> => ({
       gather: (v) => gather(v, handSort),

@@ -124,7 +124,7 @@ export function ChooseOpponents({
 }
 
 /**
- * Choosing whom to play Presidenten or Koehandel with: a few of the grandmothers, each at her
+ * Choosing whom to play the other games with: one or more of the grandmothers, each at her
  * own level. You pick them; they sit from your left in the order you picked them. Koehandel also
  * asks whether you want the full game or the short one.
  */
@@ -153,6 +153,7 @@ export function PickGrandmothers({
   const missing = min - chosen.length;
 
   let label = missing === 1 ? "Kies nog een oma" : `Kies ${words[0]} oma's`;
+  if (min === 1 && missing === 1) label = "Kies een oma";
   if (chosen.length === GRANDMOTHERS.length) label = "Speel met alle vier";
   else if (ready) label = `Speel met ${joinNames(chosen)}`;
 

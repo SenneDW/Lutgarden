@@ -5,6 +5,13 @@ import {
   isJoker,
   type Card as PlayingCard,
 } from "@lutgarden/presidenten";
+import {
+  gridFor,
+  type PileSpot,
+  type PotShape,
+  potPlace,
+  wippenShape,
+} from "./wippen/shape";
 
 export type Vec3 = [number, number, number];
 
@@ -29,6 +36,24 @@ export interface TablePicture {
   discardPile: readonly TableCard[];
   /** Cards on the stack that came out of a hand and are shown on the pile first. */
   shown?: readonly CardId[];
+  /** Wippen: the cards that lie open in the middle, each stack at its own place. */
+  pot?: readonly PotStack[];
+  /** Wippen: the cards each player won, face down. */
+  piles?: readonly WonPile[];
+  /** Wippen: the first card of the last take, where the card that took it is shown first. */
+  onto?: CardId;
+}
+
+/** One loose card in the pot, or a build of several. */
+export interface PotStack {
+  spot: number;
+  cards: readonly TableCard[];
+}
+
+export interface WonPile {
+  cards: readonly TableCard[];
+  /** A card for every wip, turned a quarter so everyone can count them. */
+  crosswise: readonly CardId[];
 }
 
 /** The kinds of cards in the café. Each kind has its own back. */
@@ -45,6 +70,11 @@ export interface CardPose {
   kind?: CardKind;
   /** Its size next to a playing card in your hand; 1 when left out. */
   scale?: number;
+  /**
+   * It lies open on the table for you to choose: it rises off the table instead of sliding up out
+   * of a hand, and gets a bright edge when you chose it.
+   */
+  open?: boolean;
 }
 
 export const CARD_WIDTH = 1;
@@ -80,6 +110,8 @@ export interface Seat {
   step: number;
   /** Where her name goes on the table. */
   tag: [x: number, z: number];
+  /** The size of her cards next to yours; 1 when left out. */
+  scale?: number;
 }
 
 /** Where things go on the table. A narrow screen (a phone held upright) packs them closer. */
@@ -96,6 +128,8 @@ export interface TableShape {
   matWidth: number;
   matDepth: number;
   matZ: number;
+  /** Only in Wippen: the open pot, the stock and the cards everyone won. */
+  pot?: PotShape;
 }
 
 const WIDE: TableShape = {
@@ -268,6 +302,12 @@ export function tableShape(narrow: boolean): TableShape {
   return narrow ? NARROW : WIDE;
 }
 
+/** The table as this game sets it. */
+export function shapeFor(view: TablePicture, narrow: boolean): TableShape {
+  const base = tableShape(narrow);
+  return view.pot ? wippenShape(base, narrow, view.players.length - 1) : base;
+}
+
 /** A stable number in [-1, 1] per card, so stacks look a little untidy but don't jump. */
 export function jitter(id: CardId, salt = 0): number {
   let hash = 2166136261 ^ salt;
@@ -308,6 +348,85 @@ export function discardPose(
     rotation: [FLAT, 0, jitter(card.id) * 0.3],
     face: card.face,
   };
+}
+
+/** How far each card of a build sticks out from under the next one. */
+const BUILD_STEP = 0.15;
+/** A build is never wider than this, next to the size of its cards. */
+const BUILD_WIDTH = 0.3;
+
+/** A card in the pot. The cards of a build lie on top of each other, a little apart. */
+export function potPose(
+  pot: PotShape,
+  spots: readonly number[],
+  stack: PotStack,
+  index: number,
+): CardPose {
+  const grid = gridFor(pot, spots);
+  const { x, z } = potPlace(pot, grid, stack.spot);
+  const card = stack.cards[index];
+  const last = stack.cards.length - 1;
+  const step = fanSpacing(stack.cards.length, BUILD_WIDTH, BUILD_STEP);
+  const offset = (index - last / 2) * step * grid.scale;
+  const id = card?.id ?? "";
+  return {
+    position: [
+      x + offset + jitter(id, 1) * 0.015,
+      STACK_BASE + index * STACK_STEP,
+      z + offset * 0.5 + jitter(id, 2) * 0.015,
+    ],
+    rotation: [FLAT, 0, jitter(id) * 0.05],
+    face: card?.face ?? null,
+    scale: grid.scale,
+    open: true,
+  };
+}
+
+/** The i-th card from the bottom of the stock or of a pile of won cards. */
+export function pilePose(
+  spot: PileSpot,
+  index: number,
+  face: PlayingCard | null,
+  crosswise = false,
+): CardPose {
+  const turn = crosswise ? Math.PI / 2 : 0;
+  return {
+    position: [spot.x, STACK_BASE + index * STACK_STEP * spot.scale, spot.z],
+    rotation: [
+      FLAT,
+      Math.PI,
+      turn - spot.angle + jitter(`pile${index}`) * 0.05,
+    ],
+    face,
+    scale: spot.scale,
+  };
+}
+
+/** The stock and the open cards of Wippen, and what everyone won. */
+function layPot(
+  view: TablePicture,
+  pot: PotShape,
+  poses: Map<CardId, CardPose>,
+): void {
+  view.drawPile.forEach((card, i) => {
+    poses.set(card.id, pilePose(pot.stock, i, card.face));
+  });
+  const stacks = view.pot ?? [];
+  const spots = stacks.map((s) => s.spot);
+  for (const stack of stacks) {
+    stack.cards.forEach((card, i) => {
+      poses.set(card.id, potPose(pot, spots, stack, i));
+    });
+  }
+  const count = view.players.length;
+  view.piles?.forEach(({ cards, crosswise }, player) => {
+    const spot = pot.piles[(player - view.me + count) % count];
+    if (!spot) return;
+    cards.forEach((card, i) => {
+      const turned = crosswise.includes(card.id);
+      poses.set(card.id, pilePose(spot, i, card.face, turned));
+    });
+  });
 }
 
 /** Red and black suits take turns, so neighbouring suits are easy to tell apart. */
@@ -377,12 +496,16 @@ export function layout(
   narrow = false,
   sort: HandSort = "suit",
 ): Map<CardId, CardPose> {
-  const shape = tableShape(narrow);
+  const shape = shapeFor(view, narrow);
   const poses = new Map<CardId, CardPose>();
 
-  view.drawPile.forEach((card, i) => {
-    poses.set(card.id, stackPose(shape, i, card.face));
-  });
+  if (shape.pot) {
+    layPot(view, shape.pot, poses);
+  } else {
+    view.drawPile.forEach((card, i) => {
+      poses.set(card.id, stackPose(shape, i, card.face));
+    });
+  }
 
   view.discardPile.forEach((card, i) => {
     poses.set(card.id, discardPose(shape, card, i));
@@ -426,6 +549,7 @@ export function layout(
           ? [FLAT, 0, seat.angle + spin]
           : [FLAT, Math.PI, spin - seat.angle],
         face: card.face,
+        scale: seat.scale,
       });
     });
   }

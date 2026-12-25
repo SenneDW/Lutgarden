@@ -15,6 +15,7 @@ const HELP: Record<GameId, string> = {
   lutgarde: "Je ziet welke kaarten passen en wanneer je moet springen",
   presidenten: "Je ziet welke kaarten je kan leggen",
   koehandel: "Je ziet hoeveel geld iedereen heeft, voor zover je dat kan weten",
+  wippen: "Je ziet waarmee je kan nemen of bouwen",
 };
 
 export function levelLabel(level: Level): string {

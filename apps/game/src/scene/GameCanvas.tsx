@@ -20,9 +20,12 @@ import {
   CARD_WIDTH,
   NARROW_ASPECT,
   seatsOf,
+  shapeFor,
+  type TablePicture,
   type TableShape,
   tableShape,
 } from "../game/layout";
+import { gridFor, potFrame, potPlace } from "../game/wippen/shape";
 import {
   type CameraSpot,
   FIELD_OF_VIEW,
@@ -30,6 +33,7 @@ import {
   homeSpot,
   koehandelFree,
   OVERVIEW_OPEN,
+  potFree,
   tableSpot,
 } from "./camera";
 import { roundedFace, roundedSlab } from "./cardGeometry";
@@ -43,7 +47,7 @@ import { DeckGroup, type DeckPlace } from "./DeckGroup";
 import { KoehandelCards } from "./koehandel/KoehandelCards";
 import { PlayingCards } from "./PlayingCards";
 import pubTableUrl from "./pub-table.jpg";
-import { type ScreenSpot, useSeatSpots } from "./seatSpots";
+import { type ScreenSpot, useBuildSpots, useSeatSpots } from "./seatSpots";
 import { useMedia } from "./useMedia";
 import { useReducedMotion } from "./useReducedMotion";
 import { useTableSource } from "./useTableSource";
@@ -267,8 +271,17 @@ function sameSpots(
 /** Where a player's name goes on the table. */
 type SeatTag = [player: number, at: [x: number, z: number]];
 
-/** Works out where each grandmother's name tag goes on the screen, as the camera moves. */
-function SeatTracker({ tags }: { tags: readonly SeatTag[] }) {
+/**
+ * Works out where text goes on the screen as the camera moves, for the HUD to draw it there: each
+ * grandmother's name tag, or the value of each build.
+ */
+function SpotTracker({
+  tags,
+  store,
+}: {
+  tags: readonly SeatTag[];
+  store: typeof useSeatSpots;
+}) {
   const point = useMemo(() => new Vector3(), []);
 
   useFrame(({ camera, size }) => {
@@ -281,16 +294,36 @@ function SeatTracker({ tags }: { tags: readonly SeatTag[] }) {
         y: Math.round(((1 - point.y) / 2) * size.height),
       };
     }
-    if (!sameSpots(useSeatSpots.getState().spots, spots)) {
-      useSeatSpots.setState({ spots });
-    }
+    if (!sameSpots(store.getState().spots, spots)) store.setState({ spots });
   });
-  useEffect(() => () => useSeatSpots.setState({ spots: {} }), []);
+  useEffect(() => () => store.setState({ spots: {} }), [store]);
   return null;
 }
 
-/** The dashed outlines for Lutgarde's draw and discard piles. */
-function pileSpots({ drawX, discardX, pileZ }: TableShape): MatSpot[] {
+/** Just below every build in the pot, where its value is written. */
+function buildTags({ pot }: TablePicture, shape: TableShape): SeatTag[] {
+  if (!pot || !shape.pot) return [];
+  const grid = gridFor(
+    shape.pot,
+    pot.map((s) => s.spot),
+  );
+  return pot.flatMap((stack): SeatTag[] => {
+    if (stack.cards.length < 2 || !shape.pot) return [];
+    const { x, z } = potPlace(shape.pot, grid, stack.spot);
+    return [[stack.spot, [x, z + (CARD_HEIGHT * grid.scale) / 2]]];
+  });
+}
+
+/** The dashed outlines: the draw and discard piles, or in Wippen the stock and your own pile. */
+function pileSpots({ drawX, discardX, pileZ, pot }: TableShape): MatSpot[] {
+  if (pot) {
+    return [pot.stock, ...pot.piles.slice(0, 1)].map(({ x, z, scale }) => ({
+      x,
+      z,
+      width: CARD_WIDTH * scale * 1.14,
+      depth: CARD_HEIGHT * scale * 1.1,
+    }));
+  }
   return [drawX, discardX].map((x) => ({
     x,
     z: pileZ,
@@ -307,7 +340,12 @@ interface Setting {
   camera: CameraSpot;
 }
 
-function useSetting(home: boolean, koehandel: boolean, tags: SeatTag[]) {
+function useSetting(
+  home: boolean,
+  koehandel: boolean,
+  played: TableShape,
+  tags: SeatTag[],
+) {
   const width = useThree((s) => s.size.width);
   const height = useThree((s) => s.size.height);
   const narrow = width / height < NARROW_ASPECT;
@@ -320,11 +358,14 @@ function useSetting(home: boolean, koehandel: boolean, tags: SeatTag[]) {
     if (home || !koehandel) {
       // At home every game lies on the same mat, so looking over the games changes nothing
       // but the cards.
-      const shape = tableShape(narrow);
+      const shape = home ? tableShape(narrow) : played;
+      const pot = shape.pot && narrow;
       return {
         mat: shape,
         spots: pileSpots(shape),
-        camera: (home ? homeSpot : tableSpot)(width, height),
+        camera: pot
+          ? framedSpot(potFrame(shape), potFree(width, height), width, height)
+          : (home ? homeSpot : tableSpot)(width, height),
       };
     }
     const shape = koehandelShape(narrow, others);
@@ -338,7 +379,7 @@ function useSetting(home: boolean, koehandel: boolean, tags: SeatTag[]) {
         height,
       ),
     };
-  }, [home, koehandel, narrow, others, quick, width, height, overview]);
+  }, [home, koehandel, played, narrow, others, quick, width, height, overview]);
 
   const chairs = chairsOf(view, koehandelShape(narrow, others));
   return {
@@ -353,10 +394,16 @@ function Scene({ home }: { home: boolean }) {
   const narrow = useThree((s) => s.size.width / s.size.height < NARROW_ASPECT);
   const koehandel = useHub((s) => s.game === "koehandel");
   const source = useTableSource();
+  const { view } = source;
+  const open = view.pot !== undefined;
+  const others = view.players.length - 1;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the shape only depends on these.
+  const shape = useMemo(() => shapeFor(view, narrow), [open, others, narrow]);
   const { mat, spots, tags, camera } = useSetting(
     home,
     koehandel,
-    seatsOf(source.view, tableShape(narrow)).map(([p, seat]) => [p, seat.tag]),
+    shape,
+    seatsOf(view, shape).map(([p, seat]) => [p, seat.tag]),
   );
   /** The deck of the game you don't look at waits on the table, or leaves it. */
   const placeOf = (active: boolean): DeckPlace =>
@@ -364,7 +411,10 @@ function Scene({ home }: { home: boolean }) {
   return (
     <>
       <CameraRig home={home} spot={camera} />
-      {!home && <SeatTracker tags={tags} />}
+      {!home && <SpotTracker tags={tags} store={useSeatSpots} />}
+      {!home && open && !koehandel && (
+        <SpotTracker tags={buildTags(view, shape)} store={useBuildSpots} />
+      )}
       <Table shape={mat} spots={spots} />
       <DeckGroup place={placeOf(!koehandel)} side={-1} narrow={narrow}>
         <PlayingCards

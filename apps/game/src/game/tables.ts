@@ -17,6 +17,7 @@ import { gamePath, useHub } from "./hub";
 import { useKoehandel } from "./koehandel/store";
 import { usePresidenten } from "./presidenten/store";
 import { useGame } from "./store";
+import { useWippen } from "./wippen/store";
 
 /**
  * Playing together: the connection to a table on the table server (apps/tables). The table
@@ -139,6 +140,7 @@ const STORES = {
   lutgarde: useGame,
   presidenten: usePresidenten,
   koehandel: useKoehandel,
+  wippen: useWippen,
 } as const;
 
 /** Passes on the moves of one game, but never to a table that plays another one by now. */
@@ -167,6 +169,8 @@ function showGame(table: TableView) {
     usePresidenten.getState().showTable(table.game, send);
   } else if (table.gameId === "koehandel" && table.game) {
     useKoehandel.getState().showTable(table.game, send);
+  } else if (table.gameId === "wippen" && table.game) {
+    useWippen.getState().showTable(table.game, send);
   }
 }
 

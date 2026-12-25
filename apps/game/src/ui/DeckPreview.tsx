@@ -78,7 +78,7 @@ export function DeckPreview() {
       <h1 className="mb-4 font-chalk text-3xl text-chalk">
         Lutgarden: alle kaarten
       </h1>
-      <Shelf title="Lutgarde en Presidenten (met de jokers)">
+      <Shelf title="Lutgarde, Wippen en Presidenten (met de jokers)">
         <div className="grid grid-cols-4 gap-3 sm:grid-cols-7 lg:grid-cols-13">
           {PLAYING_CARDS.map((card) => (
             <CardCanvas key={card.label} {...card} />

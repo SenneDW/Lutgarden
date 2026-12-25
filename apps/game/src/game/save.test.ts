@@ -15,6 +15,10 @@ const BROKEN = {
     strengths: [],
   },
   "lutgarden:koehandel": { state: { version: 1, players: [] }, strengths: [] },
+  "lutgarden:wippen": {
+    state: { version: 1, players: [{}, {}] },
+    strengths: [],
+  },
 };
 
 describe("damaged saves", () => {
@@ -41,5 +45,11 @@ describe("damaged saves", () => {
     const { useKoehandel } = await import("./koehandel/store");
     expect(useKoehandel.getState().resumable).toBe(false);
     expect(useKoehandel.getState().view.players.length).toBeGreaterThan(2);
+  });
+
+  it("starts Wippen afresh", async () => {
+    const { useWippen } = await import("./wippen/store");
+    expect(useWippen.getState().resumable).toBe(false);
+    expect(useWippen.getState().view.players.length).toBeGreaterThan(1);
   });
 });

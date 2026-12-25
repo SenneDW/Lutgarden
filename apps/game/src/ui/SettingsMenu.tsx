@@ -4,6 +4,7 @@ import { useHub } from "../game/hub";
 import { usePresidenten } from "../game/presidenten/store";
 import { type Level, useSettings } from "../game/settings";
 import { useGame } from "../game/store";
+import { useWippen } from "../game/wippen/store";
 import { GearIcon } from "./icons";
 import { LEVELS, levelHint, levelLabel } from "./levels";
 import { chalkboard, outlineButton } from "./styles";
@@ -105,6 +106,7 @@ function LevelChoice() {
     // A choice made with the other level's rules may not make sense any more.
     useGame.getState().clearSelection();
     usePresidenten.getState().clearSelection();
+    useWippen.getState().clearSelection();
     setLevel(next);
   };
 
