@@ -117,5 +117,5 @@ export function refusalOf(view: GameView, cards: readonly Card[]): Refusal {
   }
   const beat = toBeat(view);
   if (!beat || beats(play, beat)) return null;
-  return play.count === beat.count ? "too-low" : "wrong-count";
+  return play.count >= beat.count ? "too-low" : "wrong-count";
 }

@@ -23,9 +23,9 @@ import {
  * others hold).
  *
  * - easy: puts down a random legal play, and passes now and then when it could follow.
- * - medium: plays its lowest play; leads its lowest rank in full; never breaks up a pair or
- *   triple to follow with fewer cards, and keeps its 2s and jokers until the hand is nearly
- *   empty.
+ * - medium: leads its lowest rank in full, and follows with the lowest rank it can put down
+ *   in full, so a pair goes on a single whole; keeps its 2s and jokers until the hand is
+ *   nearly empty.
  * - hard: like medium, and counts the cards still out: passes rather than break a set or
  *   spend 2s or aces early, and uses high cards and 2s to take the lead once its hand is down
  *   to a few groups.

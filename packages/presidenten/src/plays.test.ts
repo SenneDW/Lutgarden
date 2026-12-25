@@ -62,7 +62,7 @@ describe("playOf and isValidPlay", () => {
     expect(valid("3c 4d", null)).toBe(false);
   });
 
-  it("needs the same number of cards with a higher power when following", () => {
+  it("needs at least as many cards with a higher power when following", () => {
     const pairOfNines = { count: 2, power: power(9) };
     expect(valid("Jc Jd", pairOfNines)).toBe(true);
     expect(valid("Qc 2d", pairOfNines)).toBe(true);
@@ -70,7 +70,15 @@ describe("playOf and isValidPlay", () => {
     expect(valid("9c 2d", pairOfNines)).toBe(false);
     expect(valid("8c 8d", pairOfNines)).toBe(false);
     expect(valid("Jc", pairOfNines)).toBe(false);
-    expect(valid("Jc Jd Jh", pairOfNines)).toBe(false);
+  });
+
+  it("lets more cards beat fewer, but only when they are higher", () => {
+    const seven = { count: 1, power: power(7) };
+    expect(valid("8h 8d", seven)).toBe(true);
+    expect(valid("8h 2d", seven)).toBe(true);
+    expect(valid("8h 8d 8c", { count: 2, power: power(7) })).toBe(true);
+    expect(valid("5h 5c", seven)).toBe(false);
+    expect(valid("7h 7c", seven)).toBe(false);
   });
 
   it("refuses 2s on their own, unless there is nothing else left", () => {
@@ -122,7 +130,10 @@ describe("legalPlays", () => {
         p.power,
       ]);
     expect(shapes("*r *b 2c 2d")).toEqual([[1, JOKER_POWER]]);
-    expect(shapes("2c 2d 2h")).toEqual([[2, ACE_POWER]]);
+    expect(shapes("2c 2d 2h")).toEqual([
+      [2, ACE_POWER],
+      [3, ACE_POWER],
+    ]);
   });
 
   it("only lists plays that fit when following", () => {

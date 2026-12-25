@@ -163,7 +163,7 @@ function refusalText(view: GameView, refused: Refusal): ReactNode {
     return `Je moet precies ${cardsWord(view.options.count)} geven.`;
   }
   if (refused === "wrong-count" && view.options.kind === "follow") {
-    return `Je moet precies ${cardsWord(view.options.count)} leggen, of passen.`;
+    return `Je moet minstens ${cardsWord(view.options.count)} leggen, of passen.`;
   }
   if (refused === "too-low") {
     return (
@@ -251,7 +251,7 @@ function statusText(
   }
   return (
     <>
-      Leg {cardsWord(options.count)} hoger dan{" "}
+      Leg minstens {cardsWord(options.count)} hoger dan{" "}
       <CardChips cards={lastPlay(view)} />, of pas.
     </>
   );

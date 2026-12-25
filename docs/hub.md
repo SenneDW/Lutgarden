@@ -93,8 +93,9 @@ later as settings, the way Lutgarde has *Makkelijk* and *Standaard*.
   nothing but 2s left may play them on their own, as aces.
 - **The joker** beats everything, however many cards there are to beat, and is always played
   alone. Nothing beats it, so the trick is cleared at once and its player leads.
-- **A trick.** The leader plays one or more cards of the same rank. Each next player plays the
-  same number of cards of a higher rank (equal isn't enough) or a joker, or passes.
+- **A trick.** The leader plays one or more cards of the same rank. Each next player plays at
+  least as many cards of a higher rank (equal isn't enough) or a joker, or passes. So a pair of
+  8s goes on a single 7, and then the next player needs at least two cards as well.
 - **Passing is final** for the rest of the trick. When everyone else has passed, the pile is
   cleared and the last player to play leads; if that player is out, the next player still in.
 - **Going out.** Players go out one by one until one is left. Titles: with 3 players
@@ -111,6 +112,9 @@ later as settings, the way Lutgarde has *Makkelijk* and *Standaard*.
 
 Where the page leaves something open or we do it differently:
 
+- It wants exactly as many cards as the last play. We let more cards beat fewer when they are
+  higher, the way it is played here at home; [Pagat](https://www.pagat.com/climbing/president.html)
+  lists it as a variation.
 - It gives no scoring, no number of jokers and no first starter: the points, the two jokers and
   the most 3s are our choice. So is playing 2s alone when nothing else is left, because otherwise
   you could never get rid of them.
